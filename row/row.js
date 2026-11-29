@@ -580,8 +580,9 @@ export function parse(text) {
   return assemble(lines, false);
 }
 
-// parseLabeled returns [{label, row}, ...] of a labelled text, in the
-// order its labels first appear.
+// parseLabeled returns [{label, row, line}, ...] of a labelled text, in
+// the order its labels first appear; line is the line of the row's own
+// line ("label": row), counted from 1. formatLabeled does not read it.
 export function parseLabeled(text) {
   const order = [];
   const by = new Map();
@@ -590,7 +591,12 @@ export function parseLabeled(text) {
     if (!by.has(l.label)) { order.push(l.label); by.set(l.label, []); }
     by.get(l.label).push(l);
   }
-  return order.map((label) => ({ label, row: assemble(by.get(label), true) }));
+  return order.map((label) => {
+    const ls = by.get(label);
+    const row = assemble(ls, true);
+    // assemble has found the row's own line, the one with no path
+    return { label, row, line: ls.find((l) => l.path.length === 0).num };
+  });
 }
 
 // The values (ROW.t 6.5): any spelling the type reads as the same value.

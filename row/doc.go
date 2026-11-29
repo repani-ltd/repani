@@ -135,7 +135,10 @@ rounded or truncated to fit.
 Encode, Decode, Format, Parse, FormatLabeled and ParseLabeled,
 FormatValue, ParseValue and TypeName; row.js (embedded as JS)
 exports encode, decode, format, parse, formatLabeled, parseLabeled,
-formatValue, parseValue and typeName, with no imports. ParseValue(type, text) reads one value's
+formatValue, parseValue and typeName, with no imports. ParseLabeled
+gives each row the line of its own line ("label": row), from 1
+(Labeled.Line, line), for a program that judges the row further and
+must say where it stands. ParseValue(type, text) reads one value's
 text, as after a line's =, no spaces around it; FormatValue writes
 one value's canonical text; none and row have no value text (T004),
 an unknown type name is T003. Values, Go then JavaScript:

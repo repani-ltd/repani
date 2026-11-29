@@ -343,7 +343,7 @@ Decode (decode) | bytes to a row; R002 if bytes follow it
 Format (format) | a row to the text of one row, no labels
 Parse (parse) | the text of one row to the row
 FormatLabeled (formatLabeled) | labelled rows, in order, to one text
-ParseLabeled (parseLabeled) | a labelled text to its rows, in order
+ParseLabeled (parseLabeled) | a labelled text to its rows, in order, each with the line of its own line (Line, line), from 1
 FormatValue (formatValue) | one value to its canonical text, as after a line's =
 ParseValue (parseValue) | a type name and one value's text to the value
 TypeName (typeName) | a value's type name, "" for one with no ROW type

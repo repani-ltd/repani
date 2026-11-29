@@ -38,13 +38,30 @@ func TestAccepted(t *testing.T) {
 // TestLabelAndValue: FormatLabeled checks its labels, and FormatValue
 // checks its value before refusing a row, as row.js does.
 func TestLabelAndValue(t *testing.T) {
-	if _, err := FormatLabeled([]Labeled{{"\xff", Row{}}}); err == nil || err.(*Error).Code != "V008" {
+	if _, err := FormatLabeled([]Labeled{{Label: "\xff", Row: Row{}}}); err == nil || err.(*Error).Code != "V008" {
 		t.Errorf("a label that is no UTF-8: %v, want V008", err)
 	}
 	if _, err := FormatValue(Row{math.NaN()}); err == nil || err.(*Error).Code != "V003" {
 		t.Errorf("FormatValue(Row{NaN}): %v, want V003", err)
 	}
 }
+
+// TestLabeledLine: ParseLabeled gives each row the line of its own line,
+// wherever that stands among the text's lines and its blank ones, as
+// row.js does.
+func TestLabeledLine(t *testing.T) {
+	got, err := ParseLabeled(labeledLines)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Label != "b" || got[0].Line != 5 || got[1].Label != "a" || got[1].Line != 4 {
+		t.Errorf("ParseLabeled = %+v, want b at line 5, a at line 4", got)
+	}
+}
+
+// labeledLines is the text of TestLabeledLine, and of its twin in
+// testdata/row_test.js.
+const labeledLines = "\n\"b\" 0: int = 1\n\n\"a\": row\n\"b\": row\n"
 
 // TestRefused: a value outside its type fails Encode and Format alike,
 // never rounded.

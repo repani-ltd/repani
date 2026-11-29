@@ -12,10 +12,14 @@ import (
 	"unicode/utf8"
 )
 
-// Labeled is one row of a labelled text (ROW.t 6.2).
+// Labeled is one row of a labelled text (ROW.t 6.2). Line is the line
+// of the row's own line ("label": row) in the text ParseLabeled read,
+// counted from 1, so a program that judges the row further can say
+// where it stands; FormatLabeled does not read it.
 type Labeled struct {
 	Label string
 	Row   Row
+	Line  int
 }
 
 // Format returns the canonical text of r (ROW.t section 6), checking
@@ -274,7 +278,7 @@ func Parse(text string) (Row, error) {
 }
 
 // ParseLabeled returns the rows of a labelled text, in the order their
-// labels first appear.
+// labels first appear, each with the line of its own line.
 func ParseLabeled(text string) ([]Labeled, error) {
 	lines, err := scan(text)
 	if err != nil {
@@ -293,11 +297,19 @@ func ParseLabeled(text string) ([]Labeled, error) {
 	}
 	out := make([]Labeled, 0, len(order))
 	for _, lab := range order {
-		r, err := assemble(byLabel[lab], true)
+		ls := byLabel[lab]
+		r, err := assemble(ls, true)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Labeled{Label: lab, Row: r})
+		// assemble has found the row's own line, the one with no path
+		own := 0
+		for _, l := range ls {
+			if len(l.path) == 0 {
+				own = l.num
+			}
+		}
+		out = append(out, Labeled{Label: lab, Row: r, Line: own})
 	}
 	return out, nil
 }

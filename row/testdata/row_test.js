@@ -96,6 +96,9 @@ export async function run() {
     const [, e] = attempt(f);
     check(e instanceof RowError && e.code === cd, `${what}: ${e ? e.message : "no error"}; want ${cd}`);
   };
+  // each labelled row's line is its own line's, as in Go (TestLabeledLine)
+  const lines = parseLabeled("\n\"b\" 0: int = 1\n\n\"a\": row\n\"b\": row\n").map((g) => `${g.label}@${g.line}`).join(" ");
+  check(lines === "b@5 a@4", `parseLabeled lines = ${lines}, want b@5 a@4`);
   refuse("encode of a sparse array", () => encode([1, , 2]), "V009"); // eslint-disable-line no-sparse-arrays
   refuse("format of a sparse array", () => format([1, , 2]), "V009"); // eslint-disable-line no-sparse-arrays
   refuse("encode of 1.5", () => encode([1.5]), "V009");

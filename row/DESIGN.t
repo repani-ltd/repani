@@ -484,6 +484,7 @@ as the []any or Array it decodes to, and written as a literal.
 2026-11-21 | Four levels, not three: a record of tuples, carried once (iou's edits and pair sharers).
 2026-11-21 | parea, raid, webapp and iou moved to it (iou's export labelled text, a row per record keyed by its key); lz4s, used by none, to repani-lab with its history.
 2026-11-22 | The reader removed, used by none: shape is a records dialect's (REC), not ROW's; S001-S003 retired with it, and the error families are three.
+2026-11-26 | ParseLabeled gives each row the line of its own line (Labeled.Line, line): a rec check of a .row file must name the line of a row its schema refuses. An API addition; the text and the vectors are unchanged.
 .end
 .width 72
 .cols 1
