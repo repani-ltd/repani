@@ -72,7 +72,7 @@ SPEC.t §1.1 and §11 record why.
 - **No reflection, no struct binding.** A program writes its file as
   fact lines and runs them through `Load` + `Canonical` (the checker
   stays the one authority on spelling); it reads with `Load` + `Bind`.
-  `kv/server/record.go` is the pattern. `Marshal`/`Unmarshal` were
+  `Marshal`/`Unmarshal` were
   removed on 2026-10-26: two five-field users did not earn a
   reflection binder in the format core. `git log -- fact/marshal.go`
   finds the removal commit; revert it if a consumer appears that
