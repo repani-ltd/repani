@@ -207,7 +207,8 @@ func TestTrudge(t *testing.T) {
 }
 
 // trudgeVector is Trudge itself, too slow for reference.py: this
-// package's own answer, written down so that it cannot change unseen.
+// package's own answer, which a separate C program written from TRUDGE.t
+// gave too (2026-12-26).
 const trudgeVector = "4471dac1e15cec5f3a3312fcbbbf72a4be86bf4b3e6b915418d3005f92b4cc02"
 
 func TestTrudgeFull(t *testing.T) {

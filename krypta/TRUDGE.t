@@ -150,7 +150,9 @@ are testdata/krypta.json's. Trudge itself, 32 bytes, in hex:
     92b4cc02
 .end
 
-That one is the Go code's own answer, too slow for the reference to repeat.
+That one is too slow for the reference to repeat. A separate C program, written
+from this document and sharing no code with the Go, gave the same 32 bytes
+(2026-12-26).
 
 .width 48
 .cols 2

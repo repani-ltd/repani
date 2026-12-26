@@ -21,8 +21,8 @@ reason against it is written down; and what is ours is called ours, first.
 
 .fmt 16L 9L *L
 ^function | status | what it is
-Derive | standard | Ascon-CXOF128 (NIST SP 800-232) under a label
-Seal, Open | standard | Ascon-AEAD128 (NIST SP 800-232). Ours is only how the nonce is chosen: derived from the message, the pattern called a synthetic nonce
+Derive | standard | Ascon-CXOF128 (NIST SP 800-232) under a label. As a MAC, with a key at the head of the data, the use is ours: known to be sound for a sponge, but NIST has not published it for Ascon
+Seal, Open | standard, with a part of ours | Ascon-AEAD128 (NIST SP 800-232). Ours is where its nonce and its key come from: both are derived with Ascon-CXOF128, the nonce from the message, the pattern called a synthetic nonce
 SealSIV, OpenSIV | OUR OWN | the SIV pattern built on Ascon-CXOF128. NIST specifies the hash, not this use of it. No outside review
 Trudge | OUR OWN | a memory-hard function of a passphrase on Ascon-CXOF128. One review by agents, no published analysis
 Random | standard | the operating system's generator

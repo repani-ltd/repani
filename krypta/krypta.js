@@ -83,8 +83,9 @@ function sivStream(protocol, key, header, tag, b) {
 // framed is key, the header's length (4 bytes, little-endian), header and
 // rest.
 function framed(key, header, rest) {
+  if (bytes(header).length > 0xFFFFFFFF) throw new Error("krypta: a header is at most 2^32 - 1 bytes");
   const len = new Uint8Array(4);
-  new DataView(len.buffer).setUint32(0, bytes(header).length, true);
+  new DataView(len.buffer).setUint32(0, header.length, true);
   return join(checkKey(key), len, header, bytes(rest));
 }
 

@@ -6,7 +6,8 @@
 //
 //	Derive         keys, ids, hashes and MACs           Ascon-CXOF128, standard
 //	Seal, Open     encryption under a private key       Ascon-AEAD128, standard,
-//	                                                    with a nonce we derive
+//	                                                    its nonce and key derived
+//	                                                    our way
 //	SealSIV,       encryption whose tag commits to the  OUR OWN, for
 //	OpenSIV        content though the key is known      quietcasting alone
 //	Trudge         a key from a passphrase              OUR OWN
