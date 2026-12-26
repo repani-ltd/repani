@@ -83,10 +83,6 @@ with a .rem beside them naming the target. Decided against a .qr command: the
 language computes nothing, and a command would pin version, error level and mask
 selection in the spec for every implementation. Trigger: the first board that
 carries a code.
-.term trudge as a primitive
-trudge imports ascon and sits outside the primitive list in README and
-CLAUDE.md. Since 2026-09-03 primitives may import primitives, so it qualifies;
-listing it is a call to make, not work.
 .term alarm mark
 Refused for pica and parked with its readmission test in pica/DESIGN.t §11; in
 tessera it is a template condition over the data, not a language mark. Listed

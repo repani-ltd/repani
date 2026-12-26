@@ -4,7 +4,12 @@ SEAL -- SEALED REQUEST AND RESPONSE
 .rights All rights reserved © repani.com
 .rem The design of repani.com/seal, before any code. Not normative: on
 .rem ratification the wire becomes SPEC.t and this document keeps the reasons.
-.rem Nothing here is built.
+.rem Nothing here is built. 2026-12-26: its cryptography is to be
+.rem repani.com/krypta's (Seal, whose nonce is derived from the message, 16-byte
+.rem keys, labels of four and four letters), so Keys, the nonce under Frames and
+.rem what is said of repani.com/ascon below are out of date. Seal is being
+.rem redesigned as the protocol of parea and its devices; this document is
+.rem rewritten with it.
 
 Seal is a request and response protocol between server processes that share a
 symmetric key. Each request and each response is one Ascon-AEAD128 seal; a

@@ -10,7 +10,12 @@ directory is one project; its import path is `repani.com/<dir>/...`.
 - `row/`   -- ROW typed rows: positional typed values as bytes, in
              Go and JavaScript, and the `row` CLI
              (`go install repani.com/row/cmd/row@latest`)
-- `ascon/` -- Ascon-XOF128 and Ascon-AEAD128 (NIST SP 800-232)
+- `krypta/` -- every cryptographic construction used under
+             repani.com, in Go and JavaScript: hashes and derived
+             keys, authenticated encryption, on Ascon (NIST SP
+             800-232); and Trudge, a memory-hard function of a
+             passphrase (`DESIGN.t` says which are a standard and
+             which our own)
 - `golay/` -- extended Golay(24,12): corrects 3, detects 4
 - `typeset/` -- the typesetting family, one package per member:
              `typeset/format`, values as the house writes them
@@ -28,10 +33,8 @@ directory is one project; its import path is `repani.com/<dir>/...`.
              in one foreground, one background and a link target
              or none -- and a role, plus a row count, applied in
              order to a page (`RASTER.t`; renderers to come)
-- `trudge/` -- trudge1, a simple memory-hard KDF on Ascon-XOF128
-             (256 MiB pool, 2^24-step walk; spec in `trudge/SPEC.t`)
 
-ascon, golay and every member of typeset are primitive packages: stdlib, other
+krypta, golay and every member of typeset are primitive packages: stdlib, other
 primitives and well-known external packages only (raster uses
 golang.org/x/text), no protocol knowledge, append-only (see
 CLAUDE.md).

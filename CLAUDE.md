@@ -2,7 +2,7 @@
 
 One Go module. Top-level directories are either products with
 their own CLAUDE.md (`pica/`, `fact/`, `row/`, `kiosk/`, `chrometest/`) or primitive
-packages (`ascon/`, `durable/`, `golay/`) or the typesetting family
+packages (`krypta/`, `durable/`, `golay/`) or the typesetting family
 (`typeset/`: one directory, one package per member --
 `typeset/format`, `typeset/wrap` with its optional hyphenation
 `typeset/wrap/hyphen`, `typeset/tbl`, `typeset/raster`
@@ -23,6 +23,9 @@ revision, which is what makes one primitive safe to build on
 another. Each ships known-answer or round-trip tests; the tests
 are the contract.
 
+- No package but `krypta/` does cryptography: no `crypto/*`, no
+  WebCrypto, no hash of one's own (krypta/DESIGN.t, with its
+  exceptions). `~/bin/gohook` holds edits to it.
 - Import paths are `repani.com/<dir>/...`; the module is the repo
   root, so never add a nested go.mod. Experiments and scratch work
   live outside this repo (`~/repos/research`, `~/repos/tmp`), never
