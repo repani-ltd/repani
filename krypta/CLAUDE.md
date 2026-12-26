@@ -19,6 +19,8 @@ with the code.
   the Ascon designers' Python (`testdata/SOURCE.t`), never by this code.
   To change a construction: DESIGN.t, then reference.py from it, then
   the vectors, then the two implementations.
+- `labels/` is for tests: `labels.Check` holds a module's list of
+  labels to its code. So a label is written in the call, as literals.
 - `krypta.js` exports what js_test.go lists and nothing of Ascon.
 - `go test ./krypta/...` runs all of it, Chrome included; Trudge takes
   about 20 seconds, `-short` skips it.
