@@ -70,13 +70,13 @@ that URL, and exactly one file changes in place.
   NoStore | no-store | Errors, health, anything a shared cache must not hold
 .end
 
-The validator is a strong ETag: the first eight bytes of the body's SHA-256,
-hex, quoted. Conditional requests are answered by net/http's ServeContent
-against that tag, which is the whole reason to route through it -- If-None-Match
-is a LIST, the weak comparison function is the correct one for GET, and "*" is
-legal. Comparing that header to a single tag with == passes every hand test in
-one browser and quietly returns a full body to any client that keeps two
-candidate versions.
+The validator is a strong ETag: eight bytes of krypta's hash of the body, hex,
+quoted, under kosk-etag, kiosk's one label. Conditional requests are answered by
+net/http's ServeContent against that tag, which is the whole reason to route
+through it -- If-None-Match is a LIST, the weak comparison function is the
+correct one for GET, and "*" is legal. Comparing that header to a single tag
+with == passes every hand test in one browser and quietly returns a full body to
+any client that keeps two candidate versions.
 
 # Findings
 

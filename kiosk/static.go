@@ -3,10 +3,11 @@ package kiosk
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"fmt"
 	"net/http"
 	"time"
+
+	"repani.com/krypta"
 )
 
 // A Policy says how a client may reuse a body it already has.
@@ -79,14 +80,15 @@ func Static(body []byte, ctype string, policy Policy) http.Handler {
 	}
 }
 
-// ETag returns the strong entity tag kiosk uses: the first eight
-// bytes of the body's SHA-256, hex, quoted. Two bodies with the same
-// tag are the same body for every practical purpose, and a caller
-// that serves content-named files can compare tags without reading
-// them.
+// ETag returns the strong entity tag kiosk uses: eight bytes of
+// krypta's hash of the body under kosk-etag, hex, quoted. Two bodies
+// with the same tag are the same body for every practical purpose, and
+// a caller that serves content-named files can compare tags without
+// reading them.
 func ETag(body []byte) string {
-	sum := sha256.Sum256(body)
-	return fmt.Sprintf("%q", fmt.Sprintf("%x", sum[:8]))
+	var tag [8]byte
+	krypta.Derive("kosk", "etag", body, tag[:])
+	return fmt.Sprintf("%q", fmt.Sprintf("%x", tag))
 }
 
 type static struct {
