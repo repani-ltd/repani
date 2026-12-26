@@ -6,7 +6,6 @@ package pdf
 import (
 	"bytes"
 	"compress/zlib"
-	"crypto/md5"
 	_ "embed"
 	"fmt"
 	"sort"
@@ -16,6 +15,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"repani.com/krypta"
 	"repani.com/pica/pdf/ttf"
 )
 
@@ -235,8 +235,9 @@ func (d *Doc) Bytes() []byte {
 	b.set(catalogID, pdfCatalog(catalogID, openAction, pagesID))
 
 	xrefPos := b.buf.Len()
-	docID := fmt.Sprintf("%x", md5.Sum(b.buf.Bytes()))
-	b.buf.Write(pdfXref(len(b.pos), b.pos, catalogID, infoID, docID, xrefPos))
+	var docID [16]byte
+	krypta.Derive("pica", "file", b.buf.Bytes(), docID[:])
+	b.buf.Write(pdfXref(len(b.pos), b.pos, catalogID, infoID, fmt.Sprintf("%x", docID), xrefPos))
 	return b.buf.Bytes()
 }
 
@@ -492,14 +493,14 @@ func subsetName(psName string, used map[rune]bool) string {
 		cps = append(cps, int(r))
 	}
 	sort.Ints(cps)
-	h := md5.New()
+	var set []byte
 	for _, cp := range cps {
-		fmt.Fprintf(h, "%d,", cp)
+		set = fmt.Appendf(set, "%d,", cp)
 	}
-	sum := h.Sum(nil)
 	tag := make([]byte, 6)
+	krypta.Derive("pica", "font", set, tag)
 	for i := range tag {
-		tag[i] = 'A' + sum[i]%26
+		tag[i] = 'A' + tag[i]%26
 	}
 	return string(tag) + "+" + psName
 }
