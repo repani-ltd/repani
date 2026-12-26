@@ -28,6 +28,8 @@ Fonts are subset per document to the runes actually shown (the
 BaseFont carries the ISO 32000 subset tag, derived from that rune
 set so output stays deterministic), and a ToUnicode CMap is emitted
 so text remains selectable, copyable, and searchable in viewers.
+The tag and the file's /ID are krypta's hashes, under pica-font and
+pica-file.
 Text encoding is Identity-H with the codepoint as CID; codepoints
 above the Basic Multilingual Plane are drawn and measured as U+FFFD.
 Info strings (Title, Author, Creator, Producer) are PDF text

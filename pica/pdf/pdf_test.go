@@ -10,7 +10,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"repani.com/krypta/labels"
 )
+
+// The code uses the krypta labels doc.go lists, and no other.
+func TestLabels(t *testing.T) { labels.Check(t, "..", "doc.go") }
 
 // buildTwoPageDoc exercises the full path: text in both fonts plus
 // Greek, a line, two pages, compression on.

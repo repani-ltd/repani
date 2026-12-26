@@ -5,9 +5,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"repani.com/krypta/labels"
 )
 
 var body = []byte("<!doctype html>\n<title>page</title>\n")
+
+// The code uses the krypta labels KIOSK.t lists, and no other.
+func TestLabels(t *testing.T) { labels.Check(t, ".", "KIOSK.t") }
 
 func get(t *testing.T, h http.Handler, method, target string, header http.Header) *http.Response {
 	t.Helper()
