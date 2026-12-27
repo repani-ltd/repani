@@ -24,8 +24,8 @@ import (
 )
 
 // Funcs returns the template function set: the house formatting
-// (round, decimal, trunc, pad, shortTime, shortDate, dur), join,
-// and table. The numeric helpers accept any numeric value,
+// (round, decimal, amount, trunc, pad, shortTime, shortDate, dur),
+// join, and table. The numeric helpers accept any numeric value,
 // since JSON binds numbers as float64 and FACT as int.
 func Funcs() template.FuncMap {
 	return template.FuncMap{
@@ -42,6 +42,13 @@ func Funcs() template.FuncMap {
 				return "", err
 			}
 			return format.Decimal(f, n), nil
+		},
+		"amount": func(v any, n int) (string, error) {
+			f, err := toFloat(v)
+			if err != nil {
+				return "", err
+			}
+			return format.Amount(f, n), nil
 		},
 		"trunc":     format.Trunc,
 		"pad":       format.Pad,

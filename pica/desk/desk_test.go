@@ -142,12 +142,12 @@ func TestTable_EndToEndThroughLanguage(t *testing.T) {
 // The helpers moved here with the desk: the vocabulary over data,
 // missing keys, execution errors, rows and cells.
 func TestVocabulary(t *testing.T) {
-	src, err := Render("t", "T\n\nTemp {{round .Temp}}, wind {{decimal .Wind 1}}, at {{shortTime .Time}} on {{shortDate .Date}}, {{pad .Spot 8}}| {{trunc .Spot 3}} {{dur .Wait}}",
-		map[string]any{"Temp": 25.7, "Wind": 12.345, "Time": "14:30:25", "Date": "2026-04-10", "Spot": "Kourion", "Wait": "90s"}, Blank)
+	src, err := Render("t", "T\n\nTemp {{round .Temp}}, wind {{decimal .Wind 1}}, net {{amount .Net 2}}, at {{shortTime .Time}} on {{shortDate .Date}}, {{pad .Spot 8}}| {{trunc .Spot 3}} {{dur .Wait}}",
+		map[string]any{"Temp": 25.7, "Wind": 12.345, "Net": -2340.1, "Time": "14:30:25", "Date": "2026-04-10", "Spot": "Kourion", "Wait": "90s"}, Blank)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "T\n\nTemp 26, wind 12.3, at 14:30 on Fri 10, Kourion | Kou 1m\n"; string(src) != want {
+	if want := "T\n\nTemp 26, wind 12.3, net (2,340.10), at 14:30 on Fri 10, Kourion | Kou 1m\n"; string(src) != want {
 		t.Fatalf("Render = %q, want %q", src, want)
 	}
 	// A missing key: blank under Blank, an error under Refuse.

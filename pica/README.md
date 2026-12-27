@@ -79,10 +79,10 @@ drift from the parser), and validation errors are loud and carry
 line numbers.
 
 `render` executes Go text/templates (via `desk`) with the house
-value formatters (round, decimal, trunc, pad, join, shortTime,
-shortDate, dur, cells) and one structure helper, `table`, which emits a `.fmt` table block
-from a rows slice plus field names (sparing templates the range
-boilerplate) -- no layout functions exist, and the output is
+value formatters (round, decimal, amount, trunc, pad, join,
+shortTime, shortDate, dur) and one structure helper, `table`, which
+emits a `.fmt` table block from a rows slice plus field names
+(sparing templates the range boilerplate) -- no layout functions exist, and the output is
 parsed before it is written, so an invalid render is an error,
 never output. The PDF writers derive their body point
 size from the document geometry (columnWidth / 0.6em / `.width`;
