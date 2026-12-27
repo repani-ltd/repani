@@ -15,14 +15,16 @@ const gap = 1
 type Span struct{ Start, End int }
 
 // Num is one N column's geometry on the grid: its span, the widest
-// fraction tail (the point included) in code points, and whether the
-// column reserves the accounting paren slot. A host that sets numbers
-// in a proportional face anchors them on SepIndex; on the monospace
+// fraction tail (the point included) in code points, whether the
+// column reserves the accounting paren slot, and whether its decimal
+// point is a comma. A host that sets numbers in a proportional face
+// splits them with Split and anchors them on SepIndex; on the monospace
 // grid the padding already aligns them.
 type Num struct {
 	Span
 	Frac  int
 	Paren bool
+	Comma bool
 }
 
 // SepIndex is the grid column every decimal point in the column
@@ -36,11 +38,16 @@ func (n Num) SepIndex() int {
 	return n.End - slot - n.Frac
 }
 
-// SplitNumeric splits a numeric cell at its decimal point: intPart
+// Split splits a numeric cell at the column's decimal point: intPart
 // is everything before it (an opening paren included), tail
 // everything from it on (a closing paren included). ok is false for
 // content that does not read as a number.
-func SplitNumeric(s string) (intPart, tail string, ok bool) {
+func (n Num) Split(s string) (intPart, tail string, ok bool) { return splitAt(s, n.Comma) }
+
+// SplitNumeric is Num.Split for a column whose point is a full stop.
+func SplitNumeric(s string) (intPart, tail string, ok bool) { return splitAt(s, false) }
+
+func splitAt(s string, comma bool) (intPart, tail string, ok bool) {
 	if !isNumeric(s) {
 		return "", "", false
 	}
@@ -49,10 +56,38 @@ func SplitNumeric(s string) (intPart, tail string, ok bool) {
 	if core != s {
 		paren = ")"
 	}
-	if i := strings.LastIndex(core, "."); i >= 0 {
+	point := "."
+	if comma {
+		point = ","
+	}
+	if i := strings.LastIndex(core, point); i >= 0 {
 		return core[:i], core[i:] + paren, true
 	}
 	return core, paren, true
+}
+
+// decimal reports whether a cell can only be read with one mark as its
+// decimal point, and whether that mark is a comma: the last of its full
+// stops and commas, when one of the other kind stands before it
+// ("1.500,00") or it is not followed by the three digits of a thousand
+// ("14,5"). "1,500" can be read either way.
+func decimal(s string) (comma, only bool) {
+	i := strings.LastIndexAny(s, ".,")
+	if i < 0 || !isNumeric(s) {
+		return false, false
+	}
+	comma = s[i] == ','
+	other := ","
+	if comma {
+		other = "."
+	}
+	digits := 0
+	for _, r := range s[i:] {
+		if r >= '0' && r <= '9' {
+			digits++
+		}
+	}
+	return comma, digits != 3 || strings.Contains(s[:i], other)
 }
 
 // isNumeric reports whether a cell reads as a number: at least one
@@ -72,11 +107,11 @@ func isNumeric(s string) bool {
 	return hasDigit
 }
 
-// numericParts reduces SplitNumeric to the column metrics: the code
-// points of the fraction tail (the point included, the closing paren
-// not) and whether the cell is an accounting negative.
-func numericParts(s string) (fracLen int, hasParen bool, ok bool) {
-	_, tail, ok := SplitNumeric(s)
+// numericParts reduces splitAt to the column metrics: the code points
+// of the fraction tail (the point included, the closing paren not) and
+// whether the cell is an accounting negative.
+func numericParts(s string, comma bool) (fracLen int, hasParen bool, ok bool) {
+	_, tail, ok := splitAt(s, comma)
 	if !ok {
 		return 0, false, false
 	}
@@ -92,6 +127,7 @@ type Grid struct {
 	num   []bool // the column is N under some format of the table
 	frac  []int
 	paren []bool
+	comma []bool // its decimal point is a comma
 }
 
 // Spans returns every column's span.
@@ -102,7 +138,7 @@ func (g *Grid) Nums() []Num {
 	var out []Num
 	for i, sp := range g.spans {
 		if g.num[i] {
-			out = append(out, Num{Span: sp, Frac: g.frac[i], Paren: g.paren[i]})
+			out = append(out, Num{Span: sp, Frac: g.frac[i], Paren: g.paren[i], Comma: g.comma[i]})
 		}
 	}
 	return out
@@ -139,7 +175,7 @@ func fit(f Format, measure int) (*Grid, error) {
 		return nil, errAt(f.Line, f.Col, ErrFit, "%d columns need %d of %d", len(widths), fixed, width)
 	}
 	g := &Grid{spans: make([]Span, len(widths)), num: make([]bool, len(widths)),
-		frac: make([]int, len(widths)), paren: make([]bool, len(widths))}
+		frac: make([]int, len(widths)), paren: make([]bool, len(widths)), comma: make([]bool, len(widths))}
 	at := 0
 	for i, w := range widths {
 		g.spans[i] = Span{at, at + w}
@@ -153,7 +189,7 @@ func fit(f Format, measure int) (*Grid, error) {
 // negative reserves the paren slot. A cell that is not a number is
 // ignored.
 func (g *Grid) measure(i int, s string) {
-	fracLen, hasParen, ok := numericParts(s)
+	fracLen, hasParen, ok := numericParts(s, g.comma[i])
 	if !ok {
 		return
 	}
@@ -177,7 +213,7 @@ func (g *Grid) number(i int, s string) string {
 	if g.paren[i] {
 		slot = 1
 	}
-	fracLen, hasParen, ok := numericParts(s)
+	fracLen, hasParen, ok := numericParts(s, g.comma[i])
 	n := g.frac[i] + slot
 	if ok {
 		n = g.frac[i] - fracLen + slot

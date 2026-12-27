@@ -291,11 +291,11 @@ type cell struct {
 // box runs down joined into one; line is the block's source line, for
 // the error when such rows are taller than a page.
 func (s *formSheet) table(t *pica.Table, block, line int) ([]item, error) {
-	spans, err := t.Columns(s.doc.Trailer.Width)
+	grid, err := t.Columns(s.doc.Trailer.Width)
 	if err != nil {
 		return nil, err
 	}
-	rows := t.Cells()
+	spans, rows := grid.Spans(), t.Cells()
 	cells := make([][]cell, len(rows))
 	for i, r := range rows {
 		for _, b := range r.Cells {
@@ -345,7 +345,7 @@ func (s *formSheet) table(t *pica.Table, block, line int) ([]item, error) {
 			hp[c.Top+c.Rows-1] += need
 		}
 	}
-	point := s.points(cells)
+	nums := s.numCols(grid.Nums(), cells)
 
 	var out []item
 	for i := 0; i < len(rows); {
@@ -385,7 +385,7 @@ func (s *formSheet) table(t *pica.Table, block, line int) ([]item, error) {
 			p.Gray(0)
 			top = y
 			for k := first; k <= last; k++ {
-				s.drawRow(p, cells[k], top, hp[k], pad, rows[k].Note, point)
+				s.drawRow(p, cells[k], top, hp[k], pad, rows[k].Note, nums)
 				// The bottom of every box that ends on this row.
 				p.StrokeGray(formGray)
 				for _, c := range cells[k] {
@@ -401,23 +401,34 @@ func (s *formSheet) table(t *pica.Table, block, line int) ([]item, error) {
 	return out, nil
 }
 
-// points is, per single N column (by its first format column), the
-// width of the widest fraction its numbers set in the body face, the
-// point onwards: what tbl's decimal metrics are on the mono grid,
-// measured. A number sets with its point that far from the box's
-// right edge; text that is no number sets right at the units position.
-func (s *formSheet) points(cells [][]cell) map[int]float64 {
-	out := map[int]float64{}
+// numCol is an N column as the form sets it: tbl's geometry, and the
+// width in points of the widest fraction its numbers set in the body
+// face, the point onwards -- what tbl's metrics are on the mono grid,
+// measured.
+type numCol struct {
+	tbl.Num
+	frac float64
+}
+
+// numCols measures a table's N columns over the cells that stand in one
+// alone, keyed by the grid column each starts at. A number sets with
+// its point frac from the box's right edge; text that is no number sets
+// right at the units position.
+func (s *formSheet) numCols(nums []tbl.Num, cells [][]cell) map[int]numCol {
+	out := map[int]numCol{}
+	for _, n := range nums {
+		out[n.Start] = numCol{Num: n}
+	}
 	for _, row := range cells {
 		for _, c := range row {
 			if c.Cont || c.Align != 'N' || !c.Single() {
 				continue
 			}
-			w := 0.0
-			if _, tail, ok := tbl.SplitNumeric(c.Text); ok {
-				w = pdf.Width(tail, s.face(c), s.ps*c.sc)
+			n := out[c.start]
+			if _, tail, ok := n.Split(c.Text); ok {
+				n.frac = max(n.frac, pdf.Width(tail, s.face(c), s.ps*c.sc))
+				out[c.start] = n
 			}
-			out[c.First] = max(out[c.First], w)
 		}
 	}
 	return out
@@ -434,7 +445,7 @@ func (s *formSheet) face(c cell) pdf.Font {
 // drawRow draws one row's text and its boxes' top and side rules; a
 // continuing box draws no top and no text, since the row that began
 // it set all of its lines from the box's top.
-func (s *formSheet) drawRow(p *pdf.Page, cells []cell, top, height, pad float64, note bool, point map[int]float64) {
+func (s *formSheet) drawRow(p *pdf.Page, cells []cell, top, height, pad float64, note bool, nums map[int]numCol) {
 	p.StrokeGray(formGray)
 	for _, c := range cells {
 		l, r := s.x(c.start)-s.cw/2, s.x(c.end)+s.cw/2
@@ -466,11 +477,11 @@ func (s *formSheet) drawRow(p *pdf.Page, cells []cell, top, height, pad float64,
 					// where the column's widest fraction begins, as
 					// far as the box has room. Words that wrap set
 					// right.
-					whole := t
-					if in, tail, ok := tbl.SplitNumeric(t); ok && tail != "" {
+					n, whole := nums[c.start], t
+					if in, tail, ok := n.Split(t); ok && tail != "" {
 						whole = in
 					}
-					x += max(0, w-point[c.First]-pdf.Width(whole, f, pt))
+					x += max(0, w-n.frac-pdf.Width(whole, f, pt))
 					break
 				}
 				x += w - tw

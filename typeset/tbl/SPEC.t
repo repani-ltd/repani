@@ -240,9 +240,13 @@ Each line of a cell is padded to exactly the box's width by its alignment, every
 line on its own.
 .term decimal metrics
 A cell is a NUMBER when it has a digit and only digits, `. , + - − – ( ) %` and
-currency signs (Unicode Sc); its point is its last `.`, or its end. Each N
-column's metrics are the widest fraction (the point onwards, a closing paren not
-counted) and whether any number is an accounting negative, `(...)`, which
+currency signs (Unicode Sc); its point is the last of the column's decimal mark
+in it, or its end. The mark is `.`, or `,` in a column where some number can
+only be read with a comma and none only with a full stop: the last of its `.`
+and `,` is that mark, and either one of the other kind stands before it
+(1.500,00) or it is not followed by the three digits of a thousand (14,5). Each
+N column's metrics are the widest fraction (the point onwards, a closing paren
+not counted) and whether any number is an accounting negative, `(...)`, which
 reserves a paren slot at the column's right for every cell. They are measured
 over the table's data and total rows whose cell in that column is a single,
 unjoined, unspanned box under a format where the column is N; header and note

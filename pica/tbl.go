@@ -137,8 +137,8 @@ type ProseCell struct {
 }
 
 // NumCell is a number in a single N box: its box, the grid column its
-// decimal point occupies, and the number split there (tbl's
-// SplitNumeric: the integer part, the tail from the point on).
+// decimal point occupies, and the number split there (tbl.Num.Split:
+// the integer part, the tail from the point on).
 type NumCell struct {
 	Box       Span
 	Sep       int
@@ -299,7 +299,7 @@ func (t *Table) layout(width int, m, mHead Measurer, runeUnits int) (*TableLayou
 			if b.Cont || !b.Single() || !isNum || b.Align != 'N' {
 				continue
 			}
-			if whole, tail, ok := tbl.SplitNumeric(text(b)); ok {
+			if whole, tail, ok := n.Split(text(b)); ok {
 				r.Nums = append(r.Nums, NumCell{Box: n.Span, Sep: n.SepIndex(), Int: whole, Tail: tail})
 			}
 		}
@@ -381,15 +381,10 @@ func (t *Table) Cells() []CellRow {
 	return rows
 }
 
-// Columns fits the table's columns to width: each column's span on
-// the grid, for a writer that places the cells itself.
-func (t *Table) Columns(width int) ([]Span, error) {
-	grid, err := t.tt.Columns(width)
-	if err != nil {
-		return nil, err
-	}
-	return grid.Spans(), nil
-}
+// Columns fits the table's columns to width: the grid -- every column's
+// span and the N columns' geometry -- for a writer that places the
+// cells itself.
+func (t *Table) Columns(width int) (*tbl.Grid, error) { return t.tt.Columns(width) }
 
 // reserveBoxes blanks the reserved boxes of a laid row on every line
 // and sets the row's height to what the rest of its boxes need or

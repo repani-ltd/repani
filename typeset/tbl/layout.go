@@ -325,7 +325,10 @@ func (t *Table) Columns(measure int) (*Grid, error) {
 		return nil, err
 	}
 	// The N columns' decimal metrics, over the single boxes of data
-	// and total rows under a format where the column is N.
+	// and total rows under a format where the column is N: first the
+	// point -- a comma when some number can only be read with one and
+	// none only with a full stop -- then the measures from it.
+	nums := make([][]string, len(grid.spans))
 	for _, e := range t.entries {
 		for i, c := range e.fm.Cols {
 			grid.num[i] = grid.num[i] || c.Align == 'N'
@@ -339,8 +342,21 @@ func (t *Table) Columns(measure int) (*Grid, error) {
 				return nil, errAt(e.row.Line, c.Col, ErrNumber, "%q in a box of %d", c.Text, w)
 			}
 			if b.Single() && (e.row.Role == None || e.row.Role == Total) {
-				grid.measure(b.First, c.Text)
+				nums[b.First] = append(nums[b.First], c.Text)
 			}
+		}
+	}
+	for i, cells := range nums {
+		stop := false
+		for _, s := range cells {
+			if comma, only := decimal(s); only {
+				grid.comma[i] = grid.comma[i] || comma
+				stop = stop || !comma
+			}
+		}
+		grid.comma[i] = grid.comma[i] && !stop
+		for _, s := range cells {
+			grid.measure(i, s)
 		}
 	}
 	return grid, nil

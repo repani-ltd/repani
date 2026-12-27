@@ -62,7 +62,7 @@ func TestGridNumeric(t *testing.T) {
 		}
 	}
 	n := g.Nums()
-	if len(n) != 1 || n[0] != (Num{Span{0, 12}, 3, true}) {
+	if len(n) != 1 || n[0] != (Num{Span: Span{0, 12}, Frac: 3, Paren: true}) {
 		t.Errorf("Nums = %+v", n)
 	}
 	if n[0].SepIndex() != 8 {

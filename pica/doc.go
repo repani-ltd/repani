@@ -251,9 +251,11 @@ column spec is an optional narrowing width, then space-separated
 	        ^ = continue (relative formats only): the column
 	        continues the box of the row above -- see below,
 	        N = numeric: numbers
-	        align on the decimal point; accounting negatives
-	        "(1.23)" reserve a trailing paren slot for the whole
-	        column. A cell with a digit in it that is wider than
+	        align on the decimal point, a full stop, or a comma
+	        in a column where some number can only be read so
+	        (14,5 or 1.500,00) and none only the other way;
+	        accounting negatives "(1.23)" reserve a trailing
+	        paren slot for the whole column. A cell with a digit in it that is wider than
 	        its column is an error, never cut; words (a header,
 	        "n/a") set right at the units position, and wrap when
 	        they are too wide. HTML sets the column right: a

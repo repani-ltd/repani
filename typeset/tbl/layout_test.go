@@ -209,6 +209,49 @@ Rope     £1,250.5|
 	}
 }
 
+func TestLayoutDecimalComma(t *testing.T) {
+	// The numbers of a column decide its point together: a comma when
+	// one of them can only be read so and none only with a full stop.
+	rows := build(t, `
+.fmt 7L 11N
+^Είδος | Ποσό
+Σχοινί | 1.500,00
+Άγκυρα | 14,5
+Βαφή | 100
+= Σύνολο | (1.614,50)`, 19)
+	check(t, rows, 19, `
+Είδος      Ποσό    |
+Σχοινί    1.500,00 |
+Άγκυρα       14,5  |
+Βαφή        100    |
+Σύνολο   (1.614,50)|
+`)
+	for _, c := range []struct {
+		cells []string
+		comma bool
+	}{
+		{[]string{"14,5", "1.500"}, true},
+		{[]string{"1.234,50"}, true},
+		{[]string{"-3,25%", "€7"}, true},
+		{[]string{"1,500", "2,250"}, false}, // thousands, as ever
+		{[]string{"1.500", "2.250"}, false},
+		{[]string{"1,234.50", "1,500"}, false},
+		{[]string{"14,5", "12.5"}, false}, // both marks: the full stop
+	} {
+		var fs Formats
+		fm, _, _ := fs.Apply("12N", 1, 1)
+		var tb Table
+		for _, s := range c.cells {
+			r, _ := ParseRow(s, 1, 1)
+			tb.Add(fm, r)
+		}
+		g, err := tb.Columns(12)
+		if err != nil || g.Nums()[0].Comma != c.comma {
+			t.Errorf("%q: %+v, %v; want a comma %v", c.cells, g.Nums(), err, c.comma)
+		}
+	}
+}
+
 func TestLayoutNumbers(t *testing.T) {
 	rows := build(t, `
 .fmt 6L 8N
