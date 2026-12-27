@@ -159,11 +159,15 @@ func TestHyphenateNames(t *testing.T) {
 
 func TestHyphenateTail(t *testing.T) {
 	// Liang's patterns are made for three letters after the hyphen;
-	// the Greek set allows two.
+	// the Greek set allows two. An apostrophe is no letter, and ends the
+	// word: "colum-n's" left one.
 	for word, want := range map[string]string{
-		"purity": "pu-rity",
-		"needed": "needed",
-		"Λεμεσό": "Λε-με-σό",
+		"purity":       "pu-rity",
+		"needed":       "needed",
+		"Λεμεσό":       "Λε-με-σό",
+		"column's":     "col-umn's",
+		"dialect’s":    "di-alect’s",
+		"l'imposition": "l'im-po-si-tion",
 	} {
 		if got := breaks(word); got != want {
 			t.Errorf("%s breaks as %s, want %s", word, got, want)

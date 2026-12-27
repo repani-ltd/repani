@@ -88,9 +88,10 @@ func (h *Patterns) add(pattern string) {
 // A word of a language breaks where its patterns say, two letters at
 // the least before the hyphen and three after it, as TeX has it for
 // Liang's patterns (\righthyphenmin) -- two in Greek -- and after a
-// hyphen of its own ("four-line"), never before one. Punctuation
-// attached to it ("judgment.", "(who") is ignored: patterns and guards
-// apply to its letters. Fewer than five of them never break.
+// hyphen of its own ("four-line"), never before one. An apostrophe is no
+// letter: "column's" breaks as "column" does. Punctuation attached to a
+// word ("judgment.", "(who") is ignored: patterns and guards apply to
+// its letters. Fewer than five of them never break.
 //
 // A path, an address, an identifier or a number is no word (isWord): a
 // hyphen added inside it would read as part of it. It breaks only at a
@@ -116,8 +117,8 @@ func (h *Patterns) Hyphenate(word string) []int {
 	}
 
 	// levels[k] is the greatest digit a pattern gives the place before
-	// rune k of the dotted word.
-	dotted := []rune("." + strings.ToLower(string(runes)) + ".")
+	// rune k of the dotted word. An apostrophe ends a word, as its dots do.
+	dotted := []rune("." + apostrophes.Replace(strings.ToLower(string(runes))) + ".")
 	levels := make([]byte, len(dotted)+1)
 	for i := range dotted {
 		at := int32(0)
@@ -153,13 +154,16 @@ func (h *Patterns) Hyphenate(word string) []int {
 			if runes[p] != '-' && p > 2 {
 				points = append(points, start+p)
 			}
-		case levels[p+1]%2 == 1 && p+tail <= len(runes) &&
-			!slices.Contains(runes[p-2:p], '-') && !slices.Contains(runes[p:p+tail], '-'):
+		case levels[p+1]%2 == 1 && p+tail <= len(runes) && !slices.ContainsFunc(runes[p-2:p+tail], notLetter):
 			points = append(points, start+p)
 		}
 	}
 	return points
 }
+
+var apostrophes = strings.NewReplacer("'", ".", "’", ".")
+
+func notLetter(r rune) bool { return !unicode.IsLetter(r) }
 
 // isWord reports whether the token all, its letters running from start
 // to stop, is what the patterns know: letters joined by hyphens or an
