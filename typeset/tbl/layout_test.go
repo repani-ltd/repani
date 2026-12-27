@@ -166,11 +166,11 @@ storms              |
 }
 
 func TestLayoutNumberTooWide(t *testing.T) {
-	// A number wider than its N box is an error, never a shorter
-	// number; a label that is not a number clips as before.
+	// A cell with a digit in it that is wider than its N box is an
+	// error, never a shorter number, whatever stands beside the digits.
 	var fs Formats
 	fm, _, _ := fs.Apply("5N", 1, 1)
-	for _, s := range []string{"1234567", "(12.5)"} {
+	for _, s := range []string{"1234567", "(12.5)", "£123.45", "CHF 12", "–123.4"} {
 		var tb Table
 		r, _ := ParseRow(s, 1, 1)
 		tb.Add(fm, r)
@@ -178,14 +178,22 @@ func TestLayoutNumberTooWide(t *testing.T) {
 			t.Errorf("%q in 5N: %v", s, err)
 		}
 	}
+	// Words wrap, set right, and so does a header's label, digits and
+	// all: nothing is cut.
+	check(t, build(t, `
+.fmt 6L 10N
+^Item | Price for 2026
+Flare | on request only
+Rope | £1,250.5`, 17), 17, `
+Item    Price for|
+             2026|
+Flare  on request|
+             only|
+Rope     £1,250.5|
+`)
 	var tb Table
-	r, _ := ParseRow("Amount", 1, 1)
-	tb.Add(fm, r)
-	if _, _, err := tb.Layout(5); err != nil {
-		t.Errorf("label: %v", err)
-	}
 	// The error gives the line and column of its cell.
-	r, _ = ParseRow("  1234567", 7, 3)
+	r, _ := ParseRow("  1234567", 7, 3)
 	tb.Add(fm, r)
 	var e *Error
 	if _, _, err := tb.Layout(5); !errors.As(err, &e) || e.Line != 7 || e.Col != 5 {

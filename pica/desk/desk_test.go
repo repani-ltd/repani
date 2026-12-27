@@ -72,12 +72,12 @@ func TestTable_DataDriven(t *testing.T) {
 	}
 
 	// Numbers format via %v (JSON floats included).
-	nrows := []any{map[string]any{"Rank": float64(1), "Pts": 25}}
-	got, err = table("2R 3R", "# | Pts", nrows, "Rank", "Pts")
+	nrows := []any{map[string]any{"Rank": float64(1), "Pts": 1250000.5}}
+	got, err = table("2R 9R", "# | Pts", nrows, "Rank", "Pts")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(got, "1 | 25") {
+	if !strings.Contains(got, "1 | 1250000.5") {
 		t.Errorf("numeric cells wrong:\n%s", got)
 	}
 

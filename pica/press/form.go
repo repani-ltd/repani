@@ -461,14 +461,16 @@ func (s *formSheet) drawRow(p *pdf.Page, cells []cell, top, height, pad float64,
 			x := s.x(c.start)
 			switch tw := pdf.Width(t, f, pt); c.Align {
 			case 'N':
-				if c.Single() {
-					// On the point: the integer part ends where the
-					// column's widest fraction begins.
+				if c.Single() && len(c.lines) == 1 {
+					// On the point: the integer part, or a word, ends
+					// where the column's widest fraction begins, as
+					// far as the box has room. Words that wrap set
+					// right.
 					whole := t
 					if in, tail, ok := tbl.SplitNumeric(t); ok && tail != "" {
 						whole = in
 					}
-					x += w - point[c.First] - pdf.Width(whole, f, pt)
+					x += max(0, w-point[c.First]-pdf.Width(whole, f, pt))
 					break
 				}
 				x += w - tw
@@ -484,20 +486,19 @@ func (s *formSheet) drawRow(p *pdf.Page, cells []cell, top, height, pad float64,
 }
 
 // cellLines breaks a cell's text at its box's width in the face and
-// size it sets in, with pica's cell breaker: one line for a clip or N
-// box.
+// size it sets in, with pica's cell breaker: one line for a clip box,
+// and for a number in an N box, which never breaks.
 func (s *formSheet) cellLines(c cell) []string {
+	if c.Text == "" {
+		return nil
+	}
+	if _, _, num := tbl.SplitNumeric(c.Text); num && c.Align == 'N' {
+		return []string{c.Text}
+	}
 	m := s.mb
 	if c.bold {
 		m = s.mbold
 	}
-	if c.Text == "" {
-		return nil
-	}
 	units := int(float64(c.end-c.start) * s.cw * 1000 / (s.ps * c.sc))
-	var out []string
-	for _, ln := range pica.CellLines(c.Text, units, m, c.Clip || c.Align == 'N') {
-		out = append(out, strings.Join(ln.Words, " "))
-	}
-	return out
+	return wrap.Flatten(pica.CellLines(c.Text, units, m, c.Clip))
 }

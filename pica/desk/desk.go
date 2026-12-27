@@ -15,6 +15,7 @@ package desk
 import (
 	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 	"text/template"
 
@@ -123,8 +124,10 @@ func Render(name, src string, data any, missing Missing) ([]byte, error) {
 }
 
 // Rows extracts the named fields from a slice of objects as one
-// string per cell, formatted with %v: the row shape the data-driven
-// helpers share (JSON objects and FACT instances both bind to maps).
+// string per cell, formatted with %v but for a float, which sets in
+// plain digits and never with an exponent: the row shape the
+// data-driven helpers share (JSON objects and FACT instances both bind
+// to maps).
 // A missing field or a non-object row is an error, never a silently
 // blank cell.
 func Rows(rows any, fields ...string) ([][]string, error) {
@@ -147,7 +150,12 @@ func Rows(rows any, fields ...string) ([][]string, error) {
 			if !ok {
 				return nil, fmt.Errorf("row %d has no field %q", i, f)
 			}
-			out[i][j] = fmt.Sprintf("%v", v)
+			if n, ok := v.(float64); ok {
+				// %v writes a million as 1e+06.
+				out[i][j] = strconv.FormatFloat(n, 'f', -1, 64)
+			} else {
+				out[i][j] = fmt.Sprintf("%v", v)
+			}
 		}
 	}
 	return out, nil

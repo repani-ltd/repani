@@ -250,12 +250,14 @@ column spec is an optional narrowing width, then space-separated
 	        joins the one on its left, so cells there fill both,
 	        ^ = continue (relative formats only): the column
 	        continues the box of the row above -- see below,
-	        N = numeric: cells
-	        align on the decimal point and never wrap; accounting
-	        negatives "(1.23)" reserve a trailing paren slot for
-	        the whole column, and non-numeric cells (a header,
-	        "n/a") right-align at the units position. HTML sets
-	        them right: a browser aligns no decimal point.
+	        N = numeric: numbers
+	        align on the decimal point; accounting negatives
+	        "(1.23)" reserve a trailing paren slot for the whole
+	        column. A cell with a digit in it that is wider than
+	        its column is an error, never cut; words (a header,
+	        "n/a") set right at the units position, and wrap when
+	        they are too wide. HTML sets the column right: a
+	        browser aligns no decimal point.
 	        P = prose: the cell holds running prose. In mono
 	        documents and the text page it lays out exactly as L;
 	        in a sans document the PDF writers set the cell in the

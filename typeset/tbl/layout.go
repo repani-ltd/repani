@@ -313,8 +313,9 @@ func trues(n int) []bool {
 // Columns fits the table's columns to a measure: the grid every row is
 // laid on, with the decimal metrics of its N columns, for a host that
 // places the boxes itself. Every error of laying the table out is found
-// here: columns that do not fit, and a number wider than its N box,
-// which cut would show another number.
+// here: columns that do not fit, and a cell with a digit in it wider
+// than its N box -- "CHF 1,250.00" as much as "1,250.00" -- which cut or
+// broken would show another number.
 func (t *Table) Columns(measure int) (*Grid, error) {
 	if len(t.entries) == 0 {
 		return nil, errors.New("tbl: a table with no rows")
@@ -334,7 +335,7 @@ func (t *Table) Columns(measure int) (*Grid, error) {
 				continue
 			}
 			c, w := e.row.Cells[b.Cell], grid.width(b.Box)
-			if isNumeric(c.Text) && utf8.RuneCountInString(c.Text) > w {
+			if e.row.Role != Header && strings.ContainsAny(c.Text, "0123456789") && utf8.RuneCountInString(c.Text) > w {
 				return nil, errAt(e.row.Line, c.Col, ErrNumber, "%q in a box of %d", c.Text, w)
 			}
 			if b.Single() && (e.row.Role == None || e.row.Role == Total) {
@@ -445,20 +446,23 @@ func topIndex(boxes []RowBox, b Box) int {
 	panic("tbl: a continued box missing from the row that began it")
 }
 
-// layBox lays text, the cell that box b holds.
+// layBox lays text, the cell that box b holds. In an N box a number is
+// one line, set on the column's point; words are set right, and wrap
+// when they are wider than the box.
 func layBox(b RowBox, text string, grid *Grid) []string {
-	w := grid.width(b.Box)
-	switch {
-	case b.Align == 'N' && b.Single():
-		return []string{grid.number(b.First, text)}
-	case b.Align == 'N':
-		return []string{pad(format.Trunc(text, w), w, 'R')}
-	case b.Clip:
-		return []string{pad(format.Trunc(text, w), w, b.Align)}
+	w, align := grid.width(b.Box), b.Align
+	if align == 'N' {
+		align = 'R'
+		if b.Single() && utf8.RuneCountInString(text) <= w {
+			return []string{grid.number(b.First, text)}
+		}
+	}
+	if b.Clip {
+		return []string{pad(format.Trunc(text, w), w, align)}
 	}
 	lines := wrap.Cell(text, w, hyphen.Default)
 	for i, ln := range lines {
-		lines[i] = pad(ln, w, b.Align)
+		lines[i] = pad(ln, w, align)
 	}
 	return lines
 }

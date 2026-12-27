@@ -198,14 +198,14 @@ A table's STRUCTURE needs no measure: `Add` resolves it as each row comes, and
 `Table.Boxes` gives a row's boxes in column order, the same ones `Layout` hands
 out beside its lines. Per box: its first and last format column; whether it
 continues a box of the row above; TOP, the row that began it, and ROWS, how many
-rows it covers (1 for a box that runs down none); the index of the row's cell it
-holds, none for a continued box; and its settings, resolved there and nowhere
-else -- the alignment and clip of its first column (a note's cells L and
-wrapping), its colours (the cell's mark, else the format's row code, else the
-column's) and its link. A continued box keeps the settings of the cell that
-began it, so a host that sets cells itself reads them and repeats no rule.
-`Table.Columns` fits the columns to a measure alone, for a host that places the
-boxes itself.
+rows it covers (1 for a box that runs down none; for a continued box, the rows
+from TOP down to its own); the index of the row's cell it holds, none for a
+continued box; and its settings, resolved there and nowhere else -- the
+alignment and clip of its first column (a note's cells L and wrapping), its
+colours (the cell's mark, else the format's row code, else the column's) and its
+link. A continued box keeps the settings of the cell that began it, so a host
+that sets cells itself reads them and repeats no rule. `Table.Columns` fits the
+columns to a measure alone, for a host that places the boxes itself.
 
 .term fitting
 The width is the narrowing if set and less than the measure, else the measure.
@@ -217,11 +217,13 @@ A cell whose box column is neither clip nor N is broken to the box's width by
 `wrap.Cell` with `hyphen.Default`: Knuth-Plass with hyphenation at the cell
 penalty, a word wider than the box broken at its hyphenation points where one
 fits and cut where none does, every line at most the box's width, empty text one
-empty line. A clip cell is one line, cut to the box's width. An N cell is one
-line, aligned on the column's point and cut to the box's width; an N cell whose
-box is a span or a join is aligned as R. A number wider than its N box is an
-error: cut, it would read as another number. Text that is not a number cuts. A
-note row's cells are L and wrap, whatever their columns.
+empty line. A clip cell is one line, cut to the box's width. A number in an N
+cell is one line, aligned on the column's point; an N cell whose box is a span
+or a join is aligned as R. A cell with a digit in it that is wider than its N
+box is an error, "CHF 1,250.00" as much as "1,250.00": cut or broken, it would
+read as another number. Words in an N cell, and a header's label, wrap when they
+are wider than the box, set right. A note row's cells are L and wrap, whatever
+their columns.
 .term height
 A data row is as many lines as its tallest cell; a shorter cell's missing lines
 are empty. A box that rows below continue does not count towards the height of
@@ -237,17 +239,17 @@ covers Top to Top + Rows - 1.
 Each line of a cell is padded to exactly the box's width by its alignment, every
 line on its own.
 .term decimal metrics
-A cell is a NUMBER when it has a digit and only digits, `. , + - − ( ) $ € %`;
-its point is its last `.`, or its end. Each N column's metrics are the widest
-fraction (the point onwards, a closing paren not counted) and whether any number
-is an accounting negative, `(...)`, which reserves a paren slot at the column's
-right for every cell. They are measured over the table's data and total rows
-whose cell in that column is a single, unjoined, unspanned box under a format
-where the column is N; header and note rows are aligned with them but do not
-weigh in. A number is padded on its right so its point falls one cell left of
-the column's widest fraction and paren slot, then set right; text that is not a
-number sets right at the units position; a fraction longer than any measured one
-sets flush right.
+A cell is a NUMBER when it has a digit and only digits, `. , + - − – ( ) %` and
+currency signs (Unicode Sc); its point is its last `.`, or its end. Each N
+column's metrics are the widest fraction (the point onwards, a closing paren not
+counted) and whether any number is an accounting negative, `(...)`, which
+reserves a paren slot at the column's right for every cell. They are measured
+over the table's data and total rows whose cell in that column is a single,
+unjoined, unspanned box under a format where the column is N; header and note
+rows are aligned with them but do not weigh in. A number is padded on its right
+so its point falls one cell left of the column's widest fraction and paren slot,
+then set right; text that is not a number sets right at the units position; a
+fraction longer than any measured one sets flush right.
 .term placed cell
 start, end (grid columns), text (exactly end less start code points), fg, bg
 (resolved, 0 when unset at every level), target. Every line of a row carries
@@ -283,7 +285,7 @@ a full format, with a code or `!`, in every column of a format, with no data row
 above, over part of a box above, or leaving a column in no box; a second `*`;
 columns that cannot fit the width; a bad or repeated mark; cell text a grid
 cannot show; a bad target; more cells than groups; a note row with no row above;
-a number wider than its N box.
+a cell with a digit in it wider than its N box.
 
 Rationale, history and the choices weighed: `repani-lab/board/DESIGN.t`.
 

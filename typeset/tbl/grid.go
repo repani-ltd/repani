@@ -2,6 +2,7 @@ package tbl
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"repani.com/typeset/format"
@@ -55,15 +56,15 @@ func SplitNumeric(s string) (intPart, tail string, ok bool) {
 }
 
 // isNumeric reports whether a cell reads as a number: at least one
-// digit and only digits, grouping and sign punctuation, currency
-// marks, or percent.
+// digit and only digits, grouping and sign punctuation (a typed en dash
+// is a minus), currency signs, or percent.
 func isNumeric(s string) bool {
 	hasDigit := false
 	for _, r := range s {
 		switch {
 		case r >= '0' && r <= '9':
 			hasDigit = true
-		case strings.ContainsRune(".,+-−()$€%", r):
+		case strings.ContainsRune(".,+-−–()%", r) || unicode.Is(unicode.Sc, r):
 		default:
 			return false
 		}
