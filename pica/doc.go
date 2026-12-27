@@ -113,9 +113,9 @@ column 0. The command word ends at the first space or tab, and
 runs of either separate it from its argument. Line endings may
 be LF or CRLF; the CR is never content, not even inside .pre.
 
-Parse also lays every table out against the document width, so
-a table whose columns cannot fit is a parse error (with its
-line): a document Parse accepts, every writer renders.
+Parse also fits every table to the document width, so a table
+whose columns cannot fit is a parse error (with its line): a
+document Parse accepts, every writer renders.
 
 Every command is part of the typesetting language: Parse types each
 into a Doc block, and each writer decides that block's rendering in

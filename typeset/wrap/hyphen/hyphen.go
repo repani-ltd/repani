@@ -9,6 +9,7 @@ package hyphen
 
 import (
 	_ "embed"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -20,12 +21,21 @@ var patternsEN string
 //go:embed patterns/el.txt
 var patternsEL string
 
-// Patterns is a set of hyphenation patterns, compiled on first use.
+// Patterns is a set of hyphenation patterns, compiled on first use
+// into a trie; its node 0 is the root, and so no node's child.
 type Patterns struct {
 	sets     []string
 	once     sync.Once
-	patterns map[string][]int
-	maxLen   int // longest pattern key in runes; bounds the lookup window
+	trie     []node
+	patterns []string // as written, digits and all; patterns[0] is ""
+}
+
+// node is one rune of a pattern: the first of the runes that may follow
+// it, the next of the runes that may stand in its place, and the pattern
+// that ends here -- each an index, 0 for none.
+type node struct {
+	r                    rune
+	child, next, pattern int32
 }
 
 // Default merges every embedded pattern set. The embedded scripts
@@ -37,41 +47,36 @@ type Patterns struct {
 var Default = &Patterns{sets: []string{patternsEN, patternsEL}}
 
 func (h *Patterns) compile() {
-	h.patterns = make(map[string][]int)
+	h.trie, h.patterns = make([]node, 1, 9042), make([]string, 1, 5512) // the embedded sets' size
 	for _, set := range h.sets {
-		h.loadPatterns(set)
+		for line := range strings.Lines(set) {
+			line = strings.TrimSpace(line)
+			if line != "" && line[0] != '%' && line[0] != '#' {
+				h.add(line)
+			}
+		}
 	}
 }
 
-func (h *Patterns) loadPatterns(text string) {
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "%") || strings.HasPrefix(line, "#") {
+func (h *Patterns) add(pattern string) {
+	at := int32(0)
+	for _, r := range pattern {
+		if r >= '0' && r <= '9' {
 			continue
 		}
-		h.addPattern(line)
-	}
-}
-
-func (h *Patterns) addPattern(pattern string) {
-	var key []rune
-	var levels []int
-
-	runes := []rune(pattern)
-	levels = append(levels, 0)
-
-	for i := 0; i < len(runes); i++ {
-		r := runes[i]
-		if r >= '0' && r <= '9' {
-			levels[len(levels)-1] = int(r - '0')
-		} else {
-			key = append(key, unicode.ToLower(r))
-			levels = append(levels, 0)
+		link := &h.trie[at].child
+		for *link != 0 && h.trie[*link].r != r {
+			link = &h.trie[*link].next
+		}
+		at = *link
+		if at == 0 {
+			at = int32(len(h.trie))
+			*link = at
+			h.trie = append(h.trie, node{r: r})
 		}
 	}
-
-	h.patterns[string(key)] = levels
-	h.maxLen = max(h.maxLen, len(key))
+	h.trie[at].pattern = int32(len(h.patterns))
+	h.patterns = append(h.patterns, pattern)
 }
 
 // Hyphenate returns valid hyphenation points for a word as rune
@@ -98,29 +103,26 @@ func (h *Patterns) Hyphenate(word string) []int {
 		return nil
 	}
 
-	// The dotted work string as UTF-8 with rune-start byte offsets,
-	// so every candidate substring is a slice, not an allocation.
-	work := "." + string(runes) + "."
-	var offBuf, lvBuf [40]int // stack space for ordinary words
-	off := offBuf[:0]
-	for i := range work {
-		off = append(off, i)
-	}
-	off = append(off, len(work))
-	nw := len(off) - 1 // runes in work
-
-	levels := lvBuf[:0]
-	for range nw + 1 {
-		levels = append(levels, 0)
-	}
-
-	for i := 0; i < nw; i++ {
-		for j := i + 1; j <= min(nw, i+h.maxLen); j++ {
-			if pat, ok := h.patterns[work[off[i]:off[j]]]; ok {
-				for k, v := range pat {
-					if i+k < len(levels) && v > levels[i+k] {
-						levels[i+k] = v
-					}
+	// levels[k] is the greatest digit a pattern gives the place before
+	// rune k of the dotted word.
+	dotted := slices.Concat([]rune("."), runes, []rune("."))
+	levels := make([]byte, len(dotted)+1)
+	for i := range dotted {
+		at := int32(0)
+		for _, r := range dotted[i:] {
+			at = h.trie[at].child
+			for at != 0 && h.trie[at].r != r {
+				at = h.trie[at].next
+			}
+			if at == 0 {
+				break
+			}
+			k := i
+			for _, d := range h.patterns[h.trie[at].pattern] {
+				if d >= '0' && d <= '9' {
+					levels[k] = max(levels[k], byte(d-'0'))
+				} else {
+					k++
 				}
 			}
 		}
@@ -138,7 +140,7 @@ func (h *Patterns) Hyphenate(word string) []int {
 
 	// Explicit hyphens in compounds ("four-line") are break points
 	// in their own right: always break AFTER the hyphen (the line
-	// reuses it -- see word.hyphenParts), never before it, which
+	// reuses it -- wrap's hyphened), never before it, which
 	// would strand a "-" at the head of the next line.
 	out := points[:0]
 	for _, p := range points {

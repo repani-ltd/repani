@@ -149,7 +149,7 @@ const (
 // directly; Flatten gives monospace text.
 func Ragged(para string, width int, m Measurer) []Line {
 	checkWidth(width, width)
-	return ragged(m, 0).breakLines(words(Tokens(para, m), nil, width, width), width, width)
+	return ragged(m, 0).breakLines(words(Tokens(para, m), nil, width, width, m), width, width)
 }
 
 // Hyphenated wraps ONE paragraph ragged-right, ending a line inside
@@ -162,7 +162,7 @@ func Ragged(para string, width int, m Measurer) []Line {
 // place. Both measures must be positive.
 func Hyphenated(para string, first, width int, h Hyphenator, penalty float64, m Measurer) []Line {
 	checkWidth(first, width)
-	return ragged(m, penalty).breakLines(words(Tokens(para, m), h, first, width), first, width)
+	return ragged(m, penalty).breakLines(words(Tokens(para, m), h, first, width, m), first, width)
 }
 
 // Cell wraps a table cell's text to width runes in monospace,
@@ -190,7 +190,7 @@ func Cell(s string, width int, h Hyphenator) []string {
 // measurer m's.
 func Justify(toks []Token, first, width int, h Hyphenator, m Measurer) []Line {
 	checkWidth(first, width)
-	return justified(m).breakLines(words(toks, h, first, width), first, width)
+	return justified(m).breakLines(words(toks, h, first, width, m), first, width)
 }
 
 // JustifyMono justifies ONE paragraph in monospace -- Justify under
@@ -305,28 +305,26 @@ type word struct {
 }
 
 // words measures tokens for a paragraph whose lines set on first and
-// width, hyphenating at h's points.
-func words(toks []Token, h Hyphenator, first, width int) []word {
+// width, hyphenating at h's points -- unless they all fit on the first
+// line, where no word can break: a table's cells, a heading, a label.
+func words(toks []Token, h Hyphenator, first, width int, m Measurer) []word {
 	// The widest prefix worth measuring: twice the wider measure,
 	// beyond any hyphen hang and justified shrink.
 	limit := 2 * max(first, width)
 	ws := make([]word, len(toks))
+	total := 0
 	for i, t := range toks {
-		ws[i] = newWord(t.Text, t.M, h, limit)
-		ws[i].emph = t.Emph
+		ws[i] = word{text: t.Text, width: t.M.Width(t.Text), m: t.M, limit: limit, emph: t.Emph}
+		total += ws[i].width + m.Space()
+	}
+	if h == nil || total-m.Space() <= first {
+		return ws
+	}
+	for i := range ws {
+		ws[i].points = h.Hyphenate(ws[i].text)
+		ws[i].measurePrefixes()
 	}
 	return ws
-}
-
-// newWord measures one word under m, with its hyphenation points
-// from h (none when nil) and the widths the breakers compare.
-func newWord(text string, m Measurer, h Hyphenator, limit int) word {
-	w := word{text: text, m: m, limit: limit}
-	if h != nil {
-		w.points = h.Hyphenate(text)
-	}
-	w.measure()
-	return w
 }
 
 // from is w's suffix from rune cut on, set on a line of its own after
@@ -341,13 +339,13 @@ func (w word) from(cut int) word {
 			s.points = append(s.points, p-cut)
 		}
 	}
-	s.measure()
+	s.width = s.m.Width(s.text)
+	s.measurePrefixes()
 	return s
 }
 
-// measure sets w's width and the widths of its hyphenated prefixes.
-func (w *word) measure() {
-	w.width, w.prefix = w.m.Width(w.text), nil
+// measurePrefixes measures w's hyphenated prefixes.
+func (w *word) measurePrefixes() {
 	if len(w.points) == 0 {
 		return
 	}

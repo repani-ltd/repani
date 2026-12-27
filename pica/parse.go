@@ -141,7 +141,7 @@ type parser struct {
 	doc      *Doc
 	para     []string // accumulating prose lines
 	blankRun bool     // a blank line precedes the next block
-	openItem bool     // the last block is an .item still filling
+	openItem bool     // the prose is the text of the last block, an .item or .term
 	attrs    map[string]bool
 }
 
@@ -227,19 +227,10 @@ func Parse(src string) (*Doc, error) {
 			// troff. Aligned or preformatted content must say .pre;
 			// the parser never infers structure from spacing. An
 			// unmarked line directly under an .item or .term
-			// continues that block's text: both fill exactly as
-			// paragraphs do, so hard-wrapped source means the same
+			// continues that block's text (flush): both fill exactly
+			// as paragraphs do, so hard-wrapped source means the same
 			// thing everywhere (a .term's text is entirely such
 			// lines; its command line holds only the label).
-			if p.openItem {
-				last := &p.doc.Blocks[len(p.doc.Blocks)-1]
-				if last.Text == "" {
-					last.Text = trimmed
-				} else {
-					last.Text += " " + trimmed
-				}
-				continue
-			}
 			if len(p.para) == 0 {
 				p.paraLine = n
 			}
@@ -247,15 +238,14 @@ func Parse(src string) (*Doc, error) {
 		}
 	}
 	p.flush()
-	// Tables are laid out against the document width, which is
-	// known only once the trailer has been read; a table that
-	// cannot fit is a document error, reported here so that Parse
-	// (and therefore pica check) rejects every document a writer
-	// would reject.
+	// Tables are fitted to the document width, which is known only
+	// once the trailer has been read; a table that cannot fit is a
+	// document error, reported here so that Parse (and therefore
+	// pica check) rejects every document a writer would reject.
 	for _, b := range p.doc.Blocks {
 		switch b.Kind {
 		case TableBlk:
-			if _, err := b.Table.Layout(p.doc.Trailer.Width); err != nil {
+			if _, err := b.Table.Columns(p.doc.Trailer.Width); err != nil {
 				return nil, err
 			}
 		case TermBlk:
@@ -328,8 +318,8 @@ func (p *parser) command(lines []string, i int, trimmed string) (int, error) {
 			return 0, fmt.Errorf("%w: .item wants text (line %d)", ErrBadAttr, n)
 		}
 		p.flush()
-		p.add(Block{Kind: ItemBlk, Text: rest})
-		p.openItem = true
+		p.add(Block{Kind: ItemBlk})
+		p.openItem, p.para = true, []string{rest}
 		return i, nil
 
 	case ".term":
@@ -520,14 +510,19 @@ func (p *parser) add(b Block) {
 	p.openItem = false
 }
 
-// flush closes the accumulating paragraph, if any, and ends any
-// still-filling item (a blank line or any marked line ends both).
+// flush closes the accumulating prose: the text of the open .item or
+// .term, else a paragraph (a blank line or any marked line ends both).
 func (p *parser) flush() {
-	p.openItem = false
 	if len(p.para) > 0 {
-		p.add(Block{Kind: ParaBlk, Text: strings.Join(p.para, " "), Line: p.paraLine})
+		text := strings.Join(p.para, " ")
+		if p.openItem {
+			p.doc.Blocks[len(p.doc.Blocks)-1].Text = text
+		} else {
+			p.add(Block{Kind: ParaBlk, Text: text, Line: p.paraLine})
+		}
 		p.para = nil
 	}
+	p.openItem = false
 }
 
 // collectUntilEnd gathers the lines after the block opener at

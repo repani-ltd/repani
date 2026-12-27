@@ -30,15 +30,16 @@ type entry struct {
 
 // RowBox is a box of a data row as Add resolves it, before any
 // measure: its format columns; Cont, whether it continues a box of the
-// row above (^); Top and Rows, the row that began it and how many rows
-// it covers -- 1 for a box that runs down no rows; Cell, the index of
-// the row's cell it holds, or -1 for a box it continues; and the box's
-// settings, resolved here and nowhere else -- the alignment and clip
-// of its first column (a note's cells L and wrapping, whatever their
-// columns), its colours (the cell's mark, else the format's row code,
-// else the column's; 0 where none is set) and its link. A continuing
-// box keeps the settings of the cell that began it. A host that draws
-// rules draws none between the rows a box covers.
+// row above (^); Top, the row that began it; Rows, how many rows it
+// covers -- 1 for a box that runs down no rows, and for a continuing
+// box the rows from Top down to its own; Cell, the index of the row's
+// cell it holds, or -1 for a box it continues; and the box's settings,
+// resolved here and nowhere else -- the alignment and clip of its first
+// column (a note's cells L and wrapping, whatever their columns), its
+// colours (the cell's mark, else the format's row code, else the
+// column's; 0 where none is set) and its link. A continuing box keeps
+// the settings of the cell that began it. A host that draws rules draws
+// none between the rows a box covers.
 type RowBox struct {
 	Box
 	Cont      bool
@@ -92,13 +93,10 @@ func (t *Table) Add(fm Format, r Row) error {
 				cell++
 				continue
 			}
-			// The box above, continued: it and every row it covers
-			// already cover one row more.
+			// The box above, continued: it covers one row more.
 			rb := *findBox(above, b)
-			for j := rb.Top; j < k; j++ {
-				findBox(t.entries[j].boxes, b).Rows++
-			}
-			rb.Cont, rb.Cell, rb.Rows = true, -1, rb.Rows+1
+			findBox(t.entries[rb.Top].boxes, b).Rows++
+			rb.Cont, rb.Cell, rb.Rows = true, -1, k-rb.Top+1
 			e.boxes = append(e.boxes, rb)
 		}
 		t.prev = k
@@ -314,7 +312,9 @@ func trues(n int) []bool {
 
 // Columns fits the table's columns to a measure: the grid every row is
 // laid on, with the decimal metrics of its N columns, for a host that
-// places the boxes itself.
+// places the boxes itself. Every error of laying the table out is found
+// here: columns that do not fit, and a number wider than its N box,
+// which cut would show another number.
 func (t *Table) Columns(measure int) (*Grid, error) {
 	if len(t.entries) == 0 {
 		return nil, errors.New("tbl: a table with no rows")
@@ -329,12 +329,16 @@ func (t *Table) Columns(measure int) (*Grid, error) {
 		for i, c := range e.fm.Cols {
 			grid.num[i] = grid.num[i] || c.Align == 'N'
 		}
-		if e.row.Kind != Data || (e.row.Role != None && e.row.Role != Total) {
-			continue
-		}
 		for _, b := range e.boxes {
-			if !b.Cont && b.Single() && b.Align == 'N' {
-				grid.measure(b.First, e.row.Cells[b.Cell].Text)
+			if b.Cont || b.Align != 'N' {
+				continue
+			}
+			c, w := e.row.Cells[b.Cell], grid.width(b.Box)
+			if isNumeric(c.Text) && utf8.RuneCountInString(c.Text) > w {
+				return nil, errAt(e.row.Line, c.Col, ErrNumber, "%q in a box of %d", c.Text, w)
+			}
+			if b.Single() && (e.row.Role == None || e.row.Role == Total) {
+				grid.measure(b.First, c.Text)
 			}
 		}
 	}
@@ -366,9 +370,7 @@ func (t *Table) Layout(measure int) (*Grid, []LaidRow, error) {
 				lines[k][i] = lines[b.Top][topIndex(t.entries[b.Top].boxes, b.Box)]
 				continue
 			}
-			if lines[k][i], err = layBox(b, e.row, grid); err != nil {
-				return nil, nil, err
-			}
+			lines[k][i] = layBox(b, e.row.Cells[b.Cell].Text, grid)
 			if b.Rows == 1 {
 				h[k] = max(h[k], len(lines[k][i]))
 			}
@@ -394,6 +396,10 @@ func (t *Table) Layout(measure int) (*Grid, []LaidRow, error) {
 		}
 	}
 	out := make([]LaidRow, len(t.entries))
+	above := make([]int, len(t.entries)+1) // the lines of the rows above each
+	for k := range h {
+		above[k+1] = above[k] + h[k]
+	}
 	for k, e := range t.entries {
 		row := e.fm.Row
 		lr := LaidRow{Kind: e.row.Kind, Role: e.row.Role, FG: row.FG, BG: row.BG, Boxes: e.boxes}
@@ -404,15 +410,6 @@ func (t *Table) Layout(measure int) (*Grid, []LaidRow, error) {
 			lr.BG = raster.Default
 		}
 		if e.row.Kind == Data {
-			// Where this row's first line falls in each box's lines: 0
-			// for a box that begins here, the rows above for one that
-			// runs down to it.
-			off := make([]int, len(e.boxes))
-			for i, b := range e.boxes {
-				for j := b.Top; j < k; j++ {
-					off[i] += h[j]
-				}
-			}
 			lr.Lines = make([][]Placed, h[k])
 			for l := range lr.Lines {
 				line := make([]Placed, len(e.boxes))
@@ -421,7 +418,9 @@ func (t *Table) Layout(measure int) (*Grid, []LaidRow, error) {
 						Start: grid.spans[b.First].Start, End: grid.spans[b.Last].End,
 						FG: b.FG, BG: b.BG, Target: b.Target,
 					}
-					if at := off[i] + l; at < len(lines[k][i]) {
+					// A box that runs down to this row has set the
+					// lines of the rows above from its top.
+					if at := above[k] - above[b.Top] + l; at < len(lines[k][i]) {
 						p.Text = lines[k][i][at]
 					} else {
 						p.Text = strings.Repeat(" ", p.End-p.Start)
@@ -446,29 +445,22 @@ func topIndex(boxes []RowBox, b Box) int {
 	panic("tbl: a continued box missing from the row that began it")
 }
 
-// layBox lays the cell of row r that box b holds. A number in an N
-// box wider than the box is an error: cutting it would show another
-// number.
-func layBox(b RowBox, r Row, grid *Grid) ([]string, error) {
-	w := grid.spans[b.Last].End - grid.spans[b.First].Start
-	c := r.Cells[b.Cell]
-	text := c.Text
-	if _, _, num := SplitNumeric(text); b.Align == 'N' && num && utf8.RuneCountInString(text) > w {
-		return nil, errAt(r.Line, c.Col, ErrNumber, "%q in a box of %d", text, w)
-	}
+// layBox lays text, the cell that box b holds.
+func layBox(b RowBox, text string, grid *Grid) []string {
+	w := grid.width(b.Box)
 	switch {
 	case b.Align == 'N' && b.Single():
-		return []string{grid.number(b.First, text)}, nil
+		return []string{grid.number(b.First, text)}
 	case b.Align == 'N':
-		return []string{pad(format.Trunc(text, w), w, 'R')}, nil
+		return []string{pad(format.Trunc(text, w), w, 'R')}
 	case b.Clip:
-		return []string{pad(format.Trunc(text, w), w, b.Align)}, nil
+		return []string{pad(format.Trunc(text, w), w, b.Align)}
 	}
-	var lines []string
-	for _, ln := range wrap.Cell(text, w, hyphen.Default) {
-		lines = append(lines, pad(ln, w, b.Align))
+	lines := wrap.Cell(text, w, hyphen.Default)
+	for i, ln := range lines {
+		lines[i] = pad(ln, w, b.Align)
 	}
-	return lines, nil
+	return lines
 }
 
 // pad pads s, at most w code points, to exactly w by its alignment:

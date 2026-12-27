@@ -6,6 +6,7 @@
 package pica
 
 import (
+	"strings"
 	"unicode"
 
 	"repani.com/typeset/wrap"
@@ -70,6 +71,9 @@ func emphWalk(runes []rune, open bool) (marks []int, still bool) {
 // runs it over every prose block, so writers only ever see balanced
 // text.
 func emphUnclosed(s string) bool {
+	if !strings.Contains(s, "_") {
+		return false
+	}
 	_, open := emphWalk([]rune(s), false)
 	return open
 }
@@ -88,6 +92,9 @@ type emphSeg struct {
 // rejects, so parsed documents never carry one) is treated as a
 // literal underscore.
 func emphSegments(s string) []emphSeg {
+	if !strings.Contains(s, "_") {
+		return []emphSeg{{Text: s}}
+	}
 	runes := []rune(s)
 	marks, open := emphWalk(runes, false)
 	if open {

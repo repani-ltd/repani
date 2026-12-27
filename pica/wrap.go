@@ -8,6 +8,8 @@
 package pica
 
 import (
+	"strings"
+
 	"repani.com/typeset/wrap"
 	"repani.com/typeset/wrap/hyphen"
 )
@@ -54,45 +56,33 @@ func wrapText(para string, first, width int) []string {
 }
 
 // emphTokens tokenizes a marked paragraph: emphSegments strips the
-// markers, tokens split at breaking whitespace as wrap.Fields does,
-// and a token any rune of which is emphasized is measured whole
+// markers, words split at breaking whitespace as wrap.Fields does,
+// and a word any rune of which is emphasized is measured whole
 // with em.
 func emphTokens(para string, m, em Measurer) []wrap.Token {
-	segs := emphSegments(para)
-	var clean []rune
-	var flags []bool
-	for _, sg := range segs {
-		for _, r := range sg.Text {
-			clean = append(clean, r)
-			flags = append(flags, sg.Emph)
-		}
-	}
 	var toks []wrap.Token
-	start := -1 // rune index where the current token began
-	tokEmph := false
-	flush := func(end int) {
-		if start < 0 {
-			return
-		}
-		mm := m
-		if tokEmph {
-			mm = em
-		}
-		toks = append(toks, wrap.Token{Text: string(clean[start:end]), M: mm, Emph: tokEmph})
-		start, tokEmph = -1, false
-	}
-	for i, r := range clean {
-		if wrap.IsBreakingSpace(r) {
-			flush(i)
-			continue
-		}
-		if start < 0 {
-			start = i
-		}
-		if flags[i] {
-			tokEmph = true
+	tok := wrap.Token{M: m} // the word being read; it may cross segments
+	for _, sg := range emphSegments(para) {
+		for rest := sg.Text; rest != ""; {
+			end := strings.IndexFunc(rest, wrap.IsBreakingSpace)
+			if end < 0 {
+				end = len(rest)
+			}
+			if tok.Text += rest[:end]; sg.Emph && end > 0 {
+				tok.M, tok.Emph = em, true
+			}
+			if rest = rest[end:]; rest == "" {
+				break
+			}
+			if tok.Text != "" {
+				toks = append(toks, tok)
+			}
+			tok = wrap.Token{M: m}
+			rest = strings.TrimLeftFunc(rest, wrap.IsBreakingSpace)
 		}
 	}
-	flush(len(clean))
+	if tok.Text != "" {
+		toks = append(toks, tok)
+	}
 	return toks
 }

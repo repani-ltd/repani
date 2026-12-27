@@ -107,6 +107,9 @@ func (g *Grid) Nums() []Num {
 	return out
 }
 
+// width is box b's width in grid columns, the gaps inside it included.
+func (g *Grid) width(b Box) int { return g.spans[b.Last].End - g.spans[b.First].Start }
+
 // fit fits f's columns to a measure -- the narrowing when it is less,
 // else the measure -- with gap columns between them: the auto column
 // takes what the others and the gaps leave, at least 1; columns that

@@ -6,6 +6,7 @@ package press
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -584,16 +585,14 @@ func monoProse(para string, lines []string, prefix func(i int) string) []seg {
 	return segs
 }
 
-// truncMeasured cuts s to its longest prefix no wider than units
-// under m, one rune at the least: pica.TruncLine for a measured face,
-// for the one-line texts a sans page never wraps (a link's label, a
-// term's label on its own line).
+// truncMeasured cuts s to its longest prefix no wider than units under
+// m, one rune at the least: format.Trunc for a measured face, for the
+// one-line texts a sans page never wraps (a link's label, a term's
+// label on its own line).
 func truncMeasured(s string, units int, m pdf.Measurer) string {
 	r := []rune(s)
-	for len(r) > 1 && m.Width(string(r)) > units {
-		r = r[:len(r)-1]
-	}
-	return string(r)
+	n := sort.Search(len(r), func(i int) bool { return m.Width(string(r[:i+1])) > units })
+	return string(r[:min(max(n, 1), len(r))])
 }
 
 // sansProse composes a prose block's sans lines, one segment each:

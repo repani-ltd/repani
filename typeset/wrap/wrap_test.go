@@ -594,7 +594,7 @@ func TestSuffixKeepsTheWordsPoints(t *testing.T) {
 	// A word is hyphenated once: after a break, its suffix breaks at
 	// the word's own points, shifted, not at a fresh hyphenation of
 	// the suffix -- and never two runes or fewer from its start.
-	w := newWord("responsibility", Mono, hyphen.Default, 40)
+	w := words(Tokens("responsibility", Mono), hyphen.Default, 10, 20, Mono)[0]
 	s := w.from(w.points[0])
 	var want []int
 	for _, p := range w.points[1:] {
