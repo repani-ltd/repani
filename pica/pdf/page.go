@@ -224,11 +224,6 @@ func (p *Page) StrokeGray(level float64) {
 	fmt.Fprintf(&p.buf, "%s G\n", ff(level))
 }
 
-// content finalizes and returns the content stream.
-func (p *Page) content() []byte {
-	return []byte(p.buf.String())
-}
-
 // EmWidth returns the font's default advance in ems (0.6 for
 // JuliaMono). Monospace layout math belongs on this number, not on a
 // caller-side constant, so geometry follows the embedded font.

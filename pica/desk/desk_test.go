@@ -7,15 +7,6 @@ import (
 	"repani.com/pica"
 )
 
-func TestFuncs(t *testing.T) {
-	fm := Funcs()
-	for _, name := range []string{"round", "decimal", "trunc", "pad", "join", "shortTime", "shortDate", "dur", "table"} {
-		if _, ok := fm[name]; !ok {
-			t.Errorf("missing function %q in Funcs", name)
-		}
-	}
-}
-
 // TestRender_Valid: the desk's helpers resolve and the result
 // is the generated source, newline terminated.
 func TestRender_Valid(t *testing.T) {

@@ -95,8 +95,9 @@ func (t *Table) Add(fm Format, r Row) error {
 				continue
 			}
 			// The box above, continued: it covers one row more.
-			rb := *findBox(above, b)
-			findBox(t.entries[rb.Top].boxes, b).Rows++
+			rb := above[boxAt(above, b)]
+			top := t.entries[rb.Top].boxes
+			top[boxAt(top, b)].Rows++
 			rb.Cont, rb.Cell, rb.Rows = true, -1, k-rb.Top+1
 			e.boxes = append(e.boxes, rb)
 		}
@@ -119,15 +120,10 @@ func resolve(f Format, r Row, i int, b Box, k int) RowBox {
 	return RowBox{Box: b, Top: k, Rows: 1, Cell: i, Align: col.Align, Clip: col.Clip, FG: code.FG, BG: code.BG, Target: c.Target}
 }
 
-// findBox is the box of boxes at b's columns; rowBoxes has made sure
-// there is one.
-func findBox(boxes []RowBox, b Box) *RowBox {
-	for i := range boxes {
-		if boxes[i].Box == b {
-			return &boxes[i]
-		}
-	}
-	panic("tbl: a continued box missing from the row above")
+// boxAt is the index among boxes of the one at b's columns; rowBoxes
+// has made sure there is one.
+func boxAt(boxes []RowBox, b Box) int {
+	return slices.IndexFunc(boxes, func(rb RowBox) bool { return rb.Box == b })
 }
 
 // Rows returns the table's rows in order.
@@ -470,7 +466,7 @@ func (t *Table) Layout(measure int) (*Grid, []LaidRow, error) {
 		h[k] = 1
 		for i, b := range e.boxes {
 			if b.Cont {
-				lines[k][i] = lines[b.Top][topIndex(t.entries[b.Top].boxes, b.Box)]
+				lines[k][i] = lines[b.Top][boxAt(t.entries[b.Top].boxes, b.Box)]
 				continue
 			}
 			lines[k][i] = layBox(b, e.row.Cells[b.Cell].Text, grid)
@@ -536,16 +532,6 @@ func (t *Table) Layout(measure int) (*Grid, []LaidRow, error) {
 		out[k] = lr
 	}
 	return grid, out, nil
-}
-
-// topIndex is the position among boxes of the box at b's columns.
-func topIndex(boxes []RowBox, b Box) int {
-	for i := range boxes {
-		if boxes[i].Box == b {
-			return i
-		}
-	}
-	panic("tbl: a continued box missing from the row that began it")
 }
 
 // layBox lays text, the cell that box b holds. In an N box a number is

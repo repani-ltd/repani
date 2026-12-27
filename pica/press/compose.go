@@ -48,8 +48,13 @@ type sline struct {
 	// ruleSegs: styleRule drawn as one hairline per column interval
 	// (table rules); empty draws the full column width.
 	ruleSegs []pica.Span
-	nums     []numSpan
-	prose    []proseSpan
+	// nums: the numbers of a sans document's table, set in the sans face
+	// with tabular figures over their blanked boxes, each anchored on its
+	// column's point on the mono grid -- the integer part ending there,
+	// the fraction starting there -- so that the points line up whatever
+	// the widths of the figures.
+	nums  []pica.NumCell
+	prose []proseSpan
 	// Emphasis (doc.go, Emphasis). emph: proportional lines,
 	// parallel to words, true for words drawn in the italic face.
 	// uline: monospace prose lines, the rune intervals of the
@@ -123,18 +128,6 @@ func roleScale(r sizeRole) float64 {
 		return 1.5
 	}
 	return 1
-}
-
-// numSpan is one numeric table cell re-rendered in the sans face
-// with tabular figures (sans documents only): the mono line keeps
-// the cell blanked, and the number draws anchored at the column's
-// decimal position on the mono grid — integer part ending there,
-// fraction tail starting there — so alignment across rows is exact
-// by construction whatever the sans glyph widths are.
-type numSpan struct {
-	sep     int // rune index of the column's decimal cell
-	intPart string
-	tail    string
 }
 
 // typo is the writer's resolved typography for one document: body
@@ -692,8 +685,8 @@ func liftNums(ln sline, nums []pica.NumCell) sline {
 		for i := n.Box.Start; i < min(n.Box.End, len(r)); i++ {
 			r[i] = ' '
 		}
-		ln.nums = append(ln.nums, numSpan{sep: n.Sep, intPart: n.Int, tail: n.Tail})
 	}
+	ln.nums = nums
 	ln.text = strings.TrimRight(string(r), " ")
 	return ln
 }

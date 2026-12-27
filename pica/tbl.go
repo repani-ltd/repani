@@ -62,13 +62,12 @@ func (t *Table) add(fm tbl.Format, r tbl.Row) error {
 const separator = '-'
 
 // TableLayout is a table laid out at a concrete width: its header
-// (nil when the table is headerless), its rows in order, and every
-// column's span. A column-splitting writer treats each row with its
-// notes as atomic and repeats the header after a split.
+// (nil when the table is headerless) and its rows in order. A
+// column-splitting writer treats each row with its notes as atomic and
+// repeats the header after a split.
 type TableLayout struct {
 	Header *TableRow
 	Rows   []TableRow
-	Cols   []Span
 }
 
 // TableRow is one laid row with the notes under it.
@@ -207,7 +206,7 @@ func (t *Table) layout(width int, m, mHead Measurer, runeUnits, noteUnits int) (
 		return nil, err
 	}
 	spans := grid.Spans()
-	tl := &TableLayout{Cols: spans}
+	tl := &TableLayout{}
 	nums := map[int]tbl.Num{}
 	for _, n := range grid.Nums() {
 		nums[n.Start] = n
@@ -451,7 +450,7 @@ func halfNote(boxes []tbl.Placed, cells []string) []string {
 	stacks := make([][]string, len(boxes))
 	height := 1
 	for k, p := range boxes {
-		stacks[k] = wrapCell(cells[k], 2*(p.End-p.Start))
+		stacks[k] = wrap.Cell(cells[k], 2*(p.End-p.Start), hyphen.Default)
 		height = max(height, len(stacks[k]))
 	}
 	out := make([]string, height)
@@ -478,7 +477,3 @@ func CellLines(s string, measure int, m Measurer, clip bool) []Line {
 	}
 	return lines
 }
-
-// wrapCell wraps a cell's text to width: wrap.Cell, the breaker the
-// table language shares.
-func wrapCell(s string, width int) []string { return wrap.Cell(s, width, hyphen.Default) }

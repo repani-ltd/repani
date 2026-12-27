@@ -78,8 +78,6 @@ func drawColumn(p *pdf.Page, lines []sline, x, top, colW float64, t typo) {
 			}
 			if ln.href != "" {
 				p.Gray(0)
-			}
-			if ln.href != "" {
 				w := lineWidthPt(ln, font, ps)
 				p.Link(xw, y-ps*0.25, xw+w, y+ps, ln.href)
 			}
@@ -125,8 +123,6 @@ func drawColumn(p *pdf.Page, lines []sline, x, top, colW float64, t typo) {
 			}
 			if ln.href != "" {
 				p.Gray(0)
-			}
-			if ln.href != "" {
 				w := pdf.Width(ln.text, font, ps)
 				p.Link(x, y-ps*0.25, x+w, y+ps, ln.href)
 			}
@@ -142,12 +138,12 @@ func drawColumn(p *pdf.Page, lines []sline, x, top, colW float64, t typo) {
 				}
 				p.SetFont(sf, ps)
 				for _, sp := range ln.nums {
-					sx := x + float64(sp.sep)*adv
-					if sp.intPart != "" {
-						p.Text(sx-pdf.Width(sp.intPart, sf, ps), y, sp.intPart)
+					sx := x + float64(sp.Sep)*adv
+					if sp.Int != "" {
+						p.Text(sx-pdf.Width(sp.Int, sf, ps), y, sp.Int)
 					}
-					if sp.tail != "" {
-						p.Text(sx, y, sp.tail)
+					if sp.Tail != "" {
+						p.Text(sx, y, sp.Tail)
 					}
 				}
 				// Prose cells and header labels: measured sans lines

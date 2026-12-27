@@ -14,7 +14,7 @@ func TestLiftNums(t *testing.T) {
 	// blanked behind it; a line with no numbers is untouched.
 	num := pica.NumCell{Box: pica.Span{Start: 10, End: 20}, Sep: 16, Int: "1,234", Tail: ".56"}
 	ln := liftNums(sline{text: "Alpha       1,234.56"}, []pica.NumCell{num})
-	if len(ln.nums) != 1 || ln.nums[0] != (numSpan{sep: 16, intPart: "1,234", tail: ".56"}) {
+	if len(ln.nums) != 1 || ln.nums[0] != num {
 		t.Errorf("nums = %+v", ln.nums)
 	}
 	if ln.text != "Alpha" {
