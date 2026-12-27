@@ -30,6 +30,13 @@ func drawColumn(p *pdf.Page, lines []sline, x, top, colW float64, t typo) {
 		if i > 0 {
 			y -= t.lineH * float64(roleUnits(ln.role)) / 2
 		}
+		if ln.head != "" {
+			level := 1
+			if ln.role == roleHeading {
+				level = 2
+			}
+			p.Bookmark(level, x, y+t.lineH*float64(roleUnits(ln.role))/2, ln.head)
+		}
 		switch {
 		case ln.style == styleRule:
 			p.StrokeGray(0.3)

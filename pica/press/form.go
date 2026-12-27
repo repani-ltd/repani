@@ -140,12 +140,14 @@ func formPDF(doc *pica.Doc, mark bool) ([]byte, error) {
 			if mark {
 				drawMark(&p, pageW-formMargin, top)
 			}
+		} else {
+			running(&p, doc.Title, pageW, pageH, formMargin, ps, s.body)
 		}
 		for _, pl := range items {
 			pl.draw(&p, pl.y)
 		}
 		s.frames(&p, items)
-		footer(&p, pageW, pageW-2*formMargin, formMargin/2, ps*0.8, s.body, 0.5, pageOf(doc, pg, len(pages)))
+		oneLine(&p, pageW, pageW-2*formMargin, formMargin/2, ps*0.8, s.body, 0.5, pageOf(doc, pg, len(pages)))
 		pdoc.Add(&p)
 	}
 	return finish(pdoc)

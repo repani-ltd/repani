@@ -20,6 +20,21 @@ type Page struct {
 	used    map[Font]map[rune]bool
 	missing []rune // drawn, though no face has a glyph for them
 	annots  []linkAnnot
+	marks   []bookmark
+}
+
+// bookmark is a heading in the document's outline, and the place a
+// viewer goes to for it.
+type bookmark struct {
+	page, level int
+	x, y        float64
+	text        string
+}
+
+// Bookmark lists a heading of level 1 or 2 in the outline a viewer shows
+// beside the pages, pointing at (x, y). It draws nothing.
+func (p *Page) Bookmark(level int, x, y float64, text string) {
+	p.marks = append(p.marks, bookmark{level: level, x: x, y: y, text: text})
 }
 
 // linkAnnot is a clickable URI region on the page.

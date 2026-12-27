@@ -44,7 +44,7 @@ func PDF(doc *pica.Doc, mark bool) ([]byte, error) {
 			if s.doc.Rights != "" {
 				num = fmt.Sprintf("%s · page %d", s.doc.Rights, pg+1)
 			}
-			footer(p, s.pageW, s.pageW-2*s.margin, s.margin/2-2, s.t.ps*0.9, s.bodyFont, 0.4, num)
+			oneLine(p, s.pageW, s.pageW-2*s.margin, s.margin/2-2, s.t.ps*0.9, s.bodyFont, 0.4, num)
 		},
 	})
 }

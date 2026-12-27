@@ -454,3 +454,40 @@ func TestStandInFace(t *testing.T) {
 		}
 	}
 }
+
+func TestOutline(t *testing.T) {
+	// Marks become the outline: a subsection folded under its section,
+	// one before any section at the top, each pointing at its page and
+	// place; a document without marks has none.
+	var a, b Page
+	a.Bookmark(2, 40, 700, "before")
+	a.Bookmark(1, 40, 600, "One")
+	a.Bookmark(2, 40, 500, "One (a)")
+	b.Bookmark(2, 300, 400, "Ένα")
+	b.Bookmark(1, 300, 300, "Two")
+	var d Doc
+	d.Add(&a)
+	d.Add(&b)
+	out := string(d.Bytes())
+	root, err := strconv.Atoi(regexp.MustCompile(`/Outlines (\d+) 0 R`).FindStringSubmatch(out)[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages := regexp.MustCompile(`/Kids \[ (\d+) 0 R (\d+) 0 R \]`).FindStringSubmatch(out)
+	ref := func(n int) string { return strconv.Itoa(root+n) + " 0 R\n" }
+	for i, want := range []string{
+		"/Count 3\n/First " + ref(1) + "/Last " + ref(5),
+		"/Dest [ " + pages[1] + " 0 R /XYZ 40 700 null ]\n/Parent " + ref(0) + "/Title (before)\n/Next " + ref(2),
+		"/Count -2\n/Dest [ " + pages[1] + " 0 R /XYZ 40 600 null ]\n/Parent " + ref(0) + "/Title (One)\n/First " + ref(3) + "/Last " + ref(4) + "/Next " + ref(5) + "/Prev " + ref(1),
+		"/Dest [ " + pages[1] + " 0 R /XYZ 40 500 null ]\n/Parent " + ref(2) + "/Title (One \\(a\\))\n/Next " + ref(4),
+		"/Dest [ " + pages[2] + " 0 R /XYZ 300 400 null ]\n/Parent " + ref(2) + "/Title <FEFF038803BD03B1>\n/Prev " + ref(3),
+		"/Dest [ " + pages[2] + " 0 R /XYZ 300 300 null ]\n/Parent " + ref(0) + "/Title (Two)\n/Prev " + ref(2),
+	} {
+		if obj := "\n" + strconv.Itoa(root+i) + " 0 obj\n<<\n" + want + ">>\nendobj\n"; !strings.Contains(out, obj) {
+			t.Errorf("node %d is not%s", i, obj)
+		}
+	}
+	if strings.Contains(string(buildTwoPageDoc(t)), "/Outlines") {
+		t.Error("an outline of nothing")
+	}
+}

@@ -142,37 +142,39 @@ into a Doc block, and each writer decides that block's rendering in
 its own output format. The text writer's target format is the
 quietcasting wire markup, so it serializes Heading as "# text" and
 LinkBlk as a ".link" meta line (which wire clients render as a
-proper link); the pdf writer renders headings bold and links as gray
-anchor text after a "↗" mark, carrying a clickable annotation (a
-titled link adds its URL, scheme stripped, on a line of its own
-under the title, so a printout keeps the address), and sets a .term
-label in the bold face; the HTML writer emits the element that
-carries the meaning (h2/h3, ul/li, dl/dt/dd, table with thead,
-blockquote, a real <a>) and lets the browser wrap, so layout
-commands and widths are consumed, not rendered. No writer cuts
-anything: a title, byline, heading, label, attribution or link
-longer than its line turns over between words, with no hyphen, and
-only the footer, which has one line, sets smaller. A consumer that
-wants the data rather than a rendering walks Doc.Blocks directly.
-Line breaks are deterministic in every writer, and a text page and a
-mono PDF column share one grid: prose, set ragged, verbatim blocks,
-tables and rules are the same cells on both. Because the text page
-is markup, no line of its prose but a paragraph's first begins as a
-dot command, a heading or a rule would. Two things trade more of the
-grid away: .font sans trades it for proportional prose (line breaks
-measured, not counted), and the PDF writers' size roles trade it for
-hierarchy and density (a heading occupies a taller slot at a larger
-scale; a table note row sets small on half the leading, where the
-text page renders it as an ordinary full-size row; a tight item run
-in which any item turns over gains half-line gaps between items,
-where the text page stays tight). Structural commands (.fmt, .pre,
-.end) and the layout trailer never appear in any output.
+proper link); the pdf writer renders headings bold and lists them as
+the file's bookmarks, sets the title again, small, at the head of
+every page after the first, renders links as gray anchor text after
+a "↗" mark, carrying a clickable annotation (a titled link adds its
+URL, scheme stripped, on a line of its own under the title, so a
+printout keeps the address), and sets a .term label in the bold
+face; the HTML writer emits the element that carries the meaning
+(h2/h3, ul/li, dl/dt/dd, table with thead, blockquote, a real <a>)
+and lets the browser wrap, so layout commands and widths are
+consumed, not rendered. No writer cuts anything: a title, byline,
+heading, label, attribution or link longer than its line turns over
+between words, with no hyphen, and only the footer, which has one
+line, sets smaller. A consumer that wants the data rather than a
+rendering walks Doc.Blocks directly. Line breaks are deterministic
+in every writer, and a text page and a mono PDF column share one
+grid: prose, set ragged, verbatim blocks, tables and rules are the
+same cells on both. Because the text page is markup, no line of its
+prose but a paragraph's first begins as a dot command, a heading or
+a rule would. Two things trade more of the grid away: .font sans
+trades it for proportional prose (line breaks measured, not
+counted), and the PDF writers' size roles trade it for hierarchy and
+density (a heading occupies a taller slot at a larger scale; a table
+note row sets small on half the leading, where the text page renders
+it as an ordinary full-size row; a tight item run in which any item
+turns over gains half-line gaps between items, where the text page
+stays tight). Structural commands (.fmt, .pre, .end) and the layout
+trailer never appear in any output.
 
-A word "--" is the typescript's dash. HTML and the sans PDF set it as
-the em dash it stands for, held to the word before it so that no line
-opens with one, in the title, the byline and wherever prose, a heading
-or a label is. The text page and a mono PDF keep it as typed, and so
-do table cells and verbatim lines everywhere.
+A word "--" is the typescript's dash. HTML and the sans PDF set it
+as the em dash it stands for, held to the word before it so that no
+line opens with one, in the title, the byline and wherever prose, a
+heading or a label is. The text page and a mono PDF keep it as
+typed, and so do table cells and verbatim lines everywhere.
 
 # Emphasis
 

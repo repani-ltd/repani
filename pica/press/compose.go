@@ -64,6 +64,9 @@ type sline struct {
 	// words start at indent, which the composer sets past the
 	// lead; a lead with no words is a label standing alone.
 	lead string
+	// head: a heading's whole text, on its first line, for the PDF's
+	// bookmarks.
+	head string
 }
 
 // proseSpan is one measured line of a table cell set in the body
@@ -299,6 +302,7 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 				fb.segs = append(fb.segs, seg{lines: []sline{sl}})
 				role = turn
 			}
+			fb.segs[0].lines[0].head = blk.Text
 			fb.keepNext = true // flow guards the no-next-block case
 			fb.atomic = true
 

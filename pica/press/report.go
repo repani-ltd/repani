@@ -19,7 +19,7 @@ func report(doc *pica.Doc, mark bool) ([]byte, error) {
 		mark:   mark,
 		header: titleBlock,
 		footer: func(s *sheet, p *pdf.Page, pg, total int) {
-			footer(p, s.pageW, s.pageW-2*s.margin, s.margin/2-2, s.t.ps*0.85, s.bodyFont, 0.5, pageOf(s.doc, pg, total))
+			oneLine(p, s.pageW, s.pageW-2*s.margin, s.margin/2-2, s.t.ps*0.85, s.bodyFont, 0.5, pageOf(s.doc, pg, total))
 		},
 	})
 }

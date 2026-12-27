@@ -40,10 +40,11 @@ input still produces byte-identical output.
 
 The writer originates from an internal reporting tool and was
 trimmed to this surface: subset text, hairlines, grayscale, link
-annotations (Page.Link), and opaque vector forms (Doc.AddForm,
-Page.Form: a caller-supplied content stream emitted once as a Form
-XObject, which may carry its own colour) -- no images, no outlines,
-no colour in anything the writer itself draws.
+annotations (Page.Link), bookmarks two levels deep (Page.Bookmark),
+and opaque vector forms (Doc.AddForm, Page.Form: a caller-supplied
+content stream emitted once as a Form XObject, which may carry its
+own colour) -- no images, no colour in anything the writer itself
+draws but table cells (Page.RGB).
 
 # Press readiness (PDF/X-1a)
 

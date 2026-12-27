@@ -101,6 +101,40 @@ func TestPDFCarriesTheText(t *testing.T) {
 	}
 }
 
+// TestPagesAfterTheFirst: in every layout a later page says whose it is,
+// and the headings are the PDF's bookmarks.
+func TestPagesAfterTheFirst(t *testing.T) {
+	src := "Whose sheet\n\n# First section\n\n## Under it\n\n" + strings.Repeat("filler\n\n", 80) + "# Last section\n\nend\n\n.width 60\n"
+	for _, layout := range []string{"flow", "report", "form"} {
+		doc, err := pica.Parse(src + ".layout " + layout + "\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := PDF(doc, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		titles := map[int]int{} // per page
+		pages := 0
+		for _, r := range drawn(t, out) {
+			pages = max(pages, r.page+1)
+			if r.text == "Whose sheet" {
+				titles[r.page]++
+			}
+		}
+		if pages < 2 || len(titles) != pages {
+			t.Errorf("%s: the title is on %d of %d pages", layout, len(titles), pages)
+		}
+		var marks []string
+		for _, m := range regexp.MustCompile(`/Parent \d+ 0 R\n/Title \((.*)\)`).FindAllSubmatch(out, -1) {
+			marks = append(marks, string(m[1]))
+		}
+		if got := strings.Join(marks, "|"); got != "First section|Under it|Last section" {
+			t.Errorf("%s: bookmarks %q", layout, got)
+		}
+	}
+}
+
 // run is one piece of text as a page draws it: its page, where it
 // starts, how far it goes, and what it says.
 type run struct {

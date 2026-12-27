@@ -181,6 +181,8 @@ func paged(doc *pica.Doc, pres presentation) ([]byte, error) {
 			if pres.mark {
 				drawMark(&p, s.pageW-s.margin, s.topY)
 			}
+		} else {
+			running(&p, doc.Title, pageW, pageH, margin, t.ps, s.bodyFont)
 		}
 
 		deepest := 0 // column depth in half-line units
@@ -259,11 +261,18 @@ func centered(p *pdf.Page, pageW, y, pt float64, f pdf.Font, gray float64, lines
 	p.Gray(0)
 }
 
-// footer draws the one line of the bottom margin, smaller when a long
-// rights notice would run past the type area's w points.
-func footer(p *pdf.Page, pageW, w, y, pt float64, f pdf.Font, gray float64, text string) {
+// oneLine draws the one line of the top or the bottom margin, smaller
+// when a long title or rights notice would run past the type area's w
+// points.
+func oneLine(p *pdf.Page, pageW, w, y, pt float64, f pdf.Font, gray float64, text string) {
 	pt *= min(1, w/pdf.Width(text, f, pt))
 	centered(p, pageW, y, pt, f, gray, text)
+}
+
+// running draws the document's title, small and gray, at the head of a
+// page after the first, so that a loose sheet says whose it is.
+func running(p *pdf.Page, title string, pageW, pageH, margin, ps float64, f pdf.Font) {
+	oneLine(p, pageW, pageW-2*margin, pageH-margin*0.55, min(ps*0.8, margin/5), f, 0.5, title)
 }
 
 // pageOf is the footer of page pg (0-based) of total: "Page N of M",
