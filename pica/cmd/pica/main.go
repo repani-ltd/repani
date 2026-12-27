@@ -30,13 +30,15 @@
 // # Templates
 //
 // render executes a Go text/template with value-formatting helpers
-// (round, decimal, amount, trunc, pad, shortTime, shortDate, dur) and
-// the data-driven "table" helper (emits a .fmt table block from a rows
-// slice plus field names); the template's OUTPUT is a pica
-// source document -- templates contain no layout calls. The
-// output is parsed before it is written (repani.com/pica/desk,
-// which owns the helpers and the render step), so a template bug
-// is a loud error with a line number, never invalid output.
+// (round, decimal, amount, trunc, pad, shortTime, shortDate, dur)
+// and the data-driven "table" helper (emits a .fmt table block
+// from a rows slice plus field names); the template's OUTPUT is a
+// pica source document -- templates contain no layout calls. A
+// number from JSON that no helper formats prints as Go prints it,
+// 1250000 as 1.25e+06: give amounts to amount. The output is
+// parsed before it is written (repani.com/pica/desk, which owns
+// the helpers and the render step), so a template bug is a loud
+// error with a line number, never invalid output.
 //
 // Data is FACT (a *.fact file or -fact), JSON (default otherwise),
 // or, with -txtar, a txtar archive pairing facts with prose:
@@ -133,28 +135,25 @@ document, parsed before it is written so an invalid render is an
 error, never output; text and pdf render a source document (default
 stdin) to a fixed-width text page or a PDF in the layout its trailer
 names -- flow (N columns), report (one column, page footer) or form
-(ruled boxes); html
-renders one document to a semantic <article> fragment, or, with
--txtar, assembles a whole page from an archive: NAME.t is the
-document (or NAME.t.tmpl, a text/template over data.fact that
-emits it -- pica render inline), page.tmpl the html/template,
-data.fact typed values,
-*.html and *.svg raw trusted fragments (see the html subcommand's
-source for the data the template sees). spec
-prints the language reference embedded in this binary; check parses
-a document, lays out its PDF and reports the errors of both, writing
-nothing, and names each verbatim line that turns over. fmt refills a
-source document's prose to 80 columns, the source measure (not
-.width, the page's), and changes nothing else: paragraphs, .item,
-.term and .quote text, and runs of .rem lines; it prints the
-result, or with -w rewrites each file that differs and with -l
-lists it, and refuses a document that does not parse. Layout
+(ruled boxes); html renders one document to a semantic <article>
+fragment, or, with -txtar, assembles a whole page from an archive:
+NAME.t is the document (or NAME.t.tmpl, a text/template over
+data.fact that emits it -- pica render inline), page.tmpl the
+html/template, data.fact typed values, *.html and *.svg raw trusted
+fragments (see the html subcommand's source for the data the
+template sees). spec prints the language reference embedded in this
+binary; check parses a document, lays out its PDF and reports the
+errors of both, writing nothing, and names each verbatim line that
+turns over. fmt refills a source document's prose to 80 columns, the
+source measure (not .width, the page's), and changes nothing else:
+paragraphs, .item, .term and .quote text, and runs of .rem lines; it
+prints the result, or with -w rewrites each file that differs and
+with -l lists it, and refuses a document that does not parse. Layout
 (width, paper, columns, font, layout) comes from the document's
 trailer (.width/.paper/.cols/.font/.layout), not from flags. -mark
-paints the
-Repani mark top-right of page one: a publishing choice made where
-the PDF is rendered, never in the document. See the pica package
-documentation for the source language.
+paints the Repani mark top-right of page one: a publishing choice
+made where the PDF is rendered, never in the document. See the pica
+package documentation for the source language.
 
 Flags may appear before, between, or after the positionals; "--"
 ends flag parsing. Exit status is 1 for an input, parse, render,

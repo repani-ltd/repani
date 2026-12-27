@@ -26,7 +26,9 @@ import (
 // Funcs returns the template function set: the house formatting
 // (round, decimal, amount, trunc, pad, shortTime, shortDate, dur),
 // join, and table. The numeric helpers accept any numeric value,
-// since JSON binds numbers as float64 and FACT as int.
+// since JSON binds numbers as float64 and FACT as int. A float64
+// written with none of them prints as Go prints it, 1250000 as
+// 1.25e+06.
 func Funcs() template.FuncMap {
 	return template.FuncMap{
 		"round": func(v any) (string, error) {
