@@ -307,6 +307,36 @@ weighs nothing                    |
 	if _, err := tb.Columns(12); !errors.Is(err, ErrFit) {
 		t.Errorf("a number and two columns in 12: %v", err)
 	}
+
+	// A date stands whole beside a sentence that wraps.
+	check(t, build(t, `
+.fmt L L
+^When | What
+Sat 10 Jan | Wassail at dusk, with lanterns.
+Sun 8 Feb | Grafting for beginners.`, 30), 30, `
+When        What              |
+Sat 10 Jan  Wassail at dusk,  |
+            with lanterns.    |
+Sun 8 Feb   Grafting for      |
+            beginners.        |
+`)
+}
+
+func TestBetween(t *testing.T) {
+	for _, c := range []struct {
+		room              int
+		least, most, want []int
+	}{
+		{60, []int{3, 8}, []int{10, 40}, []int{10, 40}},
+		{30, []int{3, 8}, []int{10, 40}, []int{10, 20}}, // the short one whole
+		{20, []int{3, 8}, []int{10, 40}, []int{4, 16}},  // no longer short: each by its need
+		{30, []int{4, 4, 4}, []int{6, 44, 24}, []int{6, 14, 10}},
+		{10, []int{3, 8}, []int{10, 40}, nil},
+	} {
+		if got := between(c.least, c.most, c.room); !slices.Equal(got, c.want) {
+			t.Errorf("%v to %v in %d: %v, want %v", c.least, c.most, c.room, got, c.want)
+		}
+	}
 }
 
 func TestLongest(t *testing.T) {

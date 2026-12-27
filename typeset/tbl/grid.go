@@ -1,6 +1,7 @@
 package tbl
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -200,26 +201,39 @@ func place(widths []int, gap int) []Span {
 	return spans
 }
 
-// between is widths that fill room, from least to most, what is left
-// over least shared out by how much more each column would take: most
-// itself when that fits, nil when least does not.
+// between is widths that fill room, each from its least to its most.
+// What is left over the least goes first to the columns that an even
+// share of it brings to their most, a date beside a sentence; the others
+// share the rest by how much more each would take. It is nil when the
+// least does not fit.
 func between(least, most []int, room int) []int {
-	over, want := room, 0
+	over, want, open := room, 0, 0
 	for i := range least {
 		over -= least[i]
 		want += most[i] - least[i]
+		if most[i] > least[i] {
+			open++
+		}
 	}
-	switch {
-	case over < 0:
+	if over < 0 {
 		return nil
-	case over >= want:
-		return most
 	}
-	out, sum := make([]int, len(least)), 0
+	out := slices.Clone(least)
+	for more := true; more; {
+		more = false
+		for i := range out {
+			if need := most[i] - out[i]; need > 0 && need*open <= over {
+				out[i], more = most[i], true
+				over, want, open = over-need, want-need, open-1
+			}
+		}
+	}
+	sum := 0
 	for i := range out {
-		next := sum + most[i] - least[i]
-		out[i] = least[i] + next*over/want - sum*over/want
-		sum = next
+		if need := most[i] - out[i]; need > 0 {
+			out[i] += (sum+need)*over/want - sum*over/want
+			sum += need
+		}
 	}
 	return out
 }

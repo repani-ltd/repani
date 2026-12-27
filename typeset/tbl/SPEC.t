@@ -219,10 +219,11 @@ column, set on the point. Cells of one column weigh, a note's do not, a header's
 count one more, for it sets bold; a clipped cell and a number are one piece. The
 columns take the first of these that fits: their texts with gaps of 2, or of 1;
 their words with gaps of 2, or of 1; their numbers with gaps of 1. What is left
-over words or numbers is shared out by how much more each column would take to
-reach its text or its word. No column is wider than its text, so a fitted table
-may be narrower than the measure. Each format's fitting is its full format's, so
-every row of a table shares one grid.
+over words or numbers goes first to the columns that an even share of it brings
+to their text or their word, so that a date stands whole beside a sentence; the
+others share the rest by how much more each would take. No column is wider than
+its text, so a fitted table may be narrower than the measure. Each format's
+fitting is its full format's, so every row of a table shares one grid.
 .term wrapping
 A cell whose box column is neither clip nor N is broken to the box's width by
 `wrap.Cell` with `hyphen.Default`: Knuth-Plass with hyphenation at the cell

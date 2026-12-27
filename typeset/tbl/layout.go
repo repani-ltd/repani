@@ -371,11 +371,11 @@ func (t *Table) Columns(measure int) (*Grid, error) {
 }
 
 // fit places the columns of a fitted table within a measure, each as
-// wide as its widest cell when they all can be; else as wide as its
-// longest word at the least, and what is left shared out by how much
-// more each would take; and where the words do not fit either, its
-// numbers at the least. Only cells of one column weigh, and no note's. A
-// header's count one more: it sets bold, and in some faces wider.
+// wide as its widest cell when they all can be; else at the least as
+// wide as its longest word, or where the words do not fit either, as its
+// numbers, between sharing out what is left. Only cells of one column
+// weigh, and no note's. A header's count one more: it sets bold, and in
+// some faces wider.
 func (t *Table) fit(grid *Grid, measure int) ([]Span, error) {
 	f := t.entries[0].fm
 	width, n := f.within(measure), len(f.Cols)
