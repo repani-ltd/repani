@@ -20,14 +20,9 @@ var emWidth = pdf.EmWidth(pdf.Regular)
 // table content in a sans one, drawn at the size where .width runes
 // fill the column.
 func drawColumn(p *pdf.Page, lines []sline, x, top, colW float64, t typo) {
+	// Every column's first baseline is one, whatever the line's size, so
+	// that the lines of all of them meet.
 	y := top - t.ps
-	if len(lines) > 0 {
-		// A column that opens with an oversize line needs its first
-		// baseline set for the larger glyphs.
-		if s := roleScale(lines[0].role); s > 1 {
-			y = top - t.ps*s
-		}
-	}
 	for i, ln := range lines {
 		// Leading precedes a line: each baseline sits its own slot
 		// below the previous one — half a line for a note, one and a

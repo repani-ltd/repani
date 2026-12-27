@@ -153,6 +153,111 @@ func TestFlow_HeadingChainKeeps(t *testing.T) {
 	}
 }
 
+func TestFlow_HeadingNeedsWhatFollows(t *testing.T) {
+	// Room for the heading and two lines of a paragraph of three, which
+	// will not split there: the heading goes with it.
+	h := fblock{segs: []seg{{lines: []sline{{text: "h", role: roleHeading}}}}, keepNext: true, atomic: true}
+	cols := flow([]fblock{{segs: mkSegs("fill", 3)}, h, {segs: mkSegs("p", 3)}}, fixedCap(9))
+	checkCols(t, cols, fixedCap(9))
+	if len(cols) != 2 || len(cols[0]) != 3 || cols[1][0].text != "h" {
+		t.Fatalf("heading stranded: %v", cols)
+	}
+	// Of four lines, two may stand: it stays.
+	cols = flow([]fblock{{segs: mkSegs("fill", 3)}, h, {segs: mkSegs("p", 4)}}, fixedCap(9))
+	checkCols(t, cols, fixedCap(9))
+	if len(cols) != 2 || cols[0][len(cols[0])-1].text != "p2" {
+		t.Fatalf("heading moved with room under it: %v", cols)
+	}
+}
+
+func TestFlow_HeadingStandsNearerItsText(t *testing.T) {
+	// Three body lines over a heading's first baseline and two under its
+	// last, at either level; the odd half-line of one that turns over
+	// falls over it.
+	for _, c := range []struct {
+		roles []sizeRole
+		over  int
+	}{
+		{[]sizeRole{roleHeading}, 6},
+		{[]sizeRole{roleDisplay}, 6},
+		{[]sizeRole{roleHeading, roleHeadingTurn}, 6},
+		{[]sizeRole{roleDisplay, roleDisplayTurn}, 7},
+	} {
+		h := fblock{keepNext: true, atomic: true}
+		for _, r := range c.roles {
+			h.segs = append(h.segs, seg{lines: []sline{{text: "h", role: r}}})
+		}
+		col := flow([]fblock{{segs: mkSegs("a", 2)}, h, {segs: mkSegs("b", 2)}}, fixedCap(20))[0]
+		at := map[string]int{} // the baseline of each text's last line, in units
+		over, y := 0, 0
+		for i, ln := range col {
+			if i > 0 {
+				y += roleUnits(ln.role)
+			}
+			if ln.text == "h" && over == 0 {
+				over = y - at["a2"]
+			}
+			at[ln.text] = y
+		}
+		if under := at["b1"] - at["h"]; over != c.over || under != 4 || at["b1"]%2 != 0 {
+			t.Errorf("%v: %d units over, %d under, text at %d", c.roles, over, under, at["b1"])
+		}
+	}
+}
+
+func TestPaginate_Listing(t *testing.T) {
+	// A listing a column holds stays whole, balanced or not; one that no
+	// column holds, with the heading over it, splits like a paragraph.
+	h := fblock{segs: []seg{{lines: []sline{{text: "h", role: roleHeading}}}}, keepNext: true, atomic: true}
+	for _, c := range []struct {
+		n    int
+		cols string
+	}{
+		{17, "a1-a4|h-l17"},
+		{18, "a1-l5|l6-l18"},
+		{45, "a1-l12|l13-l32|l33-l39|l40-l45"},
+	} {
+		listing := fblock{segs: mkSegs("l", c.n), atomic: true}
+		cols, err := paginate([]fblock{{segs: mkSegs("a", 4)}, h, listing}, 2, 20, 22)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, col := range cols {
+			got = append(got, col[0].text+"-"+col[len(col)-1].text)
+		}
+		if s := strings.Join(got, "|"); s != c.cols {
+			t.Errorf("listing of %d: %s, want %s", c.n, s, c.cols)
+		}
+	}
+}
+
+func TestPaginate_BalancesTheLastPage(t *testing.T) {
+	// Paragraphs of four lines on a page and a half: the last page's two
+	// columns end within a paragraph's two lines of each other.
+	var blocks []fblock
+	for i := range 13 {
+		blocks = append(blocks, fblock{segs: mkSegs(fmt.Sprintf("p%d.", i), 4)})
+	}
+	cols, err := paginate(blocks, 2, 20, 22)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cols) != 4 {
+		t.Fatalf("%d columns, want 4", len(cols))
+	}
+	if a, b := depth(cols[2]), depth(cols[3]); a-b > 4 || b > a {
+		t.Errorf("the last page's columns are %d and %d units deep", a, b)
+	}
+}
+
+func TestPaginate_RefusesWhatNoColumnHolds(t *testing.T) {
+	row := fblock{segs: []seg{{lines: toSlines(make([]string, 21))}}}
+	if _, err := paginate([]fblock{row}, 1, 20, 22); err == nil {
+		t.Error("a row taller than its column was laid out")
+	}
+}
+
 func TestFlow_HalfLineSnap(t *testing.T) {
 	// A table whose noted row leaves the column at an odd half-line
 	// count: the next block snaps back to a whole body line via a

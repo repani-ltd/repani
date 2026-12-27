@@ -53,6 +53,7 @@ func (s *formSheet) x(c int) float64 { return formMargin + s.cw/2 + float64(c)*s
 type item struct {
 	h      float64
 	gap    float64 // space above it, dropped at the top of a page
+	keep   bool    // it stays on the page of the item after it
 	block  int     // the .fmt block, or -1
 	line   int     // the block's source line (table rows)
 	x0, x1 float64 // its outline's left and right edges (table rows)
@@ -83,7 +84,8 @@ func formPDF(doc *pica.Doc, mark bool) ([]byte, error) {
 	}
 
 	// Pages: items in order, a new page when the next does not fit
-	// above the footer. The title sits on page one. An item is never
+	// above the footer, or it and those it keeps with, if page one
+	// holds as many. The title sits on page one. An item is never
 	// split, so one taller than a page -- rows a box runs down, or one
 	// long cell -- is an error, never drawn off the page.
 	top := pageH - formMargin
@@ -96,24 +98,42 @@ func formPDF(doc *pica.Doc, mark bool) ([]byte, error) {
 	first -= ps * formGap
 	var pages [][]placed
 	y, cur := first, []placed(nil)
-	for _, it := range items {
-		gap := it.gap
+	fits := func(gap, h float64) bool {
 		if len(cur) == 0 {
 			gap = 0
 		}
-		// A new page when the item does not fit -- even before anything
-		// is on page one, under the title, if it fits a page of its own.
-		if y-gap-it.h < bottom && (len(cur) > 0 || (len(pages) == 0 && top-it.h >= bottom)) {
-			pages = append(pages, cur)
-			cur, y, gap = nil, top, 0
+		return y-gap-h >= bottom
+	}
+	turn := func() {
+		pages = append(pages, cur)
+		cur, y = nil, top
+	}
+	for i := 0; i < len(items); {
+		end, run := i+1, items[i].h
+		for ; end < len(items) && items[end-1].keep; end++ {
+			run += items[end].gap + items[end].h
 		}
-		if y-gap-it.h < bottom {
-			return nil, fmt.Errorf("the table at line %d has a row, or rows a box runs down, taller than a page (%.0fpt of %.0fpt): shorten or split it",
-				it.line, it.h, y-bottom)
+		if !fits(items[i].gap, run) && first-run >= bottom {
+			turn()
 		}
-		y -= gap
-		cur = append(cur, placed{it, y})
-		y -= it.h
+		for ; i < end; i++ {
+			it := items[i]
+			// A new page when the item does not fit -- even before
+			// anything is on page one, under the title, if it fits a
+			// page of its own.
+			if !fits(it.gap, it.h) && (len(cur) > 0 || (len(pages) == 0 && top-it.h >= bottom)) {
+				turn()
+			}
+			if !fits(it.gap, it.h) {
+				return nil, fmt.Errorf("the table at line %d has a row, or rows a box runs down, taller than a page (%.0fpt of %.0fpt): shorten or split it",
+					it.line, it.h, y-bottom)
+			}
+			if len(cur) > 0 {
+				y -= it.gap
+			}
+			cur = append(cur, placed{it, y})
+			y -= it.h
+		}
 	}
 	pages = append(pages, cur)
 
@@ -177,7 +197,9 @@ func (s *formSheet) title(p *pdf.Page, top, pt float64) {
 // compose turns the blocks into items: each table row, or rows a box
 // runs down, one item; everything else set as the flowing layouts set
 // it (compose), across the grid at the cells' size, each unsplittable
-// run of its lines one item.
+// run of its lines one item. What flow keeps together a page does: a
+// heading and what follows it, a listing whole, two lines of a
+// paragraph -- and a table's header row and the row under it.
 func (s *formSheet) compose() ([]item, error) {
 	colW := float64(s.doc.Trailer.Width) * s.cw
 	t := typo{sans: s.body == pdf.Sans, ps: s.ps, psMono: s.ps, lineH: s.lead, units: int(colW * 1000 / s.ps)}
@@ -215,12 +237,16 @@ func (s *formSheet) compose() ([]item, error) {
 			return nil, err
 		}
 		for _, fb := range blocks {
+			last := len(fb.segs) - 1
 			for k, sg := range fb.segs {
-				it := item{h: float64(sg.height()) * s.lead / 2, block: -1, line: b.Line}
+				it := item{h: float64(sg.height()) * s.lead / 2, block: -1, line: b.Line,
+					keep: fb.keepNext || k < last && (fb.atomic || k == 0 || k == last-1)}
 				if k == 0 && !fb.tight {
 					it.gap = gap
 				}
-				it.draw = func(p *pdf.Page, y float64) { drawColumn(p, sg.lines, s.x(0), y, colW, t) }
+				// A slot taller than a body line is air over the line.
+				air := float64(roleUnits(sg.lines[0].role)-2) * s.lead / 2
+				it.draw = func(p *pdf.Page, y float64) { drawColumn(p, sg.lines, s.x(0), y-max(0, air), colW, t) }
 				out = append(out, it)
 			}
 		}
@@ -321,7 +347,7 @@ func (s *formSheet) table(t *pica.Table, block, line int) ([]item, error) {
 		height := down(first, last-first+1)
 		x0 := s.x(cells[first][0].start) - s.cw/2
 		x1 := s.x(cells[first][len(cells[first])-1].end) + s.cw/2
-		out = append(out, item{h: height, block: block, line: line, x0: x0, x1: x1, draw: func(p *pdf.Page, y float64) {
+		out = append(out, item{h: height, keep: rows[last].Header, block: block, line: line, x0: x0, x1: x1, draw: func(p *pdf.Page, y float64) {
 			// Fills first, under every rule and letter: a box with a
 			// background colour takes its tint, a header row's box
 			// without one the header gray, each over its whole height

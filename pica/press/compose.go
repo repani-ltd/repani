@@ -86,10 +86,12 @@ type proseSpan struct {
 type sizeRole uint8
 
 const (
-	roleBody    sizeRole = iota // 2 units, 1x — prose, table rows
-	roleHalf                    // 1 unit, 0.5x — table note lines
-	roleHeading                 // 3 units, 1.2x — "##" subsections
-	roleDisplay                 // 4 units, 1.5x — "#" sections
+	roleBody        sizeRole = iota // 2 units, 1x — prose, table rows
+	roleHalf                        // 1 unit, 0.5x — table note lines
+	roleHeading                     // 4 units, 1.2x — "##" subsections
+	roleHeadingTurn                 // 2 units, 1.2x — their turnover lines
+	roleDisplay                     // 4 units, 1.5x — "#" sections
+	roleDisplayTurn                 // 3 units, 1.5x — their turnover lines
 )
 
 // roleUnits is the slot height in half-line units.
@@ -97,9 +99,9 @@ func roleUnits(r sizeRole) int {
 	switch r {
 	case roleHalf:
 		return 1
-	case roleHeading:
+	case roleDisplayTurn:
 		return 3
-	case roleDisplay:
+	case roleHeading, roleDisplay:
 		return 4
 	}
 	return 2
@@ -110,9 +112,9 @@ func roleScale(r sizeRole) float64 {
 	switch r {
 	case roleHalf:
 		return 0.5
-	case roleHeading:
+	case roleHeading, roleHeadingTurn:
 		return 1.2
-	case roleDisplay:
+	case roleDisplay, roleDisplayTurn:
 		return 1.5
 	}
 	return 1
@@ -182,13 +184,6 @@ func leadingFor(width int) float64 {
 		return lineSpacing
 	}
 	return lineSpacingWide
-}
-
-// spread returns the inter-word advances for one composed line in
-// thousandths of an em: wrap.Gaps, which spreads a justified line's
-// slack as the breaker measured it.
-func spread(ln pica.Line, units int, m pdf.Measurer, last bool) []int {
-	return wrap.Gaps(ln, units, m, last)
 }
 
 // seg is an atomic run of lines: a paragraph line, a table row (all
@@ -267,7 +262,7 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 				fb.segs = sansProse(blk.Text, measure, measure, qi, qi)
 				if blk.Attrib != "" {
 					ln := wrap.LineOf(wrap.Fields("-- "+blk.Attrib), m)
-					sl := sline{words: ln.Words, gaps: spread(ln, measure, m, true),
+					sl := sline{words: ln.Words, gaps: wrap.Gaps(ln, measure, m, true),
 						indent: qi + max(0, measure-ln.Width)}
 					fb.segs = append(fb.segs, seg{lines: []sline{sl}})
 				}
@@ -280,29 +275,27 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 			// at the heading role: larger glyphs on taller slots of
 			// the same half-line grid, so the hierarchy reads without
 			// flow learning anything new. The wrap measure shrinks by
-			// the glyph scale (bigger ems, same physical column); a
-			// heading longer than its measure wraps in both modes.
-			role := roleDisplay
+			// the glyph scale (bigger ems, same physical column). A
+			// heading longer than its measure turns over between words,
+			// its later lines set closer than its first.
+			role, turn, num, den := roleDisplay, roleDisplayTurn, 2, 3
 			if blk.Level == 2 {
-				role = roleHeading
+				role, turn, num, den = roleHeading, roleHeadingTurn, 5, 6
 			}
-			shrink := func(measure int) int {
-				if role == roleHeading {
-					return measure * 5 / 6
-				}
-				return measure * 2 / 3
-			}
+			measure, m := width, pica.Mono
 			if t.sans {
-				measure, m := shrink(t.units), pdf.Measure(pdf.SansBold)
-				for _, ln := range pica.WrapLines(blk.Text, measure, measure, m) {
-					sl := sline{words: ln.Words, gaps: spread(ln, measure, m, true), style: styleBold, role: role}
-					fb.segs = append(fb.segs, seg{lines: []sline{sl}})
+				measure, m = t.units, pdf.Measure(pdf.SansBold)
+			}
+			measure = measure * num / den
+			for _, ln := range wrap.Ragged(blk.Text, measure, m) {
+				sl := sline{style: styleBold, role: role}
+				if t.sans {
+					sl.words, sl.gaps = ln.Words, wrap.Gaps(ln, measure, m, true)
+				} else {
+					sl.text = strings.Join(ln.Words, " ")
 				}
-			} else {
-				for _, ln := range pica.WrapLines(blk.Text, shrink(width), shrink(width), pica.Mono) {
-					sl := sline{text: strings.Join(ln.Words, " "), style: styleBold, role: role}
-					fb.segs = append(fb.segs, seg{lines: []sline{sl}})
-				}
+				fb.segs = append(fb.segs, seg{lines: []sline{sl}})
+				role = turn
 			}
 			fb.keepNext = true // flow guards the no-next-block case
 			fb.atomic = true
@@ -429,22 +422,15 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 			}
 
 		case pica.PreBlk:
-			lines := make([]sline, len(blk.Lines))
-			for j, ln := range blk.Lines {
-				lines[j] = sline{text: format.Trunc(ln, width)}
+			// One segment a line: a listing that repeats a lead-in may
+			// split anywhere, any other only when no column holds it.
+			for _, ln := range blk.Lines {
+				fb.segs = append(fb.segs, seg{lines: []sline{{text: format.Trunc(ln, width)}}})
 			}
-			if blk.Repeat > 0 && blk.Repeat < len(lines) {
-				// Repeated lead-in becomes its own segment; the rest
-				// split line-wise.
-				fb.segs = append(fb.segs, seg{lines: lines[:blk.Repeat]})
-				fb.repeat = 1
-				for _, ln := range lines[blk.Repeat:] {
-					fb.segs = append(fb.segs, seg{lines: []sline{ln}})
-				}
-			} else {
-				fb.segs = []seg{{lines: lines}}
-				fb.atomic = true
+			if blk.Repeat < len(blk.Lines) {
+				fb.repeat = blk.Repeat
 			}
+			fb.atomic = fb.repeat == 0
 		}
 		if len(fb.segs) > 0 {
 			out = append(out, fb)
@@ -608,7 +594,7 @@ func sansProse(text string, first, measure, firstIndent, indent int) []seg {
 		if i == 0 {
 			w, in = first, firstIndent
 		}
-		sl := sline{words: ln.Words, emph: ln.Emph, gaps: spread(ln, w, m, i == len(lines)-1), indent: in}
+		sl := sline{words: ln.Words, emph: ln.Emph, gaps: wrap.Gaps(ln, w, m, i == len(lines)-1), indent: in}
 		segs[i] = seg{lines: []sline{sl}}
 	}
 	return segs
@@ -658,7 +644,7 @@ func attachProse(lines []sline, cells []pica.ProseCell, m pdf.Measurer) {
 			lines[h].prose = append(lines[h].prose, proseSpan{
 				off:   off,
 				words: ln.Words,
-				gaps:  spread(ln, 0, m, true),
+				gaps:  wrap.Gaps(ln, 0, m, true),
 			})
 		}
 	}

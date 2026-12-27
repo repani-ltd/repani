@@ -163,97 +163,6 @@ func TestCompose_ItemRunGaps(t *testing.T) {
 	}
 }
 
-func TestCompose_HeadingRoles(t *testing.T) {
-	// "#" composes at the display role (4 units), "##" at the
-	// heading role (3 units), in both font modes.
-	src := "T\n\n# Section\n\nprose\n\n## Subsection\n\nmore\n\n.width 30\n"
-	doc, err := pica.Parse(src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, typ := range []typo{
-		{ps: 9, psMono: 9, lineH: 11},
-		{sans: true, ps: 9, psMono: 9, lineH: 11, units: 30 * pdf.AvgAdvance(pdf.Sans)},
-	} {
-		blocks, err := compose(doc, typ)
-		if err != nil {
-			t.Fatal(err)
-		}
-		sec, sub := blocks[0].segs[0], blocks[2].segs[0]
-		if r := sec.lines[0].role; r != roleDisplay || sec.height() != 4 {
-			t.Errorf("sans=%v: section role=%v height=%d, want display/4", typ.sans, r, sec.height())
-		}
-		if r := sub.lines[0].role; r != roleHeading || sub.height() != 3 {
-			t.Errorf("sans=%v: subsection role=%v height=%d, want heading/3", typ.sans, r, sub.height())
-		}
-	}
-}
-
-func TestSpread_NegativeSlackCompressesGaps(t *testing.T) {
-	// A shrunk line (Width > units) must compress its gaps so the
-	// drawn line fills units exactly: gap sum = units - word widths.
-	m := pdf.Measure(pdf.Sans)
-	words := []string{"one", "two", "three"}
-	wsum := 0
-	for _, w := range words {
-		wsum += m.Width(w)
-	}
-	ln := pica.Line{Words: words, Width: wsum + 2*m.Space()}
-	units := ln.Width - 100 // wrap width 100 units narrower than natural
-	gaps := spread(ln, units, m, false)
-	total := wsum
-	for _, g := range gaps {
-		total += g
-	}
-	if total != units {
-		t.Errorf("compressed line fills %d, want %d (gaps %v)", total, units, gaps)
-	}
-	for _, g := range gaps {
-		if g >= m.Space() {
-			t.Errorf("gap %d not compressed below natural %d", g, m.Space())
-		}
-	}
-	// Final lines stay at natural spacing regardless of slack.
-	for _, g := range spread(ln, units, m, true) {
-		if g != m.Space() {
-			t.Errorf("final line gap %d, want natural %d", g, m.Space())
-		}
-	}
-}
-
-func TestSpread_DashFinalLineHangsHyphen(t *testing.T) {
-	// A justified line ending in "-" targets units plus the hyphen
-	// hang: the drawn line runs hang units past the wrap width, so
-	// the hyphen protrudes into the margin.
-	m := pdf.Measure(pdf.Sans)
-	words := []string{"aaa", "bbb", "ccc-"}
-	wsum := 0
-	for _, w := range words {
-		wsum += m.Width(w)
-	}
-	ln := pica.Line{Words: words, Width: wsum + 2*m.Space()}
-	units := ln.Width // pretend the line naturally fills the width
-	hang := m.Width("-") * 7 / 10
-	if hang <= 0 {
-		t.Fatal("sans hyphen hang should be positive")
-	}
-	gaps := spread(ln, units, m, false)
-	total := wsum
-	for _, g := range gaps {
-		total += g
-	}
-	if total != units+hang {
-		t.Errorf("dash-final line fills %d, want %d (units %d + hang %d)",
-			total, units+hang, units, hang)
-	}
-	// The same line as a paragraph's last line stays natural.
-	for _, g := range spread(ln, units, m, true) {
-		if g != m.Space() {
-			t.Errorf("final line gap %d, want natural %d", g, m.Space())
-		}
-	}
-}
-
 // TestDeriveTypo_FloorGuardsMonoSize: in a sans document the mono
 // size (tables, verbatim) is the smaller of the two derived sizes;
 // the readability floor must catch it even when the body size passes.
@@ -277,14 +186,12 @@ func TestDeriveTypo_FloorGuardsMonoSize(t *testing.T) {
 	}
 }
 
-// TestCompose_HeadingWraps: a heading longer than its shrunken
-// measure wraps in both modes (mono used to truncate silently).
-
-// TestCompose_HeadingWraps: a heading longer than its shrunken
-// measure wraps in both modes (mono used to truncate silently).
-func TestCompose_HeadingWraps(t *testing.T) {
-	long := "A very long section heading that cannot fit on one line"
-	doc, err := pica.Parse("T\n\n# " + long + "\n\nprose\n\n.width 30\n")
+func TestCompose_Headings(t *testing.T) {
+	// Both levels open on a slot of two body lines and turn over on a
+	// closer one, in both font modes: whole words, none lost, none
+	// hyphenated.
+	const long = "A considerably longer heading that cannot fit on one line"
+	doc, err := pica.Parse("T\n\n# " + long + "\n\n## " + long + "\n\nprose\n\n.width 30\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,27 +203,38 @@ func TestCompose_HeadingWraps(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		h := blocks[0]
-		if len(h.segs) < 2 {
-			t.Fatalf("sans=%v: heading composed as %d line(s), want a wrap", typ.sans, len(h.segs))
-		}
-		var words []string
-		for _, sg := range h.segs {
-			ln := sg.lines[0]
-			if ln.role != roleDisplay || ln.style != styleBold {
-				t.Errorf("sans=%v: wrapped heading line lost role/style", typ.sans)
+		for i, want := range []struct {
+			first, turn sizeRole
+			units       int
+			measure     int
+		}{
+			{roleDisplay, roleDisplayTurn, 3, 20},
+			{roleHeading, roleHeadingTurn, 2, 25},
+		} {
+			h := blocks[i]
+			if len(h.segs) < 2 {
+				t.Fatalf("sans=%v: heading composed as %d line(s), want a wrap", typ.sans, len(h.segs))
 			}
-			if typ.sans {
-				words = append(words, ln.words...)
-			} else {
-				if n := len([]rune(ln.text)); n > 30*2/3 {
-					t.Errorf("mono heading line %q is %d runes, budget %d", ln.text, n, 30*2/3)
+			if got := h.height(); got != 4+want.units*(len(h.segs)-1) {
+				t.Errorf("sans=%v: level %d heading of %d lines is %d units", typ.sans, i+1, len(h.segs), got)
+			}
+			var words []string
+			for k, sg := range h.segs {
+				ln, role := sg.lines[0], want.turn
+				if k == 0 {
+					role = want.first
 				}
-				words = append(words, strings.Fields(ln.text)...)
+				if ln.role != role || ln.style != styleBold {
+					t.Errorf("sans=%v: level %d line %d: role %v style %v", typ.sans, i+1, k, ln.role, ln.style)
+				}
+				if n := len([]rune(ln.text)); n > want.measure {
+					t.Errorf("mono heading line %q is %d runes, budget %d", ln.text, n, want.measure)
+				}
+				words = append(append(words, ln.words...), strings.Fields(ln.text)...)
 			}
-		}
-		if got := strings.Join(words, " "); got != long {
-			t.Errorf("sans=%v: heading text %q, want %q (nothing truncated)", typ.sans, got, long)
+			if got := strings.Join(words, " "); got != long {
+				t.Errorf("sans=%v: heading text %q, want %q", typ.sans, got, long)
+			}
 		}
 	}
 }

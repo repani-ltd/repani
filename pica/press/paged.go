@@ -153,42 +153,9 @@ func paged(doc *pica.Doc, pres presentation) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	capacity := func(col int) int {
-		if col < ncols {
-			return linesFirst
-		}
-		return linesRest
-	}
-	columns := flow(blocks, capacity)
-
-	// Balance a single underfull multi-column page: the smallest
-	// uniform capacity that still fits ncols columns. (One column
-	// already holds everything; there is nothing to balance.)
-	if ncols > 1 && len(columns) <= ncols {
-		lo, hi, best := 2*minKeep+2, linesFirst, linesFirst
-		for lo <= hi {
-			mid := (lo + hi) / 2
-			if c := flow(blocks, func(int) int { return mid }); len(c) <= ncols {
-				best, hi = mid, mid-1
-			} else {
-				lo = mid + 1
-			}
-		}
-		capacity = func(int) int { return best }
-		columns = flow(blocks, capacity)
-	}
-
-	// flow places a unit it cannot split whole, so one taller than a
-	// column -- a table row, rows a box runs down, a verbatim block --
-	// would run off the page: an error, never drawn there.
-	for i, col := range columns {
-		units := 0
-		for _, ln := range col {
-			units += roleUnits(ln.role)
-		}
-		if units > 2*capacity(i) {
-			return nil, fmt.Errorf("something that cannot split -- a table row, rows a box runs down, or a verbatim block -- is taller than a column (%d lines of %d): shorten or split it", (units+1)/2, capacity(i))
-		}
+	columns, err := paginate(blocks, ncols, linesFirst, linesRest)
+	if err != nil {
+		return nil, err
 	}
 
 	pdoc := newDoc(doc, size, pres.mark)
@@ -210,11 +177,7 @@ func paged(doc *pica.Doc, pres presentation) ([]byte, error) {
 			if idx >= len(columns) {
 				break
 			}
-			units := 0
-			for _, ln := range columns[idx] {
-				units += roleUnits(ln.role)
-			}
-			deepest = max(deepest, units)
+			deepest = max(deepest, depth(columns[idx]))
 			x := margin + float64(c)*(colW+sheetGutter)
 			drawColumn(&p, columns[idx], x, colTop, colW, t)
 		}
