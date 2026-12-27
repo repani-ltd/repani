@@ -1,6 +1,8 @@
 package wrap
 
 import (
+	"math/rand/v2"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -617,5 +619,28 @@ func TestSingleRuneOverflows(t *testing.T) {
 	got := Flatten(Ragged("ab W cd", 2, wideMeasurer{}))
 	if strings.Join(got, "|") != "a|b|W|c|d" {
 		t.Errorf("got %q", got)
+	}
+}
+
+// Text that fits on its first line skips the breaker, which would have
+// set it the same.
+func TestOneLineIsTheBreakers(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	vocabulary := Fields("a of Athens Gate closed thunderstorms Λευκωσία φαρμακείο four-line 22:50")
+	for range 20000 {
+		var ws []string
+		for range r.IntN(6) {
+			ws = append(ws, vocabulary[r.IntN(len(vocabulary))])
+		}
+		para := strings.Join(ws, " ")
+		width := 1 + r.IntN(45)
+		first := 1 + r.IntN(width)
+		for _, m := range []Measurer{Mono, wideMeasurer{}} {
+			f, w := first*m.Space(), width*m.Space()
+			want := ragged(m, PenaltyCell).breakLines(words(Tokens(para, m), hyphen.Default, f, w, m), f, w)
+			if got := Hyphenated(para, f, w, hyphen.Default, PenaltyCell, m); !reflect.DeepEqual(got, want) {
+				t.Fatalf("%q on %d and %d: %v, want %v", para, f, w, got, want)
+			}
+		}
 	}
 }

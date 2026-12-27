@@ -162,6 +162,11 @@ func Ragged(para string, width int, m Measurer) []Line {
 // place. Both measures must be positive.
 func Hyphenated(para string, first, width int, h Hyphenator, penalty float64, m Measurer) []Line {
 	checkWidth(first, width)
+	// What fits on its first line is that line: any break costs more,
+	// and most table cells need no breaker.
+	if ln := LineOf(Fields(para), m); len(ln.Words) > 0 && ln.Width <= first {
+		return []Line{ln}
+	}
 	return ragged(m, penalty).breakLines(words(Tokens(para, m), h, first, width, m), first, width)
 }
 
