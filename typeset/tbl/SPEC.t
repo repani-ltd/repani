@@ -1,5 +1,5 @@
 TBL -- THE TABLE LANGUAGE
-.date 2026-10-04
+.date 2026-12-27
 .by Pavlos Christoforou
 .rights All rights reserved © repani.com
 .rem The technical specification of repani.com/typeset/tbl. Rationale and
@@ -226,16 +226,18 @@ its text, so a fitted table may be narrower than the measure. Each format's
 fitting is its full format's, so every row of a table shares one grid.
 .term wrapping
 A cell whose box column is neither clip nor N is broken to the box's width by
-`wrap.Cell` with `hyphen.Default`: Knuth-Plass with hyphenation at the cell
-penalty, a word wider than the box broken at its hyphenation points where one
-fits and cut where none does, every line at most the box's width, empty text one
-empty line. A clip cell is one line, cut to the box's width. A number in an N
-cell is one line, aligned on the column's point; an N cell whose box is a span
-or a join is aligned as R. A cell with a digit in it that is wider than its N
-box is an error, "CHF 1,250.00" as much as "1,250.00": cut or broken, it would
-read as another number. Words in an N cell, and a header's label, wrap when they
-are wider than the box, set right. A note row's cells are L and wrap, whatever
-their columns.
+`wrap.Cell` with the table's HYPHENATOR, which its host chooses: pica
+`hyphen.Default`, board none, so that its words break only at marks of their own
+(`hyphen.Own`). It is Knuth-Plass with hyphenation at the cell penalty, a word
+wider than the box broken at its hyphenation points where one fits and cut where
+none does, every line at most the box's width, empty text one empty line. A clip
+cell is one line, cut to the box's width. A number in an N cell is one line,
+aligned on the column's point; an N cell whose box is a span or a join is
+aligned as R. A cell with a digit in it that is wider than its N box is an
+error, "CHF 1,250.00" as much as "1,250.00": cut or broken, it would read as
+another number. Words in an N cell, and a header's label, wrap when they are
+wider than the box, set right. A note row's cells are L and wrap, whatever their
+columns.
 .term height
 A data row is as many lines as its tallest cell; a shorter cell's missing lines
 are empty. A box that rows below continue does not count towards the height of
@@ -276,9 +278,9 @@ resolved colours; the host fills them. Blank and rule rows have no lines; the
 host draws them across the width.
 
 Every host breaks cells with the same breaker, so a cell breaks the same on a
-board and in a pica document. A host that sets a P column in a proportional face
-may break that cell again with `typeset/wrap` under its own measurer; its
-monospace layout is still tbl's.
+board and in a pica document but for the words pica hyphenates. A host that sets
+a P column in a proportional face may break that cell again with `typeset/wrap`
+under its own measurer; its monospace layout is still tbl's.
 
 # What a host decides
 

@@ -148,6 +148,13 @@ of records.
 A renderer gives every column a box of whole device pixels -- the font's
 character advance by a fixed line height -- and places each code point in its
 column's box, clipped to it, never letting a font's advance decide a position.
+.term the line height
+One for the whole page. Where the rows leave part of the screen empty they share
+it, each growing to at most some 1.9 times the type's size: 30 points for type
+of 16.
+.term a link
+Is marked, with an underline where the renderer can draw one, so that no page
+has to say what to tap.
 .term the drawn set
 These seventeen code points are drawn as shapes to their box's edges, never
 taken from a font: ─ │ ┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼ as lines from the box's centre to its

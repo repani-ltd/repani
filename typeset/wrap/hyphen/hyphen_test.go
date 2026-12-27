@@ -1,6 +1,7 @@
 package hyphen
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"unicode"
@@ -171,6 +172,21 @@ func TestHyphenateTail(t *testing.T) {
 	} {
 		if got := breaks(word); got != want {
 			t.Errorf("%s breaks as %s, want %s", word, got, want)
+		}
+	}
+}
+
+// Own breaks a word where it is marked and nowhere else, at the places
+// Default does.
+func TestOwn(t *testing.T) {
+	for word, want := range map[string][]int{
+		"thunderstorms":      nil,
+		"φαρμακείο":          nil,
+		"four-line":          {5},
+		"typeset/tbl/SPEC.t": {8, 12},
+	} {
+		if got := Own.Hyphenate(word); !slices.Equal(got, want) {
+			t.Errorf("Own.Hyphenate(%q) = %v, want %v", word, got, want)
 		}
 	}
 }

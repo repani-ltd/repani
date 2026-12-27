@@ -54,6 +54,7 @@ func (t *Table) add(fm tbl.Format, r tbl.Row) error {
 			return &tbl.Error{Line: r.Line, Col: c.Col, Err: ErrTableLink}
 		}
 	}
+	t.tt.Hyphenator = hyphen.Default
 	return t.tt.Add(fm, r)
 }
 

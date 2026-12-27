@@ -17,6 +17,10 @@ import (
 // resolved format it is under. A host starts a new Table at every
 // full format.
 type Table struct {
+	// Hyphenator breaks the words of wrapping cells: hyphen.Default, or
+	// nil for hyphen.Own, words broken only at marks of their own.
+	Hyphenator wrap.Hyphenator
+
 	entries []entry
 	prev    int // the entry of the last data row, -1 after a blank or rule row
 }
@@ -433,7 +437,7 @@ func longest(s string) int {
 	for _, w := range wrap.Fields(s) {
 		r, from := []rune(w), 0
 		if strings.IndexFunc(w, func(r rune) bool { return !unicode.IsLetter(r) }) >= 0 {
-			for _, p := range hyphen.Default.Hyphenate(w) {
+			for _, p := range hyphen.Own.Hyphenate(w) {
 				if !unicode.IsLetter(r[p-1]) || !unicode.IsLetter(r[p]) {
 					most, from = max(most, p-from), p
 				}
@@ -453,6 +457,10 @@ func (t *Table) Layout(measure int) (*Grid, []LaidRow, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	words := t.Hyphenator
+	if words == nil {
+		words = hyphen.Own
+	}
 	// Every box is laid once, by the row whose cell it holds; a box
 	// that runs down rows sets its lines down them. Rows are first as
 	// tall as their boxes that run down no rows; then, in the order of
@@ -469,7 +477,7 @@ func (t *Table) Layout(measure int) (*Grid, []LaidRow, error) {
 				lines[k][i] = lines[b.Top][boxAt(t.entries[b.Top].boxes, b.Box)]
 				continue
 			}
-			lines[k][i] = layBox(b, e.row.Cells[b.Cell].Text, grid)
+			lines[k][i] = layBox(b, e.row.Cells[b.Cell].Text, grid, words)
 			if b.Rows == 1 {
 				h[k] = max(h[k], len(lines[k][i]))
 			}
@@ -537,7 +545,7 @@ func (t *Table) Layout(measure int) (*Grid, []LaidRow, error) {
 // layBox lays text, the cell that box b holds. In an N box a number is
 // one line, set on the column's point; words are set right, and wrap
 // when they are wider than the box.
-func layBox(b RowBox, text string, grid *Grid) []string {
+func layBox(b RowBox, text string, grid *Grid, h wrap.Hyphenator) []string {
 	w, align := grid.width(b.Box), b.Align
 	if align == 'N' {
 		align = 'R'
@@ -548,7 +556,7 @@ func layBox(b RowBox, text string, grid *Grid) []string {
 	if b.Clip {
 		return []string{pad(format.Trunc(text, w), w, align)}
 	}
-	lines := wrap.Cell(text, w, hyphen.Default)
+	lines := wrap.Cell(text, w, h)
 	for i, ln := range lines {
 		lines[i] = pad(ln, w, align)
 	}

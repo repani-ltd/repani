@@ -202,6 +202,13 @@ give a phone 390 wide nine to a column and leave thirty unused; whole device
 pixels, three to one there, give nine and two thirds, and type seven per cent
 larger.
 
+THE LINE HEIGHT GROWS into an empty screen, settled 2026-12-27 on board's 23
+samples drawn at a phone's size: none is taller than 23 rows, so rows of 20
+points left half the screen empty. At 30 all of them still fit, and are easier
+to read across and to tap. At 41, the height that fills the screen, the lines of
+one wrapped cell fell apart, hence the limit. A LINK IS MARKED since the same
+day: four of the samples spent a line on "Tap a number to call".
+
 The browser renderer that came out of the test is a canvas under one transparent
 text layer. Each segment of a row is placed at its first column and stretched to
 exactly its columns, and links are <a> elements around their own characters.

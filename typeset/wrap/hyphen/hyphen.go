@@ -24,7 +24,7 @@ var patternsEL string
 // Patterns is a set of hyphenation patterns, compiled on first use
 // into a trie; its node 0 is the root, and so no node's child.
 type Patterns struct {
-	sets     []string
+	sets     []*string // by address, so that a program without Default links none
 	once     sync.Once
 	trie     []node
 	patterns []string // as written, digits and all; patterns[0] is ""
@@ -44,12 +44,22 @@ type node struct {
 // languages sharing a script were added (see pica's DESIGN.t: the
 // .lang command was removed until that demand exists). Its patterns
 // compile on the first Hyphenate, not when the package loads.
-var Default = &Patterns{sets: []string{patternsEN, patternsEL}}
+var Default = &Patterns{sets: []*string{&patternsEN, &patternsEL}}
+
+// Own has no language's patterns: a word ends a line only at a mark of
+// its own, after the hyphen of "four-line" or at a path's slash, and
+// nothing is added to it. A program that uses it alone links no
+// patterns.
+var Own = &Patterns{}
 
 func (h *Patterns) compile() {
+	if len(h.sets) == 0 {
+		h.trie = make([]node, 1)
+		return
+	}
 	h.trie, h.patterns = make([]node, 1, 9042), make([]string, 1, 5512) // the embedded sets' size
 	for _, set := range h.sets {
-		for line := range strings.Lines(set) {
+		for line := range strings.Lines(*set) {
 			line = strings.TrimSpace(line)
 			if line != "" && line[0] != '%' && line[0] != '#' {
 				h.add(line)

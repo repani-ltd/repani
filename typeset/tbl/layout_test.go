@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"repani.com/typeset/wrap/hyphen"
 )
 
 // build applies each line of src -- ".fmt SPEC" lines, starting a new
@@ -35,7 +37,7 @@ func build(t *testing.T, src string, measure int) []LaidRow {
 			}
 			if full {
 				flush()
-				tb = new(Table)
+				tb = &Table{Hyphenator: hyphen.Default}
 			}
 			fm = f
 			continue
@@ -337,6 +339,29 @@ func TestBetween(t *testing.T) {
 			t.Errorf("%v to %v in %d: %v, want %v", c.least, c.most, c.room, got, c.want)
 		}
 	}
+}
+
+// With no hyphenator a word breaks only at a mark of its own.
+func TestLayoutUnhyphenated(t *testing.T) {
+	var fs Formats
+	fm, _, err := fs.Apply("12L", 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tb Table
+	r, _ := ParseRow("Via Nomentana, well-known", 1, 1)
+	if err := tb.Add(fm, r); err != nil {
+		t.Fatal(err)
+	}
+	_, rows, err := tb.Layout(12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, rows, 12, `
+Via         |
+Nomentana,  |
+well-known  |
+`)
 }
 
 func TestLongest(t *testing.T) {
