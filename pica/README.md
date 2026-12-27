@@ -23,7 +23,7 @@ The design center is the language (see `doc.go` for the spec):
   `^` columns continue the box above; cells wrap by default, `!` clips, `N` columns
   align on the decimal point, `P` columns hold prose set in the
   body face under `.font sans`, `=` rows are bold totals, `..`
-  rows are half-size notes), `.pre [N] … .end` verbatim blocks,
+  rows are notes, set small), `.pre [N] … .end` verbatim blocks,
   `.quote … .end` quotations with `.attrib`, `.item` bulleted
   lists, `.link URL [TITLE]` link references (clickable in the
   PDF), `.by`/`.date` bylines, `.rights` imprint/copyright (a
@@ -110,7 +110,7 @@ tests:
 - `triptych.t`, the self-describing newspaper: quotations,
   bulleted refusals, a glossary table that splits with its header,
   a ledger with a repeated lead-in, and a priced table showing
-  subsections, decimal-aligned N columns, half-size notes, and a
+  subsections, decimal-aligned N columns, small notes, and a
   bold total (`pica pdf`);
 - `statement.t`, the client report: heading hierarchy, annotated
   N-column tables with totals, settlement details in `.pre`,

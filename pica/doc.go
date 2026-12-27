@@ -152,7 +152,7 @@ things trade more of the grid away: .font sans trades it for
 proportional prose (line breaks measured, not counted), and the PDF
 writers' size roles trade it for hierarchy and density (a heading
 occupies a taller slot at a larger scale; a table note row sets
-half-size on half the leading, where the text page renders it as an
+small on half the leading, where the text page renders it as an
 ordinary full-size row; a tight item run in which any item turns
 over gains half-line gaps between items, where the text page stays
 tight). Structural commands (.fmt, .pre, .end) and the layout
@@ -311,7 +311,7 @@ starts at its top and runs down the rows it covers; when it needs
 more lines than those rows have, the last row it covers grows. A
 note row may continue a box like any row; one that a box runs
 through is set as an ordinary full-size row by the flow and report
-layouts, whose half-size grid would cut the box's text apart (the
+layouts, for smaller type would part it from the box's text (the
 form sets it small beside the box). No rule crosses a box: the
 header's and a total's rules leave out its columns. A row continuing
 a box is atomic with the row above at a column split -- but for a
@@ -341,14 +341,15 @@ rule — a dash row in plain text, a hairline in writers whose
 medium draws real rules.
 
 A row starting with ".." is a NOTE ROW: an annotation attached to
-the row above it, the header included; a note with no row above
-is an error. Half-line writers render note cells at half the body
-size on half the leading, left-aligned in their boxes with twice
-the rune budget; the plain-text writer renders them as ordinary
-full-size rows. A note never separates from its row at a column
-split, and a note row after the header travels with it when a
-table's header repeats. There is no escape for a leading "^", "="
-or "..".
+the row above it, the header included; a note with no row above is
+an error. The flow and report layouts set a note small, on half
+the leading: a sans document in the body face at seven tenths of
+the table's size, each cell aligned as its column is, a mono one
+at half size on the grid, with twice the runes to a line. The text
+page sets it as an ordinary full-size row. A note never separates
+from its row at a column split, and a note row after the header
+travels with it when a table's header repeats. There is no escape
+for a leading "^", "=" or "..".
 
 # Wrapping
 

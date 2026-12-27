@@ -242,7 +242,7 @@ func TestTable_ProseColumn(t *testing.T) {
 
 	// Measured path: the formatted rows reserve the cell blank at the
 	// measured height.
-	tl, err := tb.LayoutMeasured(20, Mono, nil, 1)
+	tl, err := tb.LayoutMeasured(20, Mono, nil, 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,12 +265,32 @@ func TestTable_ProseColumn(t *testing.T) {
 
 func TestTable_ClippedProseIsOneLine(t *testing.T) {
 	// "!" holds for a measured P cell as for a mono one: one line.
-	tl, err := table(t, "3L 8P!", "a | one two three four five").LayoutMeasured(12, Mono, nil, 1)
+	tl, err := table(t, "3L 8P!", "a | one two three four five").LayoutMeasured(12, Mono, nil, 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(tl.Rows[0].Lines) != 1 || len(tl.Rows[0].Prose[0].Lines) != 1 {
 		t.Errorf("rows %q, measured lines %d", tl.Rows[0].Lines, len(tl.Rows[0].Prose[0].Lines))
+	}
+}
+
+func TestTable_MeasuredNotes(t *testing.T) {
+	// Each cell of a note row measured in its box at the note's own size
+	// -- here one unit and a half a rune -- under its row, aligned as its
+	// column is; empty cells are none.
+	tl, err := table(t, "10P 8N", "Alpha | 1.5", ".. | restated twice", ".. seen by the auditor |").LayoutMeasured(19, Mono, nil, 2, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := tl.Rows[0]
+	if len(r.Notes) != 0 || len(r.NoteCells) != 2 || len(r.NoteCells[0]) != 1 || len(r.NoteCells[1]) != 1 {
+		t.Fatalf("notes %q, cells %+v", r.Notes, r.NoteCells)
+	}
+	if c := r.NoteCells[0][0]; c.Align != 'N' || c.Box != (Span{Start: 11, End: 19}) || len(c.Lines) != 1 {
+		t.Errorf("right note %+v", c)
+	}
+	if c := r.NoteCells[1][0]; c.Align != 'P' || c.Box != (Span{Start: 0, End: 10}) || len(c.Lines) != 1 {
+		t.Errorf("left note %+v", c)
 	}
 }
 
@@ -290,7 +310,7 @@ func TestTable_LayoutMeasuredHeader(t *testing.T) {
 		if tc.mHead != nil {
 			runeUnits = tc.mHead.Width("x")
 		}
-		tl, err := tb.LayoutMeasured(12, Mono, tc.mHead, runeUnits)
+		tl, err := tb.LayoutMeasured(12, Mono, tc.mHead, runeUnits, runeUnits)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}

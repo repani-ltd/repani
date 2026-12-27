@@ -186,6 +186,37 @@ func TestDeriveTypo_FloorGuardsMonoSize(t *testing.T) {
 	}
 }
 
+func TestCompose_Notes(t *testing.T) {
+	// A note sets on a half-line slot in either face: on the half-size
+	// grid in a mono document, in the body face and larger in a sans
+	// one, there under its column's numbers.
+	doc, err := pica.Parse("T\n\n.fmt 10P 9N\nAlpha | 1.50\n.. | restated\n.end\n\n.width 30\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks, err := compose(doc, typo{ps: 9, psMono: 9, lineH: 11})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := blocks[0].segs[0].lines[1]; n.role != roleHalf || n.text != strings.Repeat(" ", 22)+"restated" {
+		t.Errorf("mono note %+v", n)
+	}
+	blocks, err = compose(doc, typo{sans: true, ps: 9, psMono: 9, lineH: 11, units: 30 * pdf.AvgAdvance(pdf.Sans)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := blocks[0].segs[0].lines[1]
+	if n.role != roleNote || n.text != "" || len(n.prose) != 1 {
+		t.Fatalf("sans note %+v", n)
+	}
+	// It ends where the box does: 20 cells of the table's size.
+	size := roleScale(roleNote)
+	end := float64(n.prose[0].off+pdf.Measure(pdf.Sans).Width("restated")) * size
+	if want := 20 * emWidth * 1000; end < want-5 || end > want+5 {
+		t.Errorf("sans note ends at %.0f, its box at %.0f", end, want)
+	}
+}
+
 func TestCompose_Headings(t *testing.T) {
 	// Both levels open on a slot of two body lines and turn over on a
 	// closer one, in both font modes: whole words, none lost, none

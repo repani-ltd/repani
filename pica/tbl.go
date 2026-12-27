@@ -107,9 +107,11 @@ type TableLayout struct {
 // rune is half a body rune, so the lines budget twice the runes and
 // their offsets are twice the body's. Half-line writers draw them at
 // half the body size on half the leading; Lines() renders notes as
-// ordinary full-size rows instead. A note row that a box runs down
-// through (^) is no note here but an ordinary row: its lines and the
-// box's are one text, which the half-size grid would cut apart.
+// ordinary full-size rows instead. LayoutMeasured measures them into
+// NoteCells, the cells of each note row, in their place. A note row
+// that a box runs down through (^) is no note here but an ordinary
+// row: its lines and the box's are one text, which smaller type would
+// cut apart.
 //
 // Rule is the rule the row carries -- the header's under it, a total
 // row's over it -- one segment per column, leaving out the columns of
@@ -121,6 +123,8 @@ type TableRow struct {
 	Nums  []NumCell
 	Notes []string
 	Rule  []Span
+
+	NoteCells [][]ProseCell
 	// Cont marks a row that continues a box of the row above (a ^
 	// column): a splitting writer keeps it with that row.
 	Cont bool
@@ -203,7 +207,7 @@ func ruleOver(spans []Span, boxes []tbl.RowBox, keep func(tbl.RowBox) bool) []Sp
 // exceed the width or an auto-span column has no room. P columns
 // render as L: the mono grid is the layout.
 func (t *Table) Layout(width int) (*TableLayout, error) {
-	return t.layout(width, nil, nil, 0)
+	return t.layout(width, nil, nil, 0, 0)
 }
 
 // LayoutMeasured is Layout with prose cells measured: each P box's
@@ -213,13 +217,15 @@ func (t *Table) Layout(width int) (*TableLayout, error) {
 // each P box blank at the measured height; the measured lines land
 // in TableRow.Prose for positioned drawing. When mHead is non-nil,
 // every header cell is measured the same way under it (the header
-// row is the table's labels, set in the body face). Everything else
-// -- grid, splits, notes, numbers -- is exactly Layout.
-func (t *Table) LayoutMeasured(width int, m, mHead Measurer, runeUnits int) (*TableLayout, error) {
-	return t.layout(width, m, mHead, runeUnits)
+// row is the table's labels, set in the body face). A note's cells are
+// measured under m too, broken as prose is, at the size they set in:
+// noteUnits is the mono advance in em-thousandths of that. Everything
+// else -- grid, splits, numbers -- is exactly Layout.
+func (t *Table) LayoutMeasured(width int, m, mHead Measurer, runeUnits, noteUnits int) (*TableLayout, error) {
+	return t.layout(width, m, mHead, runeUnits, noteUnits)
 }
 
-func (t *Table) layout(width int, m, mHead Measurer, runeUnits int) (*TableLayout, error) {
+func (t *Table) layout(width int, m, mHead Measurer, runeUnits, noteUnits int) (*TableLayout, error) {
 	grid, laid, err := t.tt.Layout(width)
 	if err != nil {
 		return nil, err
@@ -263,13 +269,23 @@ func (t *Table) layout(width int, m, mHead Measurer, runeUnits int) (*TableLayou
 			if len(tl.Rows) > 0 {
 				r = &tl.Rows[len(tl.Rows)-1]
 			}
+			r.notes = append(r.notes, flatLines(lines)...)
 			var mine []tbl.Placed
 			var texts []string
+			var cells []ProseCell
 			for at, b := range boxes {
-				mine, texts = append(mine, lines[0][at]), append(texts, text(b))
+				p, s := lines[0][at], text(b)
+				if mine, texts = append(mine, p), append(texts, s); m != nil && s != "" {
+					w := (p.End - p.Start) * noteUnits
+					cells = append(cells, ProseCell{Box: Span{Start: p.Start, End: p.End},
+						Align: t.tt.Format(i).Cols[b.First].Align, Lines: WrapLines(s, w, w, m)})
+				}
 			}
-			r.Notes = append(r.Notes, halfNote(mine, texts)...)
-			r.notes = append(r.notes, flatLines(lines)...)
+			if m != nil {
+				r.NoteCells = append(r.NoteCells, cells)
+			} else {
+				r.Notes = append(r.Notes, halfNote(mine, texts)...)
+			}
 			continue
 		case row.Role == tbl.Header:
 			// The header row is the table's labels: measured, every

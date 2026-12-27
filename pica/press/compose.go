@@ -86,7 +86,8 @@ type sizeRole uint8
 
 const (
 	roleBody        sizeRole = iota // 2 units, 1x — prose, table rows
-	roleHalf                        // 1 unit, 0.5x — table note lines
+	roleHalf                        // 1 unit, 0.5x — table notes on the mono grid, and spacers
+	roleNote                        // 1 unit, 0.7x — table notes in the body face
 	roleHeading                     // 4 units, 1.2x — "##" subsections
 	roleHeadingTurn                 // 2 units, 1.2x — their turnover lines
 	roleDisplay                     // 4 units, 1.5x — "#" sections
@@ -96,7 +97,7 @@ const (
 // roleUnits is the slot height in half-line units.
 func roleUnits(r sizeRole) int {
 	switch r {
-	case roleHalf:
+	case roleHalf, roleNote:
 		return 1
 	case roleDisplayTurn:
 		return 3
@@ -111,6 +112,8 @@ func roleScale(r sizeRole) float64 {
 	switch r {
 	case roleHalf:
 		return 0.5
+	case roleNote:
+		return 0.7
 	case roleHeading, roleHeadingTurn:
 		return 1.2
 	case roleDisplay, roleDisplayTurn:
@@ -316,7 +319,7 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 			var err error
 			if t.sans {
 				tl, err = blk.Table.LayoutMeasured(width,
-					pdf.Measure(pdf.Sans), pdf.Measure(pdf.SansBold), runeUnits)
+					pdf.Measure(pdf.Sans), pdf.Measure(pdf.SansBold), runeUnits, noteUnits)
 			} else {
 				tl, err = blk.Table.Layout(width)
 			}
@@ -338,8 +341,8 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 				for i := range lines {
 					lines[i].style = styleBold
 				}
-				attachProse(lines, h.Prose, pdf.Measure(pdf.SansBold))
-				lines = append(lines, halfSlines(h.Notes)...)
+				attachProse(lines, h.Prose, pdf.Measure(pdf.SansBold), runeUnits)
+				lines = append(lines, noteSlines(h)...)
 				lines = append(lines, rule(h.Rule))
 				fb.segs = append(fb.segs, seg{lines: lines})
 				fb.repeat = 1
@@ -350,15 +353,15 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 			// table's vertical rhythm stays even. Variable heights
 			// are right only when notes wrap. Total rows sit under
 			// their rule and stay unpadded.
-			hasNote, fits := false, true
-			for _, r := range tl.Rows {
-				hasNote = hasNote || len(r.Notes) > 0
-				fits = fits && len(r.Notes) <= 1
+			notes := make([][]sline, len(tl.Rows))
+			most := 0
+			for i := range tl.Rows {
+				notes[i] = noteSlines(&tl.Rows[i])
+				most = max(most, len(notes[i]))
 			}
-			even := hasNote && fits
 			for ri, row := range tl.Rows {
 				rowLines := toSlines(row.Lines)
-				attachProse(rowLines, row.Prose, pdf.Measure(pdf.Sans))
+				attachProse(rowLines, row.Prose, pdf.Measure(pdf.Sans), runeUnits)
 				if t.sans {
 					// Numbers leave the mono grid and set in the sans
 					// face with tabular figures, anchored on the point.
@@ -372,11 +375,11 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 					lines = append(lines, rule(row.Rule))
 				}
 				lines = append(lines, rowLines...)
-				lines = append(lines, halfSlines(row.Notes)...)
+				lines = append(lines, notes[ri]...)
 				// The pad never opens inside a box that runs on into
 				// the next row: its text is one column of lines.
 				runsOn := ri+1 < len(tl.Rows) && tl.Rows[ri+1].Cont
-				if even && len(row.Notes) == 0 && !row.Total && !runsOn {
+				if most == 1 && len(notes[ri]) == 0 && !row.Total && !runsOn {
 					lines = append(lines, sline{role: roleHalf})
 				}
 				// A row continuing a box of the row above (^) is one
@@ -611,38 +614,56 @@ func toSlines(lines []string) []sline {
 	return out
 }
 
-func halfSlines(lines []string) []sline {
-	out := make([]sline, len(lines))
-	for i, ln := range lines {
-		out[i] = sline{text: ln, role: roleHalf}
+// noteSlines sets a row's notes on half-line slots: at half size on the
+// doubled grid in a mono document, and in a sans one in the body face,
+// larger, each cell aligned as its column is.
+func noteSlines(r *pica.TableRow) []sline {
+	var out []sline
+	for _, ln := range r.Notes {
+		out = append(out, sline{text: ln, role: roleHalf})
+	}
+	for _, cells := range r.NoteCells {
+		n := 1
+		for _, c := range cells {
+			n = max(n, len(c.Lines))
+		}
+		lines := make([]sline, n)
+		for i := range lines {
+			lines[i].role = roleNote
+		}
+		attachProse(lines, cells, pdf.Measure(pdf.Sans), noteUnits)
+		out = append(out, lines...)
 	}
 	return out
 }
 
 // runeUnits is the mono advance in em-thousandths: the conversion
 // between the table's rune grid and measurer units at the drawing
-// size.
-var runeUnits = int(emWidth * 1000)
+// size. noteUnits is the same at a note's size.
+var (
+	runeUnits = int(emWidth * 1000)
+	noteUnits = int(emWidth * 1000 / roleScale(roleNote))
+)
 
 // attachProse hangs a row's measured cells (LayoutMeasured only;
 // none otherwise) onto its slines as positioned spans at natural
-// spacing under m, each honoring its box's alignment: N and R
-// right-align at the box's end, C centers, L and P sit at the box's
-// start -- so a numeric column's header label hangs over its
-// numbers.
-func attachProse(lines []sline, cells []pica.ProseCell, m pdf.Measurer) {
+// spacing under m, a grid column being unit of its em-thousandths,
+// each honoring its box's alignment: N and R right-align at the box's
+// end, C centers, L and P sit at the box's start -- so a numeric
+// column's header label hangs over its numbers.
+func attachProse(lines []sline, cells []pica.ProseCell, m pdf.Measurer, unit int) {
 	for _, pc := range cells {
 		box := pc.Box
 		for h, ln := range pc.Lines {
 			if h >= len(lines) {
 				break
 			}
-			off := box.Start * runeUnits
+			off := box.Start * unit
 			switch pc.Align {
 			case 'N', 'R':
-				off = box.End*runeUnits - ln.Width
+				off = box.End*unit - ln.Width
 			case 'C':
-				off = box.Start*runeUnits + ((box.End-box.Start)*runeUnits-ln.Width)/2
+				off = box.Start*unit + ((box.End-box.Start)*unit-ln.Width)/2
 			}
 			lines[h].prose = append(lines[h].prose, proseSpan{
 				off:   off,
