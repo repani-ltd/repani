@@ -139,11 +139,11 @@ type ProseLayout struct {
 
 // LayProse sets a Para, Quote, Item or Term at width, ragged, as the
 // text page and the mono PDF both print it, cell for cell: a quote is
-// inset QuoteIndent on both sides; an item's first line opens with
-// Bullet and a space, its turnovers hang ItemIndent; a term's label
-// runs in, TermGap before the text and its turnovers hanging
-// ItemIndent, unless it leaves too little of the line (termRunIn),
-// when it stands alone and every text line hangs.
+// inset QuoteIndent on both sides; an item's first line opens with its
+// bullet or number (Block.Mark) and a space, and its turnovers hang as
+// far; a term's label runs in, TermGap before the text and its
+// turnovers hanging ItemIndent, unless it leaves too little of the line
+// (termRunIn), when it stands alone and every text line hangs.
 func LayProse(b Block, width int) ProseLayout {
 	var lp ProseLayout
 	fill := func(first, rest string, measure0, measure int) {
@@ -165,7 +165,9 @@ func LayProse(b Block, width int) ProseLayout {
 			lp.Tail = attribLines(b.Attrib, width)
 		}
 	case ItemBlk:
-		fill(Bullet+" ", hang, width-ItemIndent, width-ItemIndent)
+		mark := b.Mark() + " "
+		in := utf8.RuneCountInString(mark)
+		fill(mark, strings.Repeat(" ", in), width-in, width-in)
 	case TermBlk:
 		if first, runIn := termRunIn(b.Label, width); runIn {
 			fill(b.Label+strings.Repeat(" ", TermGap), hang, first, width-ItemIndent)
@@ -181,11 +183,10 @@ func LayProse(b Block, width int) ProseLayout {
 
 // Monospace geometry of the structured prose blocks, shared by
 // every writer so the blocks occupy identical line counts: a quote
-// is inset QuoteIndent runes on BOTH sides; an item's first line
-// opens with Bullet and a space, which together are ItemIndent
-// runes wide, and its turnover lines hang ItemIndent runes under
-// the bullet. The bullet is U+2022, covered by all four embedded
-// faces (a full 600/1000 em cell in JuliaMono).
+// is inset QuoteIndent runes on BOTH sides; a bulleted item's first
+// line opens with Bullet and a space, which together are ItemIndent
+// runes wide, as a term's hang is. The bullet is U+2022, covered by
+// every embedded face (a full 600/1000 em cell in JuliaMono).
 const (
 	QuoteIndent = 2
 	ItemIndent  = 2

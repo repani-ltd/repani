@@ -79,6 +79,13 @@ character (NFC).
 	                 source means the same thing everywhere.
 	                 Consecutive .item lines set tight (no blank
 	                 line between); items do not nest
+	.item N. TEXT    one numbered item, a step of a procedure: the
+	                 number takes the bullet's place, right-aligned
+	                 with those of its list, and turnovers hang
+	                 under TEXT. The author types the number (up to
+	                 three digits, a full stop, a space), since
+	                 prose refers to it; a list may begin at any,
+	                 and one that skips a number is an error
 	.term LABEL      one labelled entry (a glossary term, a
 	  text...        command and what it does, a facility and
 	                 its hours): LABEL is the argument, and the

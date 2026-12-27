@@ -24,8 +24,8 @@ The design center is the language (see `doc.go` for the spec):
   align on the decimal point, `P` columns hold prose set in the
   body face under `.font sans`, `=` rows are bold totals, `..`
   rows are notes, set small), `.pre [N] … .end` verbatim blocks,
-  `.quote … .end` quotations with `.attrib`, `.item` bulleted
-  lists, `.link URL [TITLE]` link references (clickable in the
+  `.quote … .end` quotations with `.attrib`, `.item` lists,
+  bulleted or numbered (`.item 3. …`), `.link URL [TITLE]` link references (clickable in the
   PDF), `.by`/`.date` bylines, `.rights` imprint/copyright (a
   page footer in the PDFs, a closing line in text), `.rem`
   comments. Unknown dot

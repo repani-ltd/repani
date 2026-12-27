@@ -445,19 +445,20 @@ func composeItems(run []pica.Block, t typo, width int) []fblock {
 	return fbs
 }
 
-// composeItem renders one bulleted item: a bullet, then the text
+// composeItem renders one item: its bullet or number, then the text
 // with a hanging indent for continuation lines.
 func composeItem(blk pica.Block, t typo, width int) fblock {
 	fb := fblock{tight: blk.Tight}
 	if t.sans {
 		m := pdf.Measure(pdf.Sans)
-		ii := m.Width(pica.Bullet) + m.Space()
+		mark := strings.ReplaceAll(blk.Mark(), " ", "\u2007") // a digit wide
+		ii := m.Width(mark) + m.Space()
 		measure := t.units - ii
 		fb.segs = sansProse(blk.Text, measure, measure, ii, ii)
 		if len(fb.segs) > 0 {
-			// The bullet is the first line's first word, in the hang.
+			// The mark is the first line's first word, in the hang.
 			sl := &fb.segs[0].lines[0]
-			sl.words = append([]string{pica.Bullet}, sl.words...)
+			sl.words = append([]string{mark}, sl.words...)
 			sl.gaps = append([]int{m.Space()}, sl.gaps...)
 			sl.indent = 0
 			if sl.emph != nil {

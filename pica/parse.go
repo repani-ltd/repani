@@ -26,7 +26,7 @@ const (
 	RuleBlk                     // horizontal rule
 	LinkBlk                     // .link reference: URL and optional title
 	QuoteBlk                    // .quote: indented prose, optional attribution
-	ItemBlk                     // .item: one bulleted list item
+	ItemBlk                     // .item: one bulleted or numbered list item
 	TermBlk                     // .term: a labelled entry, the label run in; see Label
 )
 
@@ -34,7 +34,7 @@ const (
 type Block struct {
 	Kind   BlockKind
 	Text   string   // Para/Quote/Item/Term: unwrapped prose. Heading: text. LinkBlk: the URL.
-	Label  string   // Term: the label (never empty). LinkBlk: the title ("" = none)
+	Label  string   // Term: the label (never empty). LinkBlk: the title ("" = none). Item: its number, "3." ("" = a bullet)
 	Attrib string   // Quote: attribution line ("" = none)
 	Table  *Table   // TableBlk
 	Lines  []string // Pre
@@ -289,6 +289,9 @@ func Parse(src string) (*Doc, error) {
 		}
 	}
 	p.flush()
+	if err := numberItems(p.doc.Blocks); err != nil {
+		return nil, err
+	}
 	// Tables are fitted to the document width, which is known only
 	// once the trailer has been read; a table that cannot fit is a
 	// document error, reported here so that Parse (and therefore
@@ -587,6 +590,58 @@ func (p *parser) flush() {
 		p.para = nil
 	}
 	p.openItem = false
+}
+
+// numberItems moves the number an item's text opens with, "3. Drill the
+// hole", into its label, right-aligned in spaces among those of its
+// list: numbered items one after another, blank lines between them or
+// not, but for a 1 after a blank line, which begins the next list. A
+// list may begin at any number and never skips one.
+func numberItems(blocks []Block) error {
+	for i := 0; i < len(blocks); {
+		first, last := i, 0
+		for ; i < len(blocks) && blocks[i].Kind == ItemBlk; i++ {
+			b := &blocks[i]
+			n, text := itemNumber(b.Text)
+			if n < 0 || i > first && n == 1 && !b.Tight {
+				break
+			}
+			if i > first && n != last+1 {
+				return fmt.Errorf("%w: item %d follows item %d (line %d)", ErrBadAttr, n, last, b.Line)
+			}
+			b.Label, b.Text, last = strconv.Itoa(n)+".", text, n
+		}
+		for k := first; k < i; k++ {
+			blocks[k].Label = fmt.Sprintf("%*s", len(blocks[i-1].Label), blocks[k].Label)
+		}
+		if i == first {
+			i++
+		}
+	}
+	return nil
+}
+
+// itemNumber splits the number an item's text opens with -- three digits
+// at most, a full stop and a space, so that a year is a word -- from the
+// rest, or returns -1.
+func itemNumber(text string) (int, string) {
+	digits, rest, ok := strings.Cut(text, ". ")
+	if !ok || len(digits) > 3 || strings.Trim(digits, "0123456789") != "" {
+		return -1, text
+	}
+	n, err := strconv.Atoi(digits)
+	if err != nil {
+		return -1, text
+	}
+	return n, strings.TrimSpace(rest)
+}
+
+// Mark is what stands before an item's text: its number, or a bullet.
+func (b Block) Mark() string {
+	if b.Label != "" {
+		return b.Label
+	}
+	return Bullet
 }
 
 // collectUntilEnd gathers the lines after the block opener at

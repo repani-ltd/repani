@@ -2,6 +2,7 @@ package pica
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -767,6 +768,57 @@ func TestLinkSchemes(t *testing.T) {
 	for _, u := range []string{"javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,x", "vbscript:x", "file:///etc/passwd"} {
 		if _, err := Parse("T\n\n.link " + u + " Title\n"); !errors.Is(err, ErrBadAttr) {
 			t.Errorf("%s: %v", u, err)
+		}
+	}
+}
+
+func TestNumberedItems(t *testing.T) {
+	// A number an item opens with takes the bullet's place, and the text
+	// hangs under itself; the numbers of a list line up.
+	var ten strings.Builder
+	for n := 1; n <= 10; n++ {
+		fmt.Fprintf(&ten, ".item %d. x\n", n)
+	}
+	src := "T\n\n.item 1. first\n.item 2. second, on\ntwo source lines\n\nbreak\n\n" + ten.String() + "\n.width 20\n"
+	d := mustParse(t, src)
+	want := "T\n\n1. first\n2. second, on two\n   source lines\n\nbreak\n\n 1. x\n 2. x\n 3. x\n 4. x\n 5. x\n 6. x\n 7. x\n 8. x\n 9. x\n10. x\n"
+	if got := d.Text(); got != want {
+		t.Errorf("text\n%s\nwant\n%s", got, want)
+	}
+	if h := d.HTML(); !strings.Contains(h, "<ol>\n<li value=\"1\">first</li>\n<li value=\"2\">second, on two source lines</li>\n</ol>\n<p>") ||
+		!strings.Contains(h, `<li value="9">x</li>`) {
+		t.Errorf("html\n%s", h)
+	}
+	if out, err := Format(src); err != nil || !strings.Contains(out, ".item 2. second, on two source lines\n") {
+		t.Errorf("fmt: %v\n%s", err, out)
+	}
+
+	marks := func(src string) string {
+		var out []string
+		for _, b := range mustParse(t, "T\n\n"+src).Blocks {
+			out = append(out, b.Mark())
+		}
+		return strings.Join(out, "|")
+	}
+	for src, want := range map[string]string{
+		// A list begins where its first number says, blank lines and all.
+		".item 9. a\n\n.item 10. b\n":                        " 9.|10.",
+		".item 1. a\n.item 2. b\n\n.item 1. c\n.item 2. d\n": "1.|2.|1.|2.", // two lists
+		".item 1. a\n.item b\n.item 1. c\n":                  "1.|•|1.",
+		".item 2026. A year\n.item 1.5 metres\n.item 3.\n":   "•|•|•",
+		".item 0. a\n.item 1. b\n":                           "0.|1.",
+	} {
+		if got := marks(src); got != want {
+			t.Errorf("%q: marks %q, want %q", src, got, want)
+		}
+	}
+	for src, want := range map[string]string{
+		".item 1. a\n.item 3. b\n":   "item 3 follows item 1 (line 4)",
+		".item 1. a\n\n.item 3. b\n": "item 3 follows item 1 (line 5)",
+		".item 2. a\n.item 1. b\n":   "item 1 follows item 2 (line 4)",
+	} {
+		if _, err := Parse("T\n\n" + src); !errors.Is(err, ErrBadAttr) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v, want %q", src, err, want)
 		}
 	}
 }

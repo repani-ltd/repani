@@ -186,6 +186,27 @@ func TestDeriveTypo_FloorGuardsMonoSize(t *testing.T) {
 	}
 }
 
+func TestCompose_NumberedItems(t *testing.T) {
+	// The numbers of a list end on one column, a figure space for a
+	// missing digit, and every line of its text begins on another.
+	long := strings.Repeat("words that turn over ", 4)
+	doc, err := pica.Parse("T\n\n.item 9. " + long + "\n.item 10. " + long + "\n\n.width 30\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks, err := compose(doc, typo{sans: true, ps: 9, psMono: 9, lineH: 11, units: 30 * pdf.AvgAdvance(pdf.Sans)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := pdf.Measure(pdf.Sans)
+	for i, mark := range []string{"\u20079.", "10."} {
+		first, second := blocks[i].segs[0].lines[0], blocks[i].segs[1].lines[0]
+		if first.words[0] != mark || first.indent != 0 || second.indent != m.Width("10.")+m.Space() {
+			t.Errorf("item %d: %q at %d, turnover at %d", i, first.words[0], first.indent, second.indent)
+		}
+	}
+}
+
 func TestCompose_Notes(t *testing.T) {
 	// A note sets on a half-line slot in either face: on the half-size
 	// grid in a mono document, in the body face and larger in a sans
