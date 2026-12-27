@@ -16,7 +16,10 @@ always produces the same output.
 
 # The language
 
-A document is UTF-8 text, structured by line:
+A document is UTF-8 text (anything else is an error), structured by
+line. A byte order mark, soft hyphens and zero-width spaces are
+ignored, and a letter and an accent typed apart are read as one
+character (NFC).
 
 	TITLE            the first non-blank line is the title, no prefix
 	                 (only .rem comments may precede it; any other
@@ -28,10 +31,11 @@ A document is UTF-8 text, structured by line:
 	                 troff): structure is never inferred from
 	                 spacing, so aligned content must use .pre
 	# heading        a section heading; "## heading" is a
-	## heading       subsection. Two levels, deliberately and
-	                 permanently ("###" is an error): two served
-	                 man pages for fifty years, and unbounded
-	                 depth is where document structure rots
+	## heading       subsection; a mark with no text is an error.
+	                 Two levels, deliberately and permanently
+	                 ("###" is an error): two served man pages for
+	                 fifty years, and unbounded depth is where
+	                 document structure rots
 	---              a horizontal rule (3+ dashes, nothing else)
 	.fmt [W] SPEC    a table block: rows follow, cells separated by
 	  ^a | b | c     "|"; ends with .end. W (optional) narrows the
@@ -43,13 +47,17 @@ A document is UTF-8 text, structured by line:
 	                 A full format with no rows is an error
 	.pre [N]         a verbatim block: the writer never refills it,
 	  lines...       only truncates overlong lines; ends with .end.
-	.end             N (optional) is the number of leading lines a
-	                 column-splitting writer repeats after a split.
+	.end             Tabs run to stops of eight. N (optional) is the
+	                 number of leading lines a column-splitting
+	                 writer repeats after a split.
 	.link URL [T]    a link reference: the first field is the URL
 	                 (a URL cannot contain a literal space), and
 	                 everything after it is the optional title
 	                 phrase T -- even if it looks like another
-	                 URL. Writers whose medium supports links
+	                 URL. The URL is http, https, mailto, tel or
+	                 geo, or relative to the page: a javascript: or
+	                 data: URL is code, and an error. Writers whose
+	                 medium supports links
 	                 render a real one with T (or the URL) as the
 	                 anchor text
 	.quote           a quotation: the body's non-blank lines fill

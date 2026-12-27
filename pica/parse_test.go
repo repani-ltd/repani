@@ -2,6 +2,7 @@ package pica
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -686,5 +687,58 @@ func TestEmptyPreSeparatesNothing(t *testing.T) {
 	}
 	if len(doc.Blocks) != 1 || doc.Blocks[0].Tight {
 		t.Fatalf("blocks=%+v", doc.Blocks)
+	}
+}
+
+func TestSourceText(t *testing.T) {
+	// A byte order mark is the editor's; a letter and its accent typed
+	// apart are one rune, so widths and hyphenation count one.
+	// Soft hyphens and zero-width spaces, pasted with text, are none.
+	d := mustParse(t, "\ufeff.rem a comment\nΘεσσαλονι\u0301κη\n\nGe\u00adne\u0300\u200bve\n")
+	if d.Title != "Θεσσαλονίκη" || d.Blocks[0].Text != "Genève" {
+		t.Errorf("title %q, prose %q", d.Title, d.Blocks[0].Text)
+	}
+	if _, err := Parse("T\n\nfine\nnot \xff fine\n"); !errors.Is(err, ErrNotUTF8) || !strings.Contains(err.Error(), "line 4") {
+		t.Errorf("invalid UTF-8: %v", err)
+	}
+}
+
+func TestPreTabs(t *testing.T) {
+	// A tab in a listing runs to the next stop of eight; elsewhere it
+	// is a space between words.
+	d := mustParse(t, "T\n\n.pre\n\tif err != nil {\n\t\treturn\nab\tc\n.end\n\na\tb\n")
+	want := []string{"        if err != nil {", "                return", "ab      c"}
+	if got := d.Blocks[0].Lines; !slices.Equal(got, want) {
+		t.Errorf("lines %q, want %q", got, want)
+	}
+	if out := d.Text(); strings.Contains(out, "\t") {
+		t.Errorf("a tab reached the page: %q", out)
+	}
+}
+
+func TestHeadingMarks(t *testing.T) {
+	// The mark ends at a space or a tab, as a command word does.
+	d := mustParse(t, "T\n\n#\tOne\n##  Two\n#hash is prose\n")
+	if b := d.Blocks; b[0].Text != "One" || b[1].Text != "Two" || b[1].Level != 2 || b[2].Kind != ParaBlk {
+		t.Errorf("blocks %+v", b)
+	}
+	// A mark alone is an error: pica fmt would join it to the line
+	// beneath and make a heading of a paragraph.
+	for _, src := range []string{"T\n\n#\ntext\n", "T\n\n## \n", "T\n\n###\n"} {
+		if _, err := Parse(src); !errors.Is(err, ErrBadAttr) {
+			t.Errorf("%q: %v", src, err)
+		}
+	}
+}
+
+func TestLinkSchemes(t *testing.T) {
+	for _, u := range []string{"https://a.example/x:y", "HTTP://a.example", "mailto:a@b.example", "tel:+35722000000", "geo:34.7,33.0", "notes.html", "/a/b?c=d:e", "#top", "2026/a:b"} {
+		mustParse(t, "T\n\n.link "+u+" Title\n")
+	}
+	// A URL that is code is refused, not carried into the HTML.
+	for _, u := range []string{"javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,x", "vbscript:x", "file:///etc/passwd"} {
+		if _, err := Parse("T\n\n.link " + u + " Title\n"); !errors.Is(err, ErrBadAttr) {
+			t.Errorf("%s: %v", u, err)
+		}
 	}
 }

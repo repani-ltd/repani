@@ -9,7 +9,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"golang.org/x/text/unicode/norm"
 	"repani.com/typeset/tbl"
+	"repani.com/typeset/wrap"
 )
 
 // BlockKind classifies a Doc block.
@@ -102,6 +104,7 @@ func (d *Doc) Byline() string {
 // third heading level), an empty block; the wrapping message names
 // the fault.
 var (
+	ErrNotUTF8           = errors.New("pica: the source is not UTF-8")
 	ErrEmptyDoc          = errors.New("pica: document has no title line")
 	ErrUnknownCommand    = errors.New("pica: unknown dot command")
 	ErrUnterminatedBlock = errors.New("pica: block without .end")
@@ -150,12 +153,27 @@ type parser struct {
 // follow.
 func (p *parser) inTrail() bool { return len(p.attrs) > 0 }
 
+// sourceLines splits a source into its lines. CRLF is accepted
+// everywhere: the CR is line ending, never content, so .pre lines do
+// not keep it. A byte order mark is an editor's, not the document's,
+// and the soft hyphens and zero-width spaces that pasted text carries
+// are no characters of a page. NFC makes one rune of a letter and its
+// accent, which every width and every hyphenation pattern counts on.
+func sourceLines(src string) []string {
+	src = invisible.Replace(strings.TrimPrefix(src, "\ufeff"))
+	return strings.Split(strings.TrimRight(norm.NFC.String(src), "\n"), "\n")
+}
+
+var invisible = strings.NewReplacer("\r\n", "\n", "\u00ad", "", "\u200b", "")
+
 // Parse turns source text into a Doc.
 func Parse(src string) (*Doc, error) {
-	// CRLF sources are accepted everywhere: the CR is line ending,
-	// never content, so .pre lines do not keep it.
-	src = strings.ReplaceAll(src, "\r\n", "\n")
-	lines := strings.Split(strings.TrimRight(src, "\n"), "\n")
+	lines := sourceLines(src)
+	for i, line := range lines {
+		if !utf8.ValidString(line) {
+			return nil, fmt.Errorf("%w (line %d)", ErrNotUTF8, i+1)
+		}
+	}
 	p := &parser{
 		doc:   &Doc{Trailer: defaultTrailer()},
 		attrs: map[string]bool{},
@@ -204,23 +222,22 @@ func Parse(src string) (*Doc, error) {
 			return nil, fmt.Errorf("%w (line %d)", ErrContentAfterTrail, n)
 		}
 
-		switch {
+		switch mark, text := splitCommand(trimmed); {
 		case isRule(trimmed):
 			p.flush()
 			p.add(Block{Kind: RuleBlk})
 
-		case strings.HasPrefix(trimmed, "### "):
+		case mark == "###":
 			// Two heading levels, deliberately and permanently: a
 			// third would be silent structure rot, so it is loud.
 			return nil, fmt.Errorf("%w: \"###\" heading: headings have two levels (line %d)", ErrBadAttr, n)
 
-		case strings.HasPrefix(trimmed, "## "):
+		case mark == "#" || mark == "##":
+			if text == "" {
+				return nil, fmt.Errorf("%w: %s wants the heading's text (line %d)", ErrBadAttr, mark, n)
+			}
 			p.flush()
-			p.add(Block{Kind: HeadingBlk, Text: strings.TrimSpace(trimmed[3:]), Level: 2})
-
-		case strings.HasPrefix(trimmed, "# "):
-			p.flush()
-			p.add(Block{Kind: HeadingBlk, Text: strings.TrimSpace(trimmed[2:]), Level: 1})
+			p.add(Block{Kind: HeadingBlk, Text: text, Level: len(mark)})
 
 		default:
 			// Everything unmarked is prose -- fill mode, as in
@@ -352,7 +369,11 @@ func (p *parser) command(lines []string, i int, trimmed string) (int, error) {
 		if len(body) == 0 {
 			return next, nil // renders nothing, so it separates nothing
 		}
-		p.add(Block{Kind: PreBlk, Lines: body, Repeat: repeat})
+		pre := make([]string, len(body))
+		for k, line := range body {
+			pre[k] = expandTabs(line)
+		}
+		p.add(Block{Kind: PreBlk, Lines: pre, Repeat: repeat})
 		return next, nil
 
 	case ".fmt":
@@ -378,6 +399,15 @@ func (p *parser) command(lines []string, i int, trimmed string) (int, error) {
 		fields := strings.Fields(rest)
 		if len(fields) == 0 {
 			return 0, fmt.Errorf("%w: .link wants URL [TITLE] (line %d)", ErrBadAttr, n)
+		}
+		if scheme, _, ok := strings.Cut(fields[0], ":"); ok && !strings.ContainsAny(scheme, "/?#") {
+			// A URL a reader follows, or one relative to the page: a
+			// javascript: or data: URL is code, and a document runs none.
+			switch strings.ToLower(scheme) {
+			case "http", "https", "mailto", "tel", "geo":
+			default:
+				return 0, fmt.Errorf("%w: .link %s: want an http, https, mailto, tel or geo URL, or a relative one (line %d)", ErrBadAttr, fields[0], n)
+			}
 		}
 		p.flush()
 		p.add(Block{Kind: LinkBlk, Text: fields[0], Label: strings.Join(fields[1:], " ")})
@@ -595,6 +625,27 @@ func parseTableBlock(lines []string, atLine int) ([]Block, error) {
 	return out, nil
 }
 
+// expandTabs sets each tab of a verbatim line as spaces to the next
+// stop of eight, where a terminal shows it: no page has a tab.
+func expandTabs(line string) string {
+	if !strings.Contains(line, "\t") {
+		return line
+	}
+	var b strings.Builder
+	col := 0
+	for _, r := range line {
+		if r == '\t' {
+			n := 8 - col%8
+			b.WriteString(strings.Repeat(" ", n))
+			col += n
+			continue
+		}
+		b.WriteRune(r)
+		col++
+	}
+	return b.String()
+}
+
 // commandWord returns the dot command word of a trimmed line
 // ("" when the line is not a command). The word ends at the first
 // space or tab.
@@ -607,9 +658,9 @@ func commandWord(trimmed string) string {
 }
 
 // splitCommand splits a trimmed command line into its word and
-// the rest, on any run of spaces or tabs.
+// the rest, at the spaces words are split at.
 func splitCommand(trimmed string) (word, rest string) {
-	i := strings.IndexAny(trimmed, " \t")
+	i := strings.IndexFunc(trimmed, wrap.IsBreakingSpace)
 	if i < 0 {
 		return trimmed, ""
 	}
