@@ -15,10 +15,12 @@ import (
 // as runes, so an invalid byte in it becomes U+FFFD.
 func FuzzBreakers(f *testing.F) {
 	for _, s := range []string{"Isolated thunderstorms developing inland", "headerless row", "abcd--efghijklmnop", "λλλλλλλλ x", "a-b-c-d-e-f", ""} {
-		f.Add(s, 6, true)
+		f.Add(s, 6, 6, true)
 	}
-	f.Fuzz(func(t *testing.T, para string, width int, hyph bool) {
-		if width < 1 || width > 80 || !utf8.ValidString(para) {
+	f.Add("a word that opens a paragraph under a lead", 3, 6, false)
+	f.Add("abcdefghijkl", 4, 9, false) // the remainder fits width, not first
+	f.Fuzz(func(t *testing.T, para string, first, width int, hyph bool) {
+		if first < 1 || width < first || width > 80 || !utf8.ValidString(para) {
 			return
 		}
 		var h Hyphenator
@@ -27,17 +29,21 @@ func FuzzBreakers(f *testing.F) {
 		}
 		want := strings.Join(Fields(para), "")
 		for name, lines := range map[string][]Line{
-			"ragged":  Hyphenated(para, width, width, h, PenaltyCell, Mono),
-			"justify": Justify(Tokens(para, Mono), width, width, h, Mono),
-			"wide":    Hyphenated(para, 10*width, 10*width, h, PenaltyProse, wideMeasurer{}),
+			"ragged":  Hyphenated(para, first, width, h, PenaltyCell, Mono),
+			"justify": Justify(Tokens(para, Mono), first, width, h, Mono),
+			"wide":    Hyphenated(para, 10*first, 10*width, h, PenaltyProse, wideMeasurer{}),
 		} {
-			measure := width
+			scale := 1
 			var m Measurer = Mono
 			if name == "wide" {
-				measure, m = 10*width, wideMeasurer{}
+				scale, m = 10, wideMeasurer{}
 			}
 			var got strings.Builder
-			for _, ln := range lines {
+			for i, ln := range lines {
+				measure := scale * width
+				if i == 0 {
+					measure = scale * first
+				}
 				if ln.Width > measure && (len(ln.Words) != 1 || multiRune(ln.Words[0])) {
 					t.Fatalf("%s %q at %d: line %q is %d wide", name, para, width, ln.Words, ln.Width)
 				}

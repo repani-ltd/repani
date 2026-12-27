@@ -581,10 +581,11 @@ func (md *model) breakLines(words []word, first, width int) []Line {
 	hyph := make([]int, n)
 	md.dp(words, 0, n, first, width, cost, next, hyph)
 	// rest puts the suffix of words[k] from rune cut in its place and
-	// recomputes the break at k.
+	// recomputes the break at k. The suffix never starts the paragraph,
+	// not even word 0's: it sets on width.
 	rest := func(k, cut int) {
 		words[k] = words[k].from(cut)
-		md.dp(words, k, k+1, first, width, cost, next, hyph)
+		md.dp(words, k, k+1, width, width, cost, next, hyph)
 	}
 
 	var lines []Line
@@ -593,9 +594,7 @@ func (md *model) breakLines(words []word, first, width int) []Line {
 		if hp == overlong {
 			// words[i] alone is wider than its line. Each piece that
 			// fills a line becomes one; what is left fits and takes
-			// the word's place. (Under a run-in, a remainder at word
-			// 0 is set on the first line's measure again: narrower,
-			// still fits.)
+			// the word's place.
 			lw := width
 			if len(lines) == 0 {
 				lw = first
