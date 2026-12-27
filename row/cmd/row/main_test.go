@@ -30,6 +30,50 @@ func TestEncodeDecode(t *testing.T) {
 	}
 }
 
+// TestDecodeLines: hex in lines, as xxd -p prints a long row's.
+func TestDecodeLines(t *testing.T) {
+	if code, out, errs := runText(t, "0203455552\nd2808b50\n", "decode"); code != 0 || out != "0: str = \"EUR\"\n1: dec = 90.00\n" {
+		t.Errorf("decode = %d %q %q", code, out, errs)
+	}
+}
+
+// TestFiles: check and fmt take several files, and stdin for none or -,
+// going on past a bad one; -w is for files alone.
+func TestFiles(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, text string) string {
+		f := filepath.Join(dir, name)
+		if err := os.WriteFile(f, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	good, bad := write("good.row", "0: int = 1\n"), write("bad.row", "0: int = x\n")
+	crlf := write("crlf.row", "\r\n\"k\": row\r\n\"k\" 0: int = 2\r\n")
+	code, out, errs := runText(t, "", "check", bad, filepath.Join(dir, "none.row"), crlf, good)
+	want := bad + ":1: T004 at 0: \"x\" is not an int\n" + crlf + ": valid, not canonical (row fmt -w " + crlf + ")\n"
+	if code != 1 || out != want || !strings.Contains(errs, "none.row") {
+		t.Errorf("check = %d\n%s%s\nwant\n%s", code, out, errs, want)
+	}
+	if code, out, errs := runText(t, "0: int = +3\n", "fmt", good, "-", bad); code != 1 || out != "0: int = 1\n0: int = 3\n" || !strings.HasPrefix(errs, bad+":1: T004") {
+		t.Errorf("fmt = %d %q %q", code, out, errs)
+	}
+	if code, out, _ := runText(t, "0: int = +3\n", "check"); code != 0 || out != "stdin: valid, not canonical (row fmt)\n" {
+		t.Errorf("check of stdin = %d %q", code, out)
+	}
+	if code, _, errs := runText(t, "", "fmt", "-w", good, crlf); code != 0 || errs != "" {
+		t.Errorf("fmt -w = %d %q", code, errs)
+	}
+	if b, _ := os.ReadFile(crlf); string(b) != "\"k\": row\n\"k\" 0: int = 2\n" {
+		t.Errorf("fmt -w wrote %q", b)
+	}
+	for _, args := range [][]string{{"fmt", "-w"}, {"fmt", "-w", good, "-"}, {"fmt", "-l", good}, {"check", "-w", good}} {
+		if code, out, errs := runText(t, "0: int = 1\n", args...); code != 2 || out != "" || errs == "" {
+			t.Errorf("%v = %d %q %q, want 2", args, code, out, errs)
+		}
+	}
+}
+
 // TestFmtLink: fmt -w writes the file a link names, and leaves the link.
 func TestFmtLink(t *testing.T) {
 	dir := t.TempDir()

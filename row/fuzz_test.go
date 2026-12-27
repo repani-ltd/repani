@@ -7,12 +7,7 @@ import (
 )
 
 func seed(f *testing.F, bin bool) {
-	v := vectors{}
-	func() {
-		defer func() { recover() }()
-		t := &testing.T{}
-		v = load(t)
-	}()
+	v := load(f)
 	for _, c := range v.Valid {
 		if bin {
 			b, _ := hex.DecodeString(c.Hex)

@@ -6,38 +6,51 @@
 // (a datetime, UTC), TimeOfDay, Duration, string, Uint8Array, and
 // Array (a row).
 
+// RowError is a failure with its ROW.t code (R, T or V), the path of the
+// item at fault (null when there is none), and where it was found: offset
+// in bytes (-1 when not in bytes), line in text (0 when not in text). msg
+// is the message alone, without them.
 export class RowError extends Error {
-  constructor(code, path, offset, line, message) {
+  constructor(code, path, offset, line, msg) {
+    path = path && path.length ? [...path] : null;
     const where = (path ? ` at ${path.join(".")}` : "") + (line > 0 ? `, line ${line}` : offset >= 0 ? `, byte ${offset}` : "");
-    super(`row: ${code}${where}: ${message}`);
+    super(`row: ${code}${where}: ${msg}`);
     this.name = "RowError";
     this.code = code;
     this.path = path;
     this.offset = offset;
     this.line = line;
+    this.msg = msg;
   }
 }
+
+// The value classes; toString is each one's canonical text (ROW.t 6.5).
 
 // Decimal is mantissa x 10^-scale; the scale is part of the value.
 export class Decimal {
   constructor(mantissa, scale) { this.mantissa = mantissa; this.scale = scale; }
+  toString() { return str(this); }
 }
 // Float is a finite IEEE 754 binary64 number: a JavaScript number
 // cannot say whether it is an int or a float, so floats are wrapped.
 export class Float {
   constructor(value) { this.value = value; }
+  toString() { return str(this); }
 }
 // Day is a date: days since 1970-01-01, proleptic Gregorian.
 export class Day {
   constructor(days) { this.days = days; }
+  toString() { return str(this); }
 }
 // TimeOfDay is milliseconds after midnight, no zone.
 export class TimeOfDay {
   constructor(ms) { this.ms = ms; }
+  toString() { return str(this); }
 }
 // Duration is a signed number of milliseconds.
 export class Duration {
   constructor(ms) { this.ms = ms; }
+  toString() { return str(this); }
 }
 
 const MAX_STR = 127, BYTES = 0x80, MAX_BYTES = 63;
@@ -46,42 +59,18 @@ const LSTR = 0xc9, LBYTES = 0xca, LROW = 0xcb, DEC = 0xd0, SROW = 0xe0, MAX_SROW
 const MAX_INT = Number.MAX_SAFE_INTEGER; // 2^53-1
 const MAX_SCALE = 15, MIN_DAY = -719162, MAX_DAY = 2932896;
 const MIN_DT = -62135596800000, MAX_DT = 253402300799999, MAX_TIME = 86399999;
-const MAX_VARINT = 8, MAX_DEPTH = 4;
+const MAX_VARINT = 8, MAX_DEPTH = 4, DAY_MS = 86400000;
 
 const te = new TextEncoder();
-const td = new TextDecoder("utf-8", { fatal: true });
+// ignoreBOM: a string's first U+FEFF is its own, not a mark to drop.
+const td = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-const fail = (code, path, msg) => new RowError(code, path ? [...path] : null, -1, 0, msg);
-const inInt = (n) => Number.isSafeInteger(n);
-
-// The calendar: Howard Hinnant's integer algorithms, the same as the
-// Go implementation's.
-function daysFromCivil(y, m, d) {
-  if (m <= 2) y--;
-  const era = Math.floor(y / 400);
-  const yoe = y - era * 400;
-  const mp = m > 2 ? m - 3 : m + 9;
-  const doy = Math.floor((153 * mp + 2) / 5) + d - 1;
-  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
-  return era * 146097 + doe - 719468;
-}
-function civilFromDays(z) {
-  z += 719468;
-  const era = Math.floor(z / 146097);
-  const doe = z - era * 146097;
-  const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
-  let y = yoe + era * 400;
-  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
-  const mp = Math.floor((5 * doy + 2) / 153);
-  const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
-  const m = mp < 10 ? mp + 3 : mp - 9;
-  if (m <= 2) y++;
-  return [y, m, d];
-}
-function daysIn(y, m) {
-  if (m === 2) return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28;
-  return [4, 6, 9, 11].includes(m) ? 30 : 31;
-}
+// fail is an error with no place yet. What finds a fault says what is
+// wrong; whoever knows where it stands -- decode, walk, read -- adds the
+// path, and the offset or the line, with place, once.
+const fail = (code, msg) => new RowError(code, null, -1, 0, msg);
+const place = (e, path, offset, line) => (e instanceof RowError ? new RowError(e.code, path, offset, line, e.msg) : e);
+const inInt = Number.isSafeInteger;
 
 // A string holding a lone surrogate is no UTF-8 text.
 function validUTF16(s) {
@@ -96,8 +85,8 @@ function validUTF16(s) {
   return true;
 }
 
-// typeName is a decoded value's name in the tag registry, "" for one
-// that is not a value.
+// typeName is a value's name in the tag registry, "" for one that is not
+// a value.
 export function typeName(v) {
   if (v === null) return "none";
   if (typeof v === "boolean") return "bool";
@@ -114,725 +103,464 @@ export function typeName(v) {
   return "";
 }
 
-// check throws unless v is a value of its type; depth is the level of
-// the row v stands in, 1 for the value row.
-function check(v, path, depth) {
-  switch (typeName(v)) {
-    case "none": case "bool": case "bin": return;
+// check is the one check of a value against its type, a program's or a
+// decoded one: it returns v, or throws. A row's items are not looked at:
+// they are walk's, one by one.
+function check(v, name) {
+  switch (name) {
+    case "none": case "bool": case "bin": case "row": return v;
     case "int":
-      if (!inInt(v)) throw fail("V001", path, `int ${v} outside ±(2^53-1)`);
-      return;
+      if (!inInt(v)) throw fail("V001", `int ${v} outside ±(2^53-1)`);
+      return v;
     case "str":
-      if (!validUTF16(v)) throw fail("V008", path, "string holds a lone surrogate");
-      return;
+      if (!validUTF16(v)) throw fail("V008", "string holds a lone surrogate");
+      return v;
     case "dec":
-      if (!Number.isInteger(v.scale) || v.scale < 0 || v.scale > MAX_SCALE) throw fail("V002", path, `decimal scale ${v.scale} outside 0 to 15`);
-      if (!inInt(v.mantissa)) throw fail("V002", path, `decimal mantissa ${v.mantissa} outside ±(2^53-1)`);
-      return;
+      if (!Number.isInteger(v.scale) || v.scale < 0 || v.scale > MAX_SCALE) throw fail("V002", `decimal scale ${v.scale} outside 0 to 15`);
+      if (!inInt(v.mantissa)) throw fail("V002", `decimal mantissa ${v.mantissa} outside ±(2^53-1)`);
+      return v;
     case "f64":
-      if (typeof v.value !== "number" || !Number.isFinite(v.value) || Object.is(v.value, -0)) throw fail("V003", path, `float ${v.value}: NaN, infinite or -0`);
-      return;
+      if (Object.is(v.value, -0)) throw fail("V003", "float -0: NaN, infinite or -0"); // which prints as 0
+      if (!Number.isFinite(v.value)) throw fail("V003", `float ${v.value}: NaN, infinite or -0`);
+      return v;
     case "date":
-      if (!Number.isInteger(v.days) || v.days < MIN_DAY || v.days > MAX_DAY) throw fail("V004", path, `date ${v.days} days outside 0001-01-01 to 9999-12-31`);
-      return;
+      if (!Number.isInteger(v.days) || v.days < MIN_DAY || v.days > MAX_DAY) throw fail("V004", `date ${v.days} days outside 0001-01-01 to 9999-12-31`);
+      return v;
     case "utc": {
       const t = v.getTime();
-      if (!(t >= MIN_DT && t <= MAX_DT)) throw fail("V005", path, "datetime outside 0001 to 9999");
-      return;
+      if (!(t >= MIN_DT && t <= MAX_DT)) throw fail("V005", "datetime outside 0001 to 9999");
+      return v;
     }
     case "time":
-      if (!Number.isInteger(v.ms) || v.ms < 0 || v.ms > MAX_TIME) throw fail("V006", path, `time ${v.ms} ms outside one day`);
-      return;
+      if (!Number.isInteger(v.ms) || v.ms < 0 || v.ms > MAX_TIME) throw fail("V006", `time ${v.ms} ms outside one day`);
+      return v;
     case "dur":
-      if (!Number.isInteger(v.ms)) throw fail("V007", path, "duration finer than a millisecond");
-      if (!inInt(v.ms)) throw fail("V007", path, `duration ${v.ms} ms outside ±(2^53-1)`);
-      return;
-    case "row":
-      if (depth >= MAX_DEPTH) throw fail("R005", path, "rows nested deeper than four levels");
-      checkItems(v, path, depth + 1);
-      return;
+      if (!Number.isInteger(v.ms)) throw fail("V007", "duration finer than a millisecond");
+      if (!inInt(v.ms)) throw fail("V007", `duration ${v.ms} ms outside ±(2^53-1)`);
+      return v;
   }
-  if (typeof v === "number") throw fail("V009", path, `${v} is not an integer (a float is a Float)`);
-  throw fail("V009", path, `${Object.prototype.toString.call(v)} has no ROW type`);
+  if (typeof v === "number") throw fail("V009", `${v} is not an integer (a float is a Float)`);
+  throw fail("V009", `${Object.prototype.toString.call(v)} has no ROW type`);
 }
-// checkItems walks every index: a sparse array's hole is undefined, no value.
-function checkItems(r, path, depth) {
-  const p = [...(path ?? []), 0];
-  for (let i = 0; i < r.length; i++) { p[p.length - 1] = i; check(r[i], p, depth); }
+
+// asRow is r if it is a row, an Array: a string and a Uint8Array have a
+// length and items too, and are none.
+function asRow(r) {
+  if (!Array.isArray(r)) throw fail("V009", `a row is an Array, not ${Object.prototype.toString.call(r)}`);
+  return r;
+}
+
+// walk checks a row's items and calls f with each, its type's name and
+// its path, a row before the items it holds: the one pass encode and
+// format make. path is the row's, empty for the value row.
+function walk(r, path, f) {
+  const p = [...path, 0];
+  for (let i = 0; i < r.length; i++) { // every index: a sparse array's hole is undefined, no value
+    p[path.length] = i;
+    const v = r[i], name = typeName(v);
+    try {
+      check(v, name);
+      if (name === "row" && p.length === MAX_DEPTH) throw fail("R005", "rows nested deeper than four levels");
+    } catch (e) { throw place(e, p, -1, 0); }
+    f(v, name, p);
+    if (name === "row") walk(v, p, f);
+  }
 }
 
 // The bytes.
 
-function pushVarint(out, v) { // v a BigInt
-  const b = [Number(v & 0x7fn)];
-  for (v >>= 7n; v !== 0n; v >>= 7n) { v--; b.push(0x80 | Number(v & 0x7fn)); }
-  for (let i = b.length - 1; i >= 0; i--) out.push(b[i]);
-}
-const zigzag = (n) => (n >= 0 ? BigInt(n) * 2n : -BigInt(n) * 2n - 1n);
-const unzigzag = (u) => (u & 1n ? -((u + 1n) >> 1n) : u >> 1n);
-const pushBytes = (out, b) => { for (const x of b) out.push(x); };
-
-function pushItem(out, v) {
-  switch (typeName(v)) {
-    case "none": out.push(NONE); return;
-    case "bool": out.push(v ? TRUE : FALSE); return;
-    case "int": out.push(INT); pushVarint(out, zigzag(v)); return;
-    case "dec": out.push(DEC | v.scale); pushVarint(out, zigzag(v.mantissa)); return;
-    case "f64": {
-      const b = new Uint8Array(8);
-      new DataView(b.buffer).setFloat64(0, v.value, true);
-      out.push(FLT); pushBytes(out, b); return;
+// Writer is the bytes written so far, the first n of b.
+class Writer {
+  constructor() { this.b = new Uint8Array(64); this.n = 0; }
+  // room makes room for n bytes more and returns where they start; b may
+  // be another array after it.
+  room(n) {
+    const at = this.n;
+    this.n += n;
+    if (this.n > this.b.length) {
+      const b = new Uint8Array(Math.max(this.n, 2 * this.b.length));
+      b.set(this.b);
+      this.b = b;
     }
-    case "date": out.push(DATE); pushVarint(out, zigzag(v.days)); return;
-    case "utc": out.push(DT); pushVarint(out, zigzag(v.getTime())); return;
-    case "time": out.push(TIME); pushVarint(out, BigInt(v.ms)); return;
-    case "dur": out.push(DUR); pushVarint(out, zigzag(v.ms)); return;
-    case "str": {
-      const b = te.encode(v);
-      if (b.length <= MAX_STR) out.push(b.length);
-      else { out.push(LSTR); pushVarint(out, BigInt(b.length - MAX_STR - 1)); }
-      pushBytes(out, b); return;
-    }
-    case "bin":
-      if (v.length <= MAX_BYTES) out.push(BYTES | v.length);
-      else { out.push(LBYTES); pushVarint(out, BigInt(v.length - MAX_BYTES - 1)); }
-      pushBytes(out, v); return;
-    case "row":
-      if (v.length <= MAX_SROW) out.push(SROW | v.length);
-      else { out.push(LROW); pushVarint(out, BigInt(v.length - MAX_SROW - 1)); }
-      for (const x of v) pushItem(out, x);
-      return;
+    return at;
   }
-  throw new Error("row: an unchecked value reached the encoder"); // check refuses it first
+  byte(x) {
+    const i = this.room(1);
+    this.b[i] = x;
+  }
+  bytes(x) {
+    const i = this.room(x.length);
+    this.b.set(x, i);
+  }
+  // varint writes hi * 128 + lo, lo its last byte: a zigzag number passes
+  // 2^53, its two parts do not.
+  varint(hi, lo) {
+    let n = 1;
+    for (let h = hi; h > 0; h = Math.floor((h - 1) / 128)) n++;
+    let i = this.room(n) + n - 1;
+    this.b[i] = lo;
+    for (; hi > 0; hi = Math.floor((hi - 1) / 128)) this.b[--i] = 0x80 | (hi - 1) % 128;
+  }
+  unsigned(n) { this.varint(Math.floor(n / 128), n % 128); }
+  signed(n) {
+    const neg = n < 0 ? 1 : 0, half = neg ? -n - 1 : n; // the number is 2 * half + neg
+    this.varint(Math.floor(half / 64), (half % 64) * 2 + neg);
+  }
+  // head writes the tag of a value of length or count n: the short form
+  // holds n in its tag, up to most; the long one counts from there.
+  head(n, short, most, long) {
+    if (n <= most) return this.byte(short | n);
+    this.byte(long);
+    this.unsigned(n - most - 1);
+  }
+  // str copies a short string of ASCII, as most are, itself: asking the
+  // TextEncoder takes longer than all the rest of a small row.
+  str(v) {
+    if (v.length <= MAX_STR) {
+      const at = this.room(v.length + 1);
+      this.b[at] = v.length;
+      let k = 0;
+      for (let c; k < v.length && (c = v.charCodeAt(k)) < 0x80; k++) this.b[at + 1 + k] = c;
+      if (k === v.length) return;
+      this.n = at; // not ASCII: begin again
+    }
+    const b = te.encode(v);
+    this.head(b.length, 0, MAX_STR, LSTR);
+    this.bytes(b);
+  }
+  // item writes a checked value; of a row, its tag and count, its items
+  // being values of their own.
+  item(v, name) {
+    switch (name) {
+      case "none": this.byte(NONE); return;
+      case "bool": this.byte(v ? TRUE : FALSE); return;
+      case "int": this.byte(INT); this.signed(v); return;
+      case "dec": this.byte(DEC | v.scale); this.signed(v.mantissa); return;
+      case "f64": {
+        this.byte(FLT);
+        const i = this.room(8);
+        new DataView(this.b.buffer).setFloat64(i, v.value, true);
+        return;
+      }
+      case "date": this.byte(DATE); this.signed(v.days); return;
+      case "utc": this.byte(DT); this.signed(v.getTime()); return;
+      case "time": this.byte(TIME); this.unsigned(v.ms); return;
+      case "dur": this.byte(DUR); this.signed(v.ms); return;
+      case "str": this.str(v); return;
+      case "bin": this.head(v.length, BYTES, MAX_BYTES, LBYTES); this.bytes(v); return;
+      case "row": this.head(v.length, SROW, MAX_SROW, LROW);
+    }
+  }
 }
 
 // encode returns the bytes of a row (an Array), checking every value.
 export function encode(row) {
-  checkItems(row, null, 1);
-  const out = [];
-  pushVarint(out, BigInt(row.length));
-  for (const v of row) pushItem(out, v);
-  return Uint8Array.from(out);
+  const w = new Writer();
+  w.unsigned(asRow(row).length);
+  walk(row, [], (v, name) => w.item(v, name));
+  return w.b.slice(0, w.n);
 }
 
+// Decoder reads b from i. path and at are the item being read, and the
+// offset it starts at.
 class Decoder {
-  constructor(b) { this.b = b; this.i = 0; }
-  fail(code, path, off, msg) { return new RowError(code, path ? [...path] : null, off, 0, msg); }
-  varint(path, off) {
-    let v = 0n;
+  constructor(b) { this.b = b; this.i = 0; this.path = []; this.at = 0; this.hi = 0; }
+  // varint reads a number, hi * 128 + the byte it returns: the sum may
+  // pass 2^53, inexact, but then out of every range all the same.
+  varint() {
+    this.hi = 0;
     for (let n = 0; ; n++) {
-      if (this.i >= this.b.length) throw this.fail("R001", path, off, "the bytes end inside a varint");
-      if (n === MAX_VARINT) throw this.fail("R003", path, off, "a varint longer than 8 bytes");
+      if (this.i >= this.b.length) throw fail("R001", "the bytes end inside a varint");
+      if (n === MAX_VARINT) throw fail("R003", "a varint longer than 8 bytes");
       const c = this.b[this.i++];
-      v = n === 0 ? BigInt(c & 0x7f) : ((v + 1n) << 7n) | BigInt(c & 0x7f);
-      if (!(c & 0x80)) return v;
+      if (c < 0x80) return c;
+      this.hi = this.hi * 128 + (c & 0x7f) + 1;
     }
   }
-  zz(path, off) { return unzigzag(this.varint(path, off)); }
-  take(n, path, off) {
-    if (n > BigInt(this.b.length - this.i)) throw this.fail("R001", path, off, `the bytes end inside a payload of ${n}`);
-    const s = this.b.subarray(this.i, this.i + Number(n));
-    this.i += Number(n);
-    return s;
+  unsigned() {
+    const lo = this.varint();
+    return this.hi * 128 + lo;
   }
-  row(path, depth, count) {
-    if (count === null) {
-      const c = this.varint(path, this.i);
-      if (c > BigInt(MAX_INT)) throw this.fail("V001", path, 0, `a count of ${c} outside 2^53-1`);
-      count = Number(c);
+  signed() {
+    const lo = this.varint(), half = this.hi * 64 + (lo >> 1);
+    return lo & 1 ? -half - 1 : half;
+  }
+  // take returns the next n bytes, still b's.
+  take(n) {
+    if (n > this.b.length - this.i) throw fail("R001", `the bytes end inside a payload of ${n}`);
+    this.i += n;
+    return this.b.subarray(this.i - n, this.i);
+  }
+  str(n) {
+    const s = this.take(n);
+    try { return td.decode(s); } catch { throw fail("V008", "string not valid UTF-8"); }
+  }
+  bytes(n) { return new Uint8Array(this.take(n)); } // a copy, whatever kind b is
+  // row reads the n items of a row; a count past the bytes left fails at
+  // its first missing item.
+  row(n) {
+    const k = this.path.length, r = [];
+    if (k === MAX_DEPTH) throw fail("R005", "rows nested deeper than four levels");
+    for (let i = 0; i < n; i++) {
+      this.path[k] = i;
+      this.at = this.i;
+      r.push(this.item());
     }
-    const r = [];
-    const p = [...(path ?? []), 0];
-    for (let k = 0; k < count; k++) {
-      p[p.length - 1] = k;
-      r.push(this.item(p, depth));
-    }
+    this.path.length = k;
     return r;
   }
-  // checked is a decoded value through check, the one check of a value
-  // against its type, its error placed at the item's offset.
-  checked(v, path, off) {
-    try { check(v, path, 1); } catch (e) {
-      if (!(e instanceof RowError)) throw e;
-      throw this.fail(e.code, path, off, e.message.replace(/^row: \S+( at \S+)?: /, ""));
-    }
-    return v;
-  }
-  str(n, path, off) {
-    const s = this.take(n, path, off);
-    try { return td.decode(s); } catch { throw this.fail("V008", path, off, "string not valid UTF-8"); }
-  }
-  nested(count, path, depth, off) {
-    if (depth >= MAX_DEPTH) throw this.fail("R005", path, off, "rows nested deeper than four levels");
-    if (count > BigInt(MAX_INT)) throw this.fail("V001", path, off, `a count of ${count} outside 2^53-1`);
-    return this.row(path, depth + 1, Number(count));
-  }
-  item(path, depth) {
-    const off = this.i;
-    if (this.i >= this.b.length) throw this.fail("R001", path, off, "the bytes end before the item");
+  item() {
+    if (this.i >= this.b.length) throw fail("R001", "the bytes end before the item");
     const t = this.b[this.i++];
-    if (t <= MAX_STR) return this.str(BigInt(t), path, off);
-    if (t < NONE) return this.take(BigInt(t - BYTES), path, off).slice();
-    // a BigInt past 2^53 as a Number is inexact, but out of range all the same
-    const num = (n) => Number(n);
-    if (t >= DEC && t < SROW) return this.checked(new Decimal(num(this.zz(path, off)), t & 0x0f), path, off);
-    if (t >= SROW && t <= SROW + MAX_SROW) return this.nested(BigInt(t & 0x0f), path, depth, off);
+    if (t <= MAX_STR) return this.str(t);
+    if (t < NONE) return this.bytes(t - BYTES);
     switch (t) {
       case NONE: return null;
       case FALSE: return false;
       case TRUE: return true;
-      case INT: return this.checked(num(this.zz(path, off)), path, off);
+      case INT: return check(this.signed(), "int");
       case FLT: {
-        const s = this.take(8n, path, off);
-        return this.checked(new Float(new DataView(s.buffer, s.byteOffset, 8).getFloat64(0, true)), path, off);
+        const s = this.take(8);
+        return check(new Float(new DataView(s.buffer, s.byteOffset, 8).getFloat64(0, true)), "f64");
       }
-      case DATE: return this.checked(new Day(num(this.zz(path, off))), path, off);
-      case DT: return this.checked(new Date(num(this.zz(path, off))), path, off);
-      case TIME: return this.checked(new TimeOfDay(num(this.varint(path, off))), path, off);
-      case DUR: return this.checked(new Duration(num(this.zz(path, off))), path, off);
-      case LSTR: return this.str(this.varint(path, off) + BigInt(MAX_STR + 1), path, off);
-      case LBYTES: return this.take(this.varint(path, off) + BigInt(MAX_BYTES + 1), path, off).slice();
-      case LROW: return this.nested(this.varint(path, off) + BigInt(MAX_SROW + 1), path, depth, off);
+      case DATE: return check(new Day(this.signed()), "date");
+      case DT: return check(new Date(this.signed()), "utc");
+      case TIME: return check(new TimeOfDay(this.unsigned()), "time");
+      case DUR: return check(new Duration(this.signed()), "dur");
+      case LSTR: return this.str(this.unsigned() + MAX_STR + 1);
+      case LBYTES: return this.bytes(this.unsigned() + MAX_BYTES + 1);
+      case LROW: return this.row(this.unsigned() + MAX_SROW + 1);
     }
-    throw this.fail("R004", path, off, `reserved tag 0x${t.toString(16).toUpperCase()}`);
+    if ((t & 0xf0) === DEC) return check(new Decimal(this.signed(), t & 0x0f), "dec");
+    if ((t & 0xf0) === SROW) return this.row(t & 0x0f);
+    throw fail("R004", `reserved tag 0x${t.toString(16).toUpperCase()}`);
   }
 }
 
-// decode returns the row the bytes hold; R002 if bytes follow it.
+// decode returns the row the bytes (a Uint8Array) hold; R002 if bytes
+// follow it.
 export function decode(bytes) {
+  if (!(bytes instanceof Uint8Array)) throw new TypeError("row: decode takes a Uint8Array");
   const d = new Decoder(bytes);
-  const r = d.row(null, 1, null);
-  if (d.i !== bytes.length) throw new RowError("R002", null, d.i, 0, `${bytes.length - d.i} bytes after the row`);
-  return r;
+  try {
+    const r = d.row(d.unsigned());
+    d.at = d.i;
+    if (d.i < bytes.length) throw fail("R002", `${bytes.length - d.i} bytes after the row`);
+    return r;
+  } catch (e) { throw place(e, d.path, d.at, 0); } // d stands where it stopped
 }
 
 // The text.
 
-const pad = (n, w) => String(n).padStart(w, "0");
-
-// group puts an underscore between every three digits of a whole part
-// of five digits or more.
+// group writes s, an optional minus, digits, and perhaps a point and
+// more, with an underscore between every three digits of its whole part
+// when that has five or more.
 function group(s) {
-  let sign = "";
-  if (s[0] === "-") { sign = "-"; s = s.slice(1); }
-  if (s.length < 5) return sign + s;
-  let first = s.length % 3 || 3;
-  let out = s.slice(0, first);
-  for (let i = first; i < s.length; i += 3) out += "_" + s.slice(i, i + 3);
-  return sign + out;
+  const sign = s[0] === "-" ? "-" : "";
+  const [whole, frac] = s.slice(sign.length).split(".");
+  let out = whole;
+  if (whole.length >= 5) {
+    out = "";
+    for (let i = 0; i < whole.length; i++) out += (i > 0 && (whole.length - i) % 3 === 0 ? "_" : "") + whole[i];
+  }
+  return sign + out + (frac === undefined ? "" : "." + frac);
 }
 function formatDecimal(v) {
-  let m = v.mantissa, sign = "";
-  if (m < 0) { sign = "-"; m = -m; }
-  let digits = String(m);
-  if (v.scale === 0) return group(sign + digits);
-  while (digits.length <= v.scale) digits = "0" + digits;
-  const cut = digits.length - v.scale;
-  return group(sign + digits.slice(0, cut)) + "." + digits.slice(cut);
+  const digits = String(Math.abs(v.mantissa)).padStart(v.scale + 1, "0"), point = digits.length - v.scale;
+  return group((v.mantissa < 0 ? "-" : "") + digits.slice(0, point) + (v.scale > 0 ? "." + digits.slice(point) : ""));
 }
 // formatFloat is JavaScript's own shortest spelling, plain from 1e-6
 // up to 1e21, with the whole part grouped and an exponent's plus sign
 // dropped.
 function formatFloat(f) {
   const s = String(f);
-  if (s.includes("e")) return s.replace("e+", "e");
-  const [whole, frac] = s.split(".");
-  return frac === undefined ? group(whole) : group(whole) + "." + frac;
-}
-function formatDate(day) {
-  const [y, m, d] = civilFromDays(day);
-  return `${pad(y, 4)}-${pad(m, 2)}-${pad(d, 2)}`;
-}
-function formatTime(ms) {
-  return `${pad(Math.floor(ms / 3600000), 2)}:${pad(Math.floor(ms / 60000) % 60, 2)}:${pad(Math.floor(ms / 1000) % 60, 2)}.${pad(ms % 1000, 3)}`;
+  return s.includes("e") ? s.replace("e+", "e") : group(s);
 }
 function formatDuration(ms) {
-  if (ms === 0) return "0s";
-  let out = "";
-  if (ms < 0) { out = "-"; ms = -ms; }
-  const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60, r = ms % 1000;
-  if (h > 0) out += `${h}h`;
-  if (m > 0) out += `${m}m`;
-  if (s > 0 || r > 0) out += String(s) + (r > 0 ? "." + pad(r, 3).replace(/0+$/, "") : "") + "s";
-  return out;
+  const sign = ms < 0 ? "-" : "";
+  ms = Math.abs(ms);
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = ms % 60000;
+  return sign + (h > 0 ? `${h}h` : "") + (m > 0 ? `${m}m` : "") + (s > 0 || ms === 0 ? `${s / 1000}s` : "");
 }
-const ESC = { '"': '\\"', "\\": "\\\\", "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t" };
-function quote(s) {
-  let out = '"';
-  for (const ch of s) {
-    const c = ch.charCodeAt(0);
-    if (ESC[ch]) out += ESC[ch];
-    else if (c < 0x20) out += "\\u" + pad(c.toString(16), 4);
-    else out += ch;
-  }
-  return out + '"';
-}
+// quote writes a canonical string: JSON's own escapes the quote, the
+// backslash and the characters below U+0020, as ROW does, and no other.
+const quote = (s) => JSON.stringify(s);
 const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 
-// writeValue is a checked value's canonical spelling (ROW.t 6.5).
-function writeValue(v) {
-  switch (typeName(v)) {
+// writeValue is a checked value's canonical spelling (ROW.t 6.5). A Date
+// writes itself as ROW does, for every year ROW has.
+function writeValue(v, name) {
+  switch (name) {
     case "bool": return String(v);
     case "int": return group(String(v));
     case "dec": return formatDecimal(v);
     case "f64": return formatFloat(v.value);
-    case "date": return formatDate(v.days);
-    case "utc": {
-      const t = v.getTime();
-      const day = Math.floor(t / 86400000);
-      return `${formatDate(day)}T${formatTime(t - day * 86400000)}Z`;
-    }
-    case "time": return formatTime(v.ms);
+    case "date": return new Date(v.days * DAY_MS).toISOString().slice(0, 10);
+    case "utc": return v.toISOString();
+    case "time": return new Date(v.ms).toISOString().slice(11, 23);
     case "dur": return formatDuration(v.ms);
     case "str": return quote(v);
     case "bin": return "0x" + hex(v);
   }
 }
 
-function writeItems(lines, prefix, r, path) {
-  r.forEach((v, i) => {
-    const p = [...path, i];
-    const name = typeName(v);
-    if (name === "row") {
-      lines.push(`${prefix}${p.join(".")}: row`);
-      writeItems(lines, prefix, v, p);
-    } else if (name === "none") lines.push(`${prefix}${p.join(".")}: none`);
-    else lines.push(`${prefix}${p.join(".")}: ${name} = ${writeValue(v)}`);
+// writeItems writes a row's items, each a line that begins with label.
+function writeItems(label, row) {
+  let out = "";
+  walk(asRow(row), [], (v, name, path) => {
+    out += `${label}${path.join(".")}: ${name}${name === "none" || name === "row" ? "" : " = " + writeValue(v, name)}\n`;
   });
+  return out;
 }
 
 // format returns the canonical text of a row: one line per item, each
 // ended by a newline; the empty row is "".
-export function format(row) {
-  checkItems(row, null, 1);
-  const lines = [];
-  writeItems(lines, "", row, []);
-  return lines.map((l) => l + "\n").join("");
-}
+export function format(row) { return writeItems("", row); }
 
 // formatLabeled returns the canonical text of [{label, row}, ...], in
 // their order.
 export function formatLabeled(rows) {
   const seen = new Set();
-  const lines = [];
-  for (const { label, row } of rows) {
-    if (typeof label !== "string" || !validUTF16(label)) throw fail("V008", null, "a label that is no UTF-8 string");
-    if (seen.has(label)) throw fail("T005", null, `label ${JSON.stringify(label)} twice`);
-    seen.add(label);
-    checkItems(row, null, 1);
-    lines.push(`${quote(label)}: row`);
-    writeItems(lines, quote(label) + " ", row, []);
-  }
-  return lines.map((l) => l + "\n").join("");
-}
-
-const lineErr = (code, line, path, msg) => new RowError(code, path ? [...path] : null, -1, line, msg);
-const isSpace = (c) => c === " " || c === "\t";
-const isDigit = (c) => c >= "0" && c <= "9";
-const skip = (s, i) => { while (i < s.length && isSpace(s[i])) i++; return i; };
-const KNOWN = new Set(["none", "bool", "int", "dec", "f64", "date", "utc", "time", "dur", "str", "bin", "row"]);
-
-// unquote reads a JSON string at the start of s: [value, bytes taken].
-function unquote(s) {
-  if (s[0] !== '"') throw new Error("no opening quote");
   let out = "";
-  let i = 1;
-  const SIMPLE = { '"': '"', "\\": "\\", "/": "/", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t" };
-  while (i < s.length) {
-    const c = s[i];
-    if (c === '"') return [out, i + 1];
-    if (c.charCodeAt(0) < 0x20) throw new Error("a raw control character in a string");
-    if (c !== "\\") { out += c; i++; continue; }
-    const e = s[i + 1];
-    if (e === undefined) throw new Error("a string ends in a backslash");
-    i += 2;
-    if (e in SIMPLE) { out += SIMPLE[e]; continue; }
-    if (e === "u") {
-      const h = s.slice(i, i + 4);
-      if (!/^[0-9a-fA-F]{4}$/.test(h)) throw new Error("a broken \\u escape");
-      out += String.fromCharCode(parseInt(h, 16));
-      i += 4;
-      continue;
-    }
-    throw new Error(`an unknown escape \\${e}`);
+  for (const { label, row } of rows) {
+    if (typeof label !== "string" || !validUTF16(label)) throw fail("V008", "a label that is no UTF-8 string");
+    if (seen.has(label)) throw fail("T005", `label ${quote(label)} twice`);
+    seen.add(label);
+    out += `${quote(label)}: row\n${writeItems(quote(label) + " ", row)}`;
   }
-  throw new Error("no closing quote");
-}
-
-function parsePath(s) {
-  if (s === "") throw new Error("an empty path");
-  const parts = s.split(".");
-  if (parts.length > MAX_DEPTH) throw new Error("more than four positions");
-  return parts.map((p) => {
-    if (p === "") throw new Error("an empty position");
-    if (![...p].every(isDigit)) throw new Error(`"${p}" is not digits`);
-    if (p.length > 1 && p[0] === "0") throw new Error(`a leading zero in "${p}"`);
-    const n = Number(p);
-    if (!inInt(n)) throw new Error(`position "${p}" too large`);
-    return n;
-  });
-}
-
-function parseLine(s, num) {
-  const l = { num, labeled: false, label: "", path: null, header: false, value: undefined };
-  let i = skip(s, 0);
-  if (s[i] === '"') {
-    let lab, n;
-    try { [lab, n] = unquote(s.slice(i)); } catch (e) { throw lineErr("T001", num, null, `a broken label: ${e.message}`); }
-    if (!validUTF16(lab)) throw lineErr("V008", num, null, "a label not valid UTF-8");
-    l.labeled = true; l.label = lab;
-    i = skip(s, i + n);
-  }
-  const colon = s.indexOf(":", i);
-  if (colon < 0) throw lineErr("T001", num, null, "no colon");
-  const ptext = s.slice(i, colon).replace(/[ \t]+$/, "");
-  if (ptext === "" && l.labeled) l.path = []; // the labelled row's own line
-  else {
-    try { l.path = parsePath(ptext); } catch (e) { throw lineErr("T002", num, null, `${JSON.stringify(ptext)}: ${e.message}`); }
-  }
-  const path = l.path;
-  i = skip(s, colon + 1);
-  let j = i;
-  while (j < s.length && (isDigit(s[j]) || (s[j] >= "a" && s[j] <= "z"))) j++;
-  const name = s.slice(i, j);
-  if (name === "") throw lineErr("T001", num, path, "no type name");
-  const k = skip(s, j);
-  let rest = "", hasValue = false;
-  if (k < s.length) {
-    if (s[k] !== "=") {
-      if (!KNOWN.has(name) || j === k) throw lineErr("T003", num, path, `unknown type name ${JSON.stringify(s.slice(i).split(/[ \t=]/)[0])}`);
-      throw lineErr("T001", num, path, "stray text after the type");
-    }
-    hasValue = true;
-    rest = s.slice(skip(s, k + 1)).replace(/[ \t]+$/, "");
-  }
-  if (!KNOWN.has(name)) throw lineErr("T003", num, path, `unknown type name ${JSON.stringify(name)}`);
-  if (path.length === 0 && name !== "row") throw lineErr("T002", num, null, "a line without a path is its row's own, of type row");
-  if (name === "none" || name === "row") {
-    if (hasValue) throw lineErr("T004", num, path, `a value on a ${name} line`);
-    if (name === "row") {
-      if (path.length === MAX_DEPTH) throw lineErr("R005", num, path, "rows nested deeper than four levels");
-      l.header = true;
-    } else l.value = null;
-    return l;
-  }
-  if (!hasValue || rest === "") throw lineErr("T004", num, path, `no value for ${name}`);
-  try { l.value = readValue(name, rest); } catch (e) {
-    if (e instanceof RowError) throw lineErr(e.code, num, path, e.message.replace(/^row: \S+: /, ""));
-    throw e;
-  }
-  return l;
-}
-
-function scan(text) {
-  const out = [];
-  text.split("\n").forEach((s, n) => {
-    if (s.replace(/[ \t]/g, "") === "") return;
-    out.push(parseLine(s, n + 1));
-  });
   return out;
-}
-
-// assemble builds a row from its lines; a labelled row's lines include
-// its own, with no path.
-function assemble(lines, labelled) {
-  const byPath = new Map();
-  for (const l of lines) {
-    const key = l.path.join(".");
-    if (byPath.has(key)) throw lineErr("T005", l.num, l.path, `position given twice (also line ${byPath.get(key).num})`);
-    byPath.set(key, l);
-  }
-  const root = byPath.get("");
-  if (labelled && !root) throw lineErr("T006", lines[0].num, null, `row ${JSON.stringify(lines[0].label)} has no line of its own`);
-  const children = new Map();
-  for (const l of lines) {
-    if (l.path.length === 0) continue;
-    const parent = l.path.slice(0, -1).join(".");
-    if (l.path.length > 1) {
-      const p = byPath.get(parent);
-      if (!p) throw lineErr("T006", l.num, l.path, `its row ${parent} has no line`);
-      if (!p.header) throw lineErr("T006", l.num, l.path, `its row ${parent} is not a row`);
-    }
-    if (!children.has(parent)) children.set(parent, []);
-    children.get(parent).push(l);
-  }
-  const build = (key, path) => {
-    const kids = (children.get(key) ?? []).slice().sort((a, b) => a.path[path.length] - b.path[path.length]);
-    return kids.map((l, i) => {
-      if (l.path[path.length] !== i) {
-        // at the line after the gap: a top-level row has no line of its own
-        const missing = [...path, i];
-        throw lineErr("T005", l.num, missing, `position ${missing.join(".")} missing`);
-      }
-      return l.header ? build(l.path.join("."), l.path) : l.value;
-    });
-  };
-  return build("", []);
 }
 
 // parse returns the row of an unlabelled text, its lines in any order
 // and its values in any spelling their types read.
 export function parse(text) {
-  const lines = scan(text);
-  for (const l of lines) {
-    if (l.labeled) throw lineErr("T007", l.num, null, "a labelled line in an unlabelled text (parseLabeled reads labelled ones)");
-  }
-  return assemble(lines, false);
+  const rows = read(text, false);
+  return rows.length ? rows[0].row : [];
 }
 
 // parseLabeled returns [{label, row, line}, ...] of a labelled text, in
 // the order its labels first appear; line is the line of the row's own
 // line ("label": row), counted from 1. formatLabeled does not read it.
-export function parseLabeled(text) {
-  const order = [];
-  const by = new Map();
-  for (const l of scan(text)) {
-    if (!l.labeled) throw lineErr("T007", l.num, null, "an unlabelled line in a labelled text");
-    if (!by.has(l.label)) { order.push(l.label); by.set(l.label, []); }
-    by.get(l.label).push(l);
-  }
-  return order.map((label) => {
-    const ls = by.get(label);
-    const row = assemble(ls, true);
-    // assemble has found the row's own line, the one with no path
-    return { label, row, line: ls.find((l) => l.path.length === 0).num };
+export function parseLabeled(text) { return read(text, true); }
+
+// read returns the rows of a text, whose lines all begin with a label or
+// none does. Sorted by row and path, as a canonical text already is, a
+// row's items follow its line, so one pass over the lines builds the
+// rows. A line is {num, label, row, path, value}: row is its row's place
+// in the order the labels first appear, and a line of type row holds an
+// empty Array, for the items on the lines after it.
+function read(text, labeled) {
+  const lines = [], rows = new Map();
+  text.split("\n").forEach((s, n) => {
+    s = trim(s.endsWith("\r") ? s.slice(0, -1) : s);
+    if (s === "") return;
+    const l = { num: n + 1, label: "", row: 0, path: [], value: null };
+    try { parseLine(l, s, labeled); } catch (e) { throw place(e, l.path, -1, l.num); }
+    if (!rows.has(l.label)) rows.set(l.label, rows.size);
+    l.row = rows.get(l.label);
+    lines.push(l);
   });
-}
-
-// The values (ROW.t 6.5): any spelling the type reads as the same value.
-
-const bad = (msg) => fail("T004", null, msg);
-const outside = (code, msg) => fail(code, null, msg);
-
-// digitRun reads digits with single underscores between two digits:
-// [digits, index after] or null for a stray underscore.
-function digitRun(s, i) {
-  let out = "", j = i;
-  while (j < s.length) {
-    const c = s[j];
-    if (isDigit(c)) { out += c; j++; continue; }
-    if (c === "_") {
-      if (j === i || !isDigit(s[j - 1] ?? "") || !isDigit(s[j + 1] ?? "")) return null;
-      j++;
-      continue;
+  lines.sort((a, b) => a.row - b.row || comparePaths(a.path, b.path)); // stable
+  let i = 0; // the next line
+  const at = (l, code, path, msg) => new RowError(code, path, -1, l.num, msg);
+  // items reads the items of the row at path (ROW.t 6.1): the lines whose
+  // paths go on from it.
+  const items = (row, path) => {
+    const r = [], k = path.length;
+    while (i < lines.length) {
+      const l = lines[i], p = l.path;
+      if (l.row !== row || p.length <= k || path.some((n, j) => n !== p[j])) break;
+      if (p.length > k + 1) throw at(l, "T006", p, `its row ${p.slice(0, -1).join(".")} has no line of type row`);
+      if (p[k] < r.length) throw at(l, "T005", p, `position given twice (also line ${lines[i - 1].num})`);
+      if (p[k] > r.length) {
+        // at the line after the gap: a top-level row has no line of its own
+        const missing = [...path, r.length];
+        throw at(l, "T005", missing, `position ${missing.join(".")} missing`);
+      }
+      i++;
+      r.push(Array.isArray(l.value) ? items(row, p) : l.value);
     }
-    break;
-  }
-  return [out, j];
-}
-
-function parseInt53(s) {
-  let i = 0, sign = 1n;
-  if (s[0] === "+" || s[0] === "-") { if (s[0] === "-") sign = -1n; i = 1; }
-  const run = digitRun(s, i);
-  if (!run || run[0] === "" || run[1] !== s.length) throw bad(`${JSON.stringify(s)} is not an int`);
-  const n = sign * BigInt(run[0]);
-  if (n > BigInt(MAX_INT) || n < -BigInt(MAX_INT)) throw outside("V001", `int ${s} outside ±(2^53-1)`);
-  return Number(n) || 0;
-}
-
-function parseDecimal(s) {
-  const no = () => bad(`${JSON.stringify(s)} is not a decimal`);
-  let i = 0, sign = 1n;
-  if (s[0] === "+" || s[0] === "-") { if (s[0] === "-") sign = -1n; i = 1; }
-  const w = digitRun(s, i);
-  if (!w) throw no();
-  let [whole, j] = w, frac = "";
-  if (s[j] === ".") {
-    const f = digitRun(s, j + 1);
-    if (!f) throw no();
-    [frac, j] = f;
-  }
-  if (j !== s.length || whole + frac === "") throw no();
-  if (frac.length > MAX_SCALE) throw outside("V002", `decimal ${s}: scale ${frac.length} above 15`);
-  const m = sign * BigInt(whole + frac);
-  if (m > BigInt(MAX_INT) || m < -BigInt(MAX_INT)) throw outside("V002", `decimal ${s}: mantissa outside ±(2^53-1)`);
-  return new Decimal(Number(m) || 0, frac.length);
-}
-
-function parseFloatValue(s) {
-  const no = () => bad(`${JSON.stringify(s)} is not a float`);
-  let i = 0, t = "";
-  if (s[0] === "+" || s[0] === "-") { t += s[0]; i = 1; }
-  const w = digitRun(s, i);
-  if (!w) throw no();
-  let [whole, j] = w, frac = "";
-  t += whole;
-  if (s[j] === ".") {
-    const f = digitRun(s, j + 1);
-    if (!f) throw no();
-    [frac, j] = f;
-    t += "." + frac;
-  }
-  if (whole + frac === "") throw no();
-  if (s[j] === "e" || s[j] === "E") {
-    t += "e";
-    j++;
-    if (s[j] === "+" || s[j] === "-") t += s[j++];
-    const e = digitRun(s, j);
-    if (!e || e[0] === "") throw no();
-    t += e[0];
-    j = e[1];
-  }
-  if (j !== s.length) throw no();
-  if (t.startsWith(".") || t.startsWith("+.") || t.startsWith("-.")) t = t.replace(".", "0.");
-  const f = Number(t);
-  if (!Number.isFinite(f) || Object.is(f, -0)) throw outside("V003", `float ${s} is infinite or -0`);
-  return new Float(f);
-}
-
-function fixed(s, i, n) {
-  const t = s.slice(i, i + n);
-  return t.length === n && [...t].every(isDigit) ? Number(t) : null;
-}
-
-// parseDate reads the date YYYY-MM-DD at the start of s, a year of four
-// digits or more: [day, length, inRange], or null if it is no date. Year
-// 0 is a leap year, as the proleptic calendar has it; a year past 99999
-// is far enough beyond to stand as 100000.
-function parseDate(s) {
-  const k = s.indexOf("-");
-  if (k < 4 || s.length < k + 6 || s[k + 3] !== "-") return null;
-  const y = k <= 5 ? fixed(s, 0, k) : [...s.slice(0, k)].every(isDigit) ? 100000 : null;
-  const m = fixed(s, k + 1, 2), d = fixed(s, k + 4, 2);
-  if (y === null || m === null || d === null || m < 1 || m > 12 || d < 1 || d > daysIn(y, m)) return null;
-  return [daysFromCivil(y, m, d), k + 6, y >= 1 && y <= 9999];
-}
-
-// clock reads HH:MM[:SS[.f...]] at the start of s: {ms, fine, j} or
-// null, or {leap: true}.
-function clock(s, seconds) {
-  const h = fixed(s, 0, 2), mi = fixed(s, 3, 2);
-  if (h === null || s[2] !== ":" || mi === null || h > 23 || mi > 59) return null;
-  let ms = (h * 60 + mi) * 60000, j = 5, fine = false;
-  if (s[j] === ":") {
-    const sec = fixed(s, 6, 2);
-    if (sec === 60) return { leap: true };
-    if (sec === null || sec > 59) return null;
-    ms += sec * 1000;
-    j = 8;
-    if (s[j] === ".") {
-      let k = j + 1;
-      while (k < s.length && isDigit(s[k])) k++;
-      let f = s.slice(j + 1, k);
-      if (f === "") return null;
-      while (f.length < 3) f += "0";
-      ms += Number(f.slice(0, 3));
-      fine = f.slice(3).replace(/0/g, "") !== "";
-      j = k;
+    return r;
+  };
+  const out = [];
+  while (i < lines.length) {
+    const l = lines[i];
+    if (labeled) {
+      if (l.path.length) throw at(l, "T006", null, `row ${quote(l.label)} has no line of its own`);
+      i++;
     }
-  } else if (seconds) return null;
-  return { ms, fine, j };
-}
-
-function parseTime(s) {
-  const c = clock(s, false);
-  if (!c || c.leap || c.j !== s.length) throw bad(`${JSON.stringify(s)} is not a time`);
-  if (c.fine) throw outside("V006", `time ${s} finer than a millisecond`);
-  return new TimeOfDay(c.ms);
-}
-
-function parseDatetime(s) {
-  const no = () => bad(`${JSON.stringify(s)} is not a datetime`);
-  const d = parseDate(s);
-  if (!d || s.length <= d[1] || !"Tt ".includes(s[d[1]])) throw no();
-  const rest = s.slice(d[1] + 1);
-  const c = clock(rest, true);
-  if (!c) throw no();
-  if (c.leap) throw outside("V005", `datetime ${s}: a leap second`);
-  const zone = rest.slice(c.j);
-  let offset = 0;
-  if (zone === "Z" || zone === "z") offset = 0;
-  else if (zone.length === 6 && "+-".includes(zone[0]) && zone[3] === ":") {
-    const oh = fixed(zone, 1, 2), om = fixed(zone, 4, 2);
-    if (oh === null || om === null || oh > 23 || om > 59) throw no();
-    offset = (oh * 60 + om) * 60000 * (zone[0] === "-" ? -1 : 1);
-  } else throw no();
-  if (c.fine) throw outside("V005", `datetime ${s} finer than a millisecond`);
-  // in range by the instant, whatever the year written: an offset can
-  // carry 0000-12-31 into 0001
-  const t = d[0] * 86400000 + c.ms - offset;
-  if (t < MIN_DT || t > MAX_DT) throw outside("V005", `datetime ${s} outside 0001 to 9999`);
-  return new Date(t);
-}
-
-// parseDuration reads parts h, m, s and ms in that order, each once;
-// the total must be whole milliseconds. Exact, in BigInt thousandths
-// scaled by the fraction's length.
-function parseDuration(s) {
-  const no = () => bad(`${JSON.stringify(s)} is not a duration`);
-  let i = 0, neg = false;
-  if (s[0] === "-") { neg = true; i = 1; }
-  const UNITS = [["h", 3600000n], ["m", 60000n], ["s", 1000n], ["ms", 1n]];
-  let num = 0n, den = 1n, next = 0, parts = 0;
-  while (i < s.length) {
-    const w = digitRun(s, i);
-    if (!w) throw no();
-    let [whole, j] = w, frac = "";
-    if (s[j] === ".") {
-      const f = digitRun(s, j + 1);
-      if (!f) throw no();
-      [frac, j] = f;
-    }
-    if (whole + frac === "") throw no();
-    let k = j;
-    while (k < s.length && s[k] >= "a" && s[k] <= "z") k++;
-    const unit = s.slice(j, k);
-    let u = -1;
-    for (let n = next; n < UNITS.length; n++) if (UNITS[n][0] === unit) { u = n; break; }
-    if (u < 0) throw no();
-    next = u + 1;
-    // num/den += (whole.frac) * unit
-    const d = 10n ** BigInt(frac.length);
-    const part = BigInt((whole || "0") + frac) * UNITS[u][1];
-    num = num * d + part * den;
-    den *= d;
-    parts++;
-    i = k;
-  }
-  if (parts === 0) throw no();
-  if (num % den !== 0n) throw outside("V007", `duration ${s} finer than a millisecond`);
-  let ms = num / den;
-  if (neg) ms = -ms;
-  if (ms > BigInt(MAX_INT) || ms < -BigInt(MAX_INT)) throw outside("V007", `duration ${s} outside ±(2^53-1) ms`);
-  return new Duration(Number(ms) || 0);
-}
-
-function readValue(name, s) {
-  switch (name) {
-    case "bool":
-      if (s === "true") return true;
-      if (s === "false") return false;
-      throw bad(`${JSON.stringify(s)} is not a bool`);
-    case "int": return parseInt53(s);
-    case "dec": return parseDecimal(s);
-    case "f64": return parseFloatValue(s);
-    case "date": {
-      const d = parseDate(s);
-      if (!d || d[1] !== s.length) throw bad(`${JSON.stringify(s)} is not a date`);
-      if (!d[2]) throw outside("V004", `date ${s} outside 0001-01-01 to 9999-12-31`);
-      return new Day(d[0]);
-    }
-    case "utc": return parseDatetime(s);
-    case "time": return parseTime(s);
-    case "dur": return parseDuration(s);
-    case "str": {
-      let v, n;
-      try { [v, n] = unquote(s); } catch (e) { throw bad(e.message); }
-      if (n !== s.length) throw bad("text after the string");
-      if (!validUTF16(v)) throw outside("V008", "string not valid UTF-8");
-      return v;
-    }
-    case "bin": {
-      if (!/^0[xX]/.test(s)) throw bad(`${JSON.stringify(s)} does not start 0x`);
-      const h = s.slice(2);
-      if (h.length % 2) throw bad(`${JSON.stringify(s)} has an odd number of hex digits`);
-      if (!/^[0-9a-fA-F]*$/.test(h)) throw bad(`${JSON.stringify(s)} is not hex`);
-      return Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
+    out.push({ label: l.label, row: items(l.row, []), line: l.num });
+    if (i < lines.length && lines[i].row === l.row) { // its own line again: any other is an item's
+      throw at(lines[i], "T005", null, `position given twice (also line ${l.num})`);
     }
   }
-  throw bad(`unknown type ${name}`);
+  return out;
 }
+
+function comparePaths(a, b) {
+  for (let i = 0; i < a.length && i < b.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return a.length - b.length;
+}
+
+const isSpace = (c) => c === " " || c === "\t";
+const isDigit = (c) => c >= "0" && c <= "9";
+const isHex = (c) => isDigit(c) || (c >= "a" && c <= "f") || (c >= "A" && c <= "F");
+function trim(s) {
+  let i = 0, j = s.length;
+  while (i < j && isSpace(s[i])) i++;
+  while (i < j && isSpace(s[j - 1])) j--;
+  return s.slice(i, j);
+}
+
+// parseLine reads one line, trimmed and not empty, into l, its path as
+// soon as that is known.
+function parseLine(l, s, labeled) {
+  if (!labeled && s[0] === '"') throw fail("T007", "a labelled line in an unlabelled text (parseLabeled reads labelled ones)");
+  if (labeled) {
+    if (s[0] !== '"') throw fail("T007", "an unlabelled line in a labelled text");
+    const [label, rest, msg] = unquote(s);
+    if (msg) throw fail("T001", `a broken label: ${msg}`);
+    if (!validUTF16(label)) throw fail("V008", "a label not valid UTF-8");
+    l.label = label;
+    s = rest;
+  }
+  const colon = s.indexOf(":");
+  if (colon < 0) throw fail("T001", "no colon");
+  const path = trim(s.slice(0, colon)), item = trim(s.slice(colon + 1));
+  if (path !== "" || !labeled) l.path = parsePath(path); // a labelled row's own line has none
+  let end = 0;
+  while (end < item.length && item[end] !== "=" && !isSpace(item[end])) end++;
+  const name = item.slice(0, end), rest = trim(item.slice(end)), hasValue = rest[0] === "=";
+  if (name === "") throw fail("T001", "no type name");
+  if (!READERS.has(name)) throw fail("T003", `unknown type name ${JSON.stringify(name)}`);
+  if (rest !== "" && !hasValue) throw fail("T001", "stray text after the type");
+  if (!l.path.length && name !== "row") throw fail("T002", "a line without a path is its row's own, of type row");
+  if (name === "none" && !hasValue) return;
+  if (name === "row" && !hasValue) {
+    if (l.path.length === MAX_DEPTH) throw fail("R005", "rows nested deeper than four levels");
+    l.value = [];
+    return;
+  }
+  l.value = parseValue(name, trim(rest.slice(1)));
+}
+
+// parsePath reads a path (ROW.t 6.1).
+function parsePath(s) {
+  const parts = s.split(".");
+  const position = (p) => p !== "" && [...p].every(isDigit) && (p === "0" || p[0] !== "0") && inInt(Number(p));
+  if (parts.length > MAX_DEPTH || !parts.every(position)) {
+    throw fail("T002", `${JSON.stringify(s)} is no path: one to four positions, digits with no leading zero, a dot between`);
+  }
+  return parts.map(Number);
+}
+
+// READERS has every type name (ROW.t 5), and what reads its values' text
+// (6.5) in any spelling that is the same value; none and row have no
+// text.
+const READERS = new Map([
+  ["none", null], ["bool", readBool], ["int", readInt], ["dec", readDecimal], ["f64", readFloat], ["date", readDate],
+  ["utc", readDatetime], ["time", readTime], ["dur", readDuration], ["str", readString], ["bin", readBytes], ["row", null],
+]);
 
 // parseValue returns the value text spells in the type named type
 // (ROW.t 6.5): one value as it stands after the = of a line, with no
@@ -840,19 +568,237 @@ function readValue(name, s) {
 // fit. none and row have no value text (T004); an unknown type name is
 // T003.
 export function parseValue(type, text) {
-  if (!KNOWN.has(type)) throw fail("T003", null, `unknown type name ${JSON.stringify(type)}`);
-  if (type === "none" || type === "row") throw bad(`a ${type} has no value text`);
-  if (text === "") throw bad(`no value for ${type}`);
-  return readValue(type, text);
+  if (!READERS.has(type)) throw fail("T003", `unknown type name ${JSON.stringify(type)}`);
+  const reader = READERS.get(type);
+  if (!reader) throw fail("T004", `a ${type} has no value text`);
+  if (text === "") throw fail("T004", `no value for ${type}`);
+  return reader(text);
 }
 
 // formatValue returns the canonical text of one value (ROW.t 6.5),
 // checking it first as encode does. none and a row have no value text
 // (T004): a row's text is format's.
 export function formatValue(v) {
-  check(v, null, 1); // first, as Go's: a row holding NaN is V003
-  const t = typeName(v);
-  if (t === "none" || t === "row") throw bad(`a ${t} has no value text`);
-  return writeValue(v);
+  const name = typeName(v);
+  check(v, name);
+  if (name === "none" || name === "row") throw fail("T004", `a ${name} has no value text`);
+  return writeValue(v, name);
 }
 
+// str is formatValue for a toString. A value outside its type has no
+// canonical text, and reads as any object does.
+function str(v) {
+  try { return formatValue(v); } catch { return Object.prototype.toString.call(v); }
+}
+
+function readBool(s) {
+  if (s !== "true" && s !== "false") throw fail("T004", `${JSON.stringify(s)} is not a bool`);
+  return s === "true";
+}
+
+function readInt(s) {
+  const [sign, t] = cutSign(s), [digits, rest, ok] = cutDigits(t);
+  if (!ok || digits === "" || rest !== "") throw fail("T004", `${JSON.stringify(s)} is not an int`);
+  const n = int53(sign, digits);
+  if (!inInt(n)) throw fail("V001", `int ${s} outside ±(2^53-1)`);
+  return n;
+}
+
+function readDecimal(s) {
+  const [sign, t] = cutSign(s), [whole, frac, rest, ok] = cutNumber(t);
+  if (!ok || rest !== "") throw fail("T004", `${JSON.stringify(s)} is not a decimal`);
+  if (frac.length > MAX_SCALE) throw fail("V002", `decimal ${s}: scale ${frac.length} above 15`);
+  const m = int53(sign, whole + frac);
+  if (!inInt(m)) throw fail("V002", `decimal ${s}: mantissa outside ±(2^53-1)`);
+  return new Decimal(m, frac.length);
+}
+
+function readFloat(s) {
+  const [sign, t] = cutSign(s);
+  let [whole, frac, rest, ok] = cutNumber(t), exp = "";
+  if (ok && (rest[0] === "e" || rest[0] === "E")) {
+    const [expSign, u] = cutSign(rest.slice(1));
+    let digits;
+    [digits, rest, ok] = cutDigits(u);
+    ok = ok && digits !== "";
+    exp = "e" + expSign + digits;
+  }
+  if (!ok || rest !== "") throw fail("T004", `${JSON.stringify(s)} is not a float`);
+  const f = Number(`${sign}${whole || "0"}.${frac || "0"}${exp}`);
+  if (!Number.isFinite(f) || Object.is(f, -0)) throw fail("V003", `float ${s} is infinite or -0`);
+  return new Float(f);
+}
+
+function readDate(s) {
+  const d = cutDate(s);
+  if (!d || d[1] !== "") throw fail("T004", `${JSON.stringify(s)} is not a date`);
+  if (d[0] < MIN_DAY || d[0] > MAX_DAY) throw fail("V004", `date ${s} outside 0001-01-01 to 9999-12-31`);
+  return new Day(d[0]);
+}
+
+function readTime(s) {
+  const c = cutClock(s);
+  if (!c || c.rest !== "" || c.sec === 60) throw fail("T004", `${JSON.stringify(s)} is not a time`);
+  if (c.fine) throw fail("V006", `time ${s} finer than a millisecond`);
+  return new TimeOfDay(c.ms);
+}
+
+function readDatetime(s) {
+  const bad = () => fail("T004", `${JSON.stringify(s)} is not a datetime`);
+  const d = cutDate(s);
+  if (!d || d[1] === "" || !"Tt ".includes(d[1][0])) throw bad();
+  const c = cutClock(d[1].slice(1));
+  if (!c || c.sec < 0) throw bad();
+  if (c.sec === 60) throw fail("V005", `datetime ${s}: a leap second`);
+  const zone = c.rest;
+  let t = d[0] * DAY_MS + c.ms;
+  if (zone !== "Z" && zone !== "z") {
+    const h = two(zone, 1), m = two(zone, 4);
+    if (zone.length !== 6 || !"+-".includes(zone[0]) || zone[3] !== ":" || h < 0 || h > 23 || m < 0 || m > 59) throw bad();
+    t -= (h * 60 + m) * 60000 * (zone[0] === "-" ? -1 : 1);
+  }
+  if (c.fine) throw fail("V005", `datetime ${s} finer than a millisecond`);
+  // in range by the instant, whatever the year written: an offset can
+  // carry 0000-12-31 into 0001
+  if (t < MIN_DT || t > MAX_DT) throw fail("V005", `datetime ${s} outside 0001 to 9999`);
+  return new Date(t);
+}
+
+// readDuration reads parts h, m, s and ms, in that order, each once, each
+// a number, whose fraction must come to whole milliseconds.
+function readDuration(s) {
+  const units = [["h", 3600000], ["m", 60000], ["s", 1000], ["ms", 1]];
+  const negative = s[0] === "-";
+  let t = negative ? s.slice(1) : s, total = 0, fine = false;
+  do {
+    const [whole, frac, rest, ok] = cutNumber(t);
+    let n = 0;
+    while (n < rest.length && "hms".includes(rest[n])) n++;
+    while (units.length && units[0][0] !== rest.slice(0, n)) units.shift();
+    if (!ok || !units.length) throw fail("T004", `${JSON.stringify(s)} is not a duration`);
+    const ms = units.shift()[1];
+    total += Math.min(Number(whole), Math.floor(MAX_INT / ms) + 1) * ms; // past MAX_INT when whole is, and no further
+    // An hour is 2^7 x 3^2 x 5^5 ms: seven digits hold any fraction of it
+    // that is whole milliseconds, and so any of the other units.
+    const seven = Number(frac.slice(0, 7).padEnd(7, "0")) * ms;
+    total += Math.floor(seven / 1e7);
+    fine = fine || seven % 1e7 !== 0 || [...frac.slice(7)].some((x) => x !== "0");
+    t = rest.slice(n);
+  } while (t !== "");
+  if (fine) throw fail("V007", `duration ${s} finer than a millisecond`);
+  if (!inInt(total)) throw fail("V007", `duration ${s} outside ±(2^53-1) ms`);
+  return new Duration(negative && total ? -total : total);
+}
+
+function readString(s) {
+  const [v, rest, msg] = unquote(s);
+  if (msg) throw fail("T004", msg);
+  if (rest !== "") throw fail("T004", "text after the string");
+  if (!validUTF16(v)) throw fail("V008", "string not valid UTF-8");
+  return v;
+}
+
+function readBytes(s) {
+  if (!s.startsWith("0x") && !s.startsWith("0X")) throw fail("T004", `${JSON.stringify(s)} does not start 0x`);
+  const h = s.slice(2);
+  if (h.length % 2 || ![...h].every(isHex)) throw fail("T004", `${JSON.stringify(s)} is not two hex digits a byte`);
+  return new Uint8Array(h.length / 2).map((_, i) => parseInt(h.slice(2 * i, 2 * i + 2), 16));
+}
+
+// int53 is the integer of a sign, "-" or "", and digits: past 2^53-1 it is
+// inexact, but no safe integer all the same. Never -0.
+function int53(sign, digits) {
+  const n = Number(digits);
+  return sign && n ? -n : n;
+}
+
+// The cut functions read something off the front of s and return it with
+// what follows.
+
+function cutSign(s) {
+  return s[0] === "-" || s[0] === "+" ? [s[0] === "-" ? "-" : "", s.slice(1)] : ["", s];
+}
+
+// cutDigits cuts a run of digits, perhaps none, without the underscores
+// in it: [digits, rest, ok], ok false if one does not stand alone between
+// two digits.
+function cutDigits(s) {
+  let i = 0;
+  while (isDigit(s[i]) || s[i] === "_") i++;
+  const run = s.slice(0, i);
+  return [run.split("_").join(""), s.slice(i), !(run.startsWith("_") || run.endsWith("_") || run.includes("__"))];
+}
+
+// cutNumber cuts digits, a point and digits, one run at least: [whole,
+// frac, rest, ok].
+function cutNumber(s) {
+  let [whole, rest, ok] = cutDigits(s), frac = "";
+  if (ok && rest[0] === ".") [frac, rest, ok] = cutDigits(rest.slice(1));
+  return [whole, frac, rest, ok && whole + frac !== ""];
+}
+
+// cutDate cuts YYYY-MM-DD, a year of four digits, or more with no zero
+// first: [day, rest], or null. A year past 99999 is far enough beyond a
+// date's range to stand as 100000.
+function cutDate(s) {
+  const k = s.indexOf("-"), m = two(s, k + 1), d = two(s, k + 4);
+  if (k < 4 || ![...s.slice(0, k)].every(isDigit) || (k > 4 && s[0] === "0") || s[k + 3] !== "-") return null;
+  // 400 years, 146097 days, on: Date.UTC takes the years 0 to 99 for 19xx
+  const t = new Date(Date.UTC(Math.min(Number(s.slice(0, k)), 100000) + 400, m - 1, d));
+  // a day or month there is none of comes back as another
+  if (t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return null;
+  return [t.getTime() / DAY_MS - 146097, s.slice(k + 6)];
+}
+
+// cutClock cuts HH:MM[:SS[.fff...]], up to the leap second 23:59:60: its
+// milliseconds, its seconds or -1 if it has none, whether it is finer
+// than a millisecond, and the rest; or null.
+function cutClock(s) {
+  const h = two(s, 0), m = two(s, 3);
+  if (h < 0 || h > 23 || m < 0 || m > 59 || s[2] !== ":") return null;
+  const c = { ms: (h * 60 + m) * 60000, sec: -1, fine: false, rest: s.slice(5) };
+  if (c.rest[0] !== ":") return c;
+  c.sec = two(c.rest, 1);
+  if (c.sec < 0 || c.sec > 60) return null;
+  c.ms += c.sec * 1000;
+  c.rest = c.rest.slice(3);
+  if (c.rest[0] !== ".") return c;
+  let n = 1;
+  while (isDigit(c.rest[n])) n++;
+  const f = c.rest.slice(1, n);
+  if (f === "") return null;
+  c.ms += Number(f.slice(0, 3).padEnd(3, "0"));
+  c.fine = [...f.slice(3)].some((x) => x !== "0");
+  c.rest = c.rest.slice(n);
+  return c;
+}
+
+// two is the two digits at s[i], or -1.
+function two(s, i) { return isDigit(s[i]) && isDigit(s[i + 1]) ? Number(s[i] + s[i + 1]) : -1; }
+
+// The one-letter escapes and what each stands for.
+const ESCAPES = '"\\/bfnrt', ESCAPED = '"\\/\b\f\n\r\t';
+
+// unquote cuts a JSON string: [value, rest, ""], or, third, what is wrong
+// with it. A surrogate escaped alone comes out alone.
+function unquote(s) {
+  if (s[0] !== '"') return ["", "", "no opening quote"];
+  let out = "", i = 1;
+  for (;;) {
+    let j = i;
+    for (let c; (c = s.charCodeAt(j)) >= 0x20 && c !== 0x22 && c !== 0x5c;) j++;
+    out += s.slice(i, j);
+    if (j >= s.length) return ["", "", "no closing quote"];
+    if (s[j] === '"') return [out, s.slice(j + 1), ""];
+    if (s[j] !== "\\") return ["", "", "a raw control character in a string"];
+    if (j + 1 >= s.length) return ["", "", "a string ends in a backslash"];
+    const e = s[j + 1], k = ESCAPES.indexOf(e);
+    i = j + 2;
+    if (k >= 0) { out += ESCAPED[k]; continue; }
+    if (e !== "u") return ["", "", `an unknown escape \\${String.fromCodePoint(s.codePointAt(j + 1))}`];
+    const h = s.slice(i, i + 4);
+    if (h.length < 4 || ![...h].every(isHex)) return ["", "", "a broken \\u escape"];
+    out += String.fromCharCode(parseInt(h, 16));
+    i += 4;
+  }
+}

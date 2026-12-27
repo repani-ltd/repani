@@ -38,6 +38,13 @@ client and lane. Trigger: hosa's model process leaving its host for a bank's own
 model server; the numbers (skew, frame size, clock bound) are set from that
 consumer.
 
+.term row: a vector for a string that begins with U+FEFF
+row.js dropped it in decoding until 2026-12-27, taking it for a byte order mark,
+and no vector had one: row/testdata/row_test.js holds it now, but the valid
+vectors are the place, for any implementation to come. They are gen.py's, which
+only one who has read ROW.t and none of the code may change (row/CLAUDE.md).
+Trigger: the next change to gen.py, or the freeze of ROW, whichever is first.
+
 .term durable in qsl
 repani-lab/qsl/log.go (writeCheckpoint) hand-rolls the atomic replace with a
 fixed checkpoint.tmp name, so two writers share one temporary file; it moves to

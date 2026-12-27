@@ -740,6 +740,18 @@
    "canonical": "0: dur = 1s\n"
   },
   {
+   "text": "0: dur = 1.50h0.5s\n",
+   "canonical": "0: dur = 1h30m0.5s\n"
+  },
+  {
+   "text": "0: dur = 0.00000250h\n",
+   "canonical": "0: dur = 0.009s\n"
+  },
+  {
+   "text": "0: dur = -9007199254740991ms\n",
+   "canonical": "0: dur = -2501999792h59m0.991s\n"
+  },
+  {
    "text": "0: dur = -0s\n",
    "canonical": "0: dur = 0s\n"
   },
@@ -770,6 +782,10 @@
   {
    "text": "0: utc = 0000-12-31T23:30:00-01:00\n",
    "canonical": "0: utc = 0001-01-01T00:30:00.000Z\n"
+  },
+  {
+   "text": "0: row\r\n\r\n0.0: str = \"a\" \r\n1: int = 7\r",
+   "canonical": "0: row\n0.0: str = \"a\"\n1: int = 7\n"
   }
  ],
  "badBinary": [
@@ -862,6 +878,21 @@
    "hex": "0101ff",
    "code": "V008",
    "path": "0"
+  },
+  {
+   "hex": "ffffffffffffff7f",
+   "code": "R001",
+   "path": "0"
+  },
+  {
+   "hex": "01cbffffffffffffff7f",
+   "code": "R001",
+   "path": "0.0"
+  },
+  {
+   "hex": "01c9ffffffffffffff7f",
+   "code": "R001",
+   "path": "0"
   }
  ],
  "badText": [
@@ -890,7 +921,19 @@
    "line": 1
   },
   {
+   "text": "0: Int = 1\n",
+   "code": "T003",
+   "path": "0",
+   "line": 1
+  },
+  {
    "text": "0: int = abc\n",
+   "code": "T004",
+   "path": "0",
+   "line": 1
+  },
+  {
+   "text": "0: str = \"a\rb\"\n",
    "code": "T004",
    "path": "0",
    "line": 1
@@ -998,6 +1041,18 @@
    "line": 1
   },
   {
+   "text": "0: date = 02026-11-21\n",
+   "code": "T004",
+   "path": "0",
+   "line": 1
+  },
+  {
+   "text": "0: utc = 02026-11-21T09:30:00Z\n",
+   "code": "T004",
+   "path": "0",
+   "line": 1
+  },
+  {
    "text": "0: utc = 9999-12-31T23:30:00-02:00\n",
    "code": "V005",
    "path": "0",
@@ -1023,6 +1078,30 @@
   },
   {
    "text": "0: dur = 0.5ms\n",
+   "code": "V007",
+   "path": "0",
+   "line": 1
+  },
+  {
+   "text": "0: dur = 0.0000005h0.2ms\n",
+   "code": "V007",
+   "path": "0",
+   "line": 1
+  },
+  {
+   "text": "0: dur = 0.00000025h\n",
+   "code": "V007",
+   "path": "0",
+   "line": 1
+  },
+  {
+   "text": "0: dur = 2501999792h59m0.992s\n",
+   "code": "V007",
+   "path": "0",
+   "line": 1
+  },
+  {
+   "text": "0: dur = 99999999999999999999h\n",
    "code": "V007",
    "path": "0",
    "line": 1

@@ -2,7 +2,9 @@ package row
 
 import (
 	"bytes"
+	"fmt"
 	"math"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -25,24 +27,96 @@ func TestAccepted(t *testing.T) {
 	if !bytes.Equal(b, again) {
 		t.Errorf("variants encode %x, canonical %x", b, again)
 	}
-	for i := range want {
-		if typeName(out[i]) != typeName(want[i]) {
-			t.Errorf("item %d decoded as %T, want %T", i, out[i], want[i])
+	if !reflect.DeepEqual(out, want) { // the canonical Go types, and UTC
+		t.Errorf("decoded %#v, want %#v", out, want)
+	}
+}
+
+// TestScan: each item lands in a variable of its type, one that may be
+// none in a pointer, and a row of another shape is refused at the item
+// at fault.
+func TestScan(t *testing.T) {
+	when := time.Date(2026, 11, 21, 9, 30, 0, 0, time.UTC)
+	b, err := Encode(Row{true, 7, Decimal{8640, 2}, 1.5, Day(20778), when, TimeOfDay(1), Duration(2), "x", []byte{1}, Row{"in", nil}, nil})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := Decode(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var (
+		yes  bool
+		n    int64
+		dec  Decimal
+		f    float64
+		day  Day
+		at   time.Time
+		tod  TimeOfDay
+		dur  Duration
+		s    string
+		bin  []byte
+		in   Row
+		what any
+	)
+	if err := Scan(r, &yes, &n, &dec, &f, &day, &at, &tod, &dur, &s, &bin, &in, &what); err != nil {
+		t.Fatal(err)
+	}
+	if got := (Row{yes, n, dec, f, day, at, tod, dur, s, bin, in, what}); !reflect.DeepEqual(got, r) {
+		t.Errorf("scanned %#v, want %#v", got, r)
+	}
+	some, none := (*string)(nil), &n
+	if err := Scan(r[10], &some, &none); err != nil || some == nil || *some != "in" || none != nil { // an item that is a row
+		t.Errorf("Scan of %v into pointers = %v, %v, %v", r[10], some, none, err)
+	}
+	if err := Scan([]any{int8(3)}, &n); err != nil || n != 3 { // what Encode takes
+		t.Errorf("Scan of an int8 = %d, %v", n, err)
+	}
+	for _, c := range []struct {
+		r          any
+		dst        []any
+		code, path string
+	}{
+		{Row{"a"}, []any{&n}, "S001", "0"},
+		{Row{"a", nil}, []any{&s, &bin}, "S001", "1"}, // none is not empty bytes
+		{Row{"a", 1}, []any{&s, &some}, "S001", "1"},
+		{Row{"a"}, []any{&s, &n}, "S002", "1"},
+		{Row{"a", 1, 2}, []any{&s}, "S003", "1"},
+		{"a", nil, "S001", ""},
+		{nil, nil, "S001", ""},
+		{Row{"a"}, []any{new(int)}, "V009", "0"},
+		{Row{"a", int64(1 << 53)}, []any{&s, &n}, "V001", "1"},
+		{struct{}{}, nil, "V009", ""},
+	} {
+		e, ok := code(Scan(c.r, c.dst...))
+		if !ok || e.Code != c.code || pathString(e.Path) != c.path {
+			t.Errorf("Scan(%#v, %T): %v, want %s at %q", c.r, c.dst, e, c.code, c.path)
 		}
 	}
-	if !out[5].(time.Time).Equal(when) || out[5].(time.Time).Location() != time.UTC {
-		t.Errorf("datetime %v, want %v in UTC", out[5], when)
+}
+
+// TestString: a value prints as its canonical text, and one outside its
+// type, which has none, as Go writes it.
+func TestString(t *testing.T) {
+	r := Row{Decimal{9000, 2}, Day(20778), TimeOfDay(34200000), Duration(5415250)}
+	if got, want := fmt.Sprint(r), "[90.00 2026-11-21 09:30:00.000 1h30m15.25s]"; got != want {
+		t.Errorf("a row prints %s, want %s", got, want)
+	}
+	for _, v := range []fmt.Stringer{Decimal{1, -1}, Decimal{math.MinInt64, 99}, Day(math.MaxInt64), TimeOfDay(-1), Duration(math.MinInt64)} {
+		if got, want := v.String(), fmt.Sprintf("%#v", v); got != want {
+			t.Errorf("%#v prints %s, want %s", v, got, want)
+		}
 	}
 }
 
 // TestLabelAndValue: FormatLabeled checks its labels, and FormatValue
-// checks its value before refusing a row, as row.js does.
+// refuses a row whatever it holds, as row.js does.
 func TestLabelAndValue(t *testing.T) {
 	if _, err := FormatLabeled([]Labeled{{Label: "\xff", Row: Row{}}}); err == nil || err.(*Error).Code != "V008" {
 		t.Errorf("a label that is no UTF-8: %v, want V008", err)
 	}
-	if _, err := FormatValue(Row{math.NaN()}); err == nil || err.(*Error).Code != "V003" {
-		t.Errorf("FormatValue(Row{NaN}): %v, want V003", err)
+	if _, err := FormatValue(Row{math.NaN()}); err == nil || err.(*Error).Code != "T004" {
+		t.Errorf("FormatValue(Row{NaN}): %v, want T004", err)
 	}
 }
 
@@ -80,6 +154,7 @@ func TestRefused(t *testing.T) {
 		{Day(maxDay + 1), "V004"},
 		{time.Date(2026, 1, 1, 0, 0, 0, 1, time.UTC), "V005"},
 		{time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC), "V005"},
+		{time.Unix(1<<61, 0), "V005"}, // whose milliseconds wrap around to 0
 		{TimeOfDay(maxTime + 1), "V006"},
 		{Duration(1 << 53), "V007"},
 		{time.Duration(1500), "V007"},

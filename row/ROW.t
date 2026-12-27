@@ -244,10 +244,11 @@ input takes the nearest, which is reading the value, not altering it.
 
 A line is its label (in a text of several rows), its path (none for a labelled
 row's own line), a colon, its type name, and, unless the type is none or row, an
-equals sign and its value. Canonical lines have single spaces: "k": row, "k"
-1.0: str = "x", or 1.0: str = "x". Input accepts any run of spaces or tabs
-around the label, the colon and the equals sign, and after the value. Blank
-lines are ignored and never written. There are no comments.
+equals sign and its value. Canonical lines have single spaces and end in a
+newline alone: "k": row, "k" 1.0: str = "x", or 1.0: str = "x". Input accepts
+any run of spaces or tabs around the label, the colon and the equals sign, and
+after the value, and a carriage return at the end of a line, as Windows writes
+it. Blank lines are ignored and never written. There are no comments.
 
 ## 6.5 Values
 
@@ -270,23 +271,24 @@ f64 | the shortest digits that read back as the same float; plain when 10^-6 <= 
 date | 2026-11-21 | --
 utc | 2026-11-21T09:30:00.000Z, always three digits of milliseconds | no fraction, or one to three fraction digits, more only when zeros; t and z in lower case; a space for T; an offset +HH:MM or -HH:MM, converted to UTC. A leap second (:60) is an error
 time | 09:30:00.000 | 09:30, 09:30:00, one to three fraction digits; 24:00 is an error
-dur | an optional minus, then hours h, minutes m and seconds s, each only when not zero, seconds to three decimals without trailing zeros: 1h30m15.25s, -0.5s, 0s | parts beyond their range (90m, 1h90m), a milliseconds part (1500ms), decimals on any part when the total is whole milliseconds (1.5h); parts in that order, each once. No days: a day is not always 24 hours
+dur | an optional minus, then hours h, minutes m and seconds s, each only when not zero, seconds to three decimals without trailing zeros: 1h30m15.25s, -0.5s, 0s | parts beyond their range (90m, 1h90m), a milliseconds part (1500ms), decimals on any part that is whole milliseconds by itself (1.5h, but not 0.0005s0.5ms); parts in that order, each once. No days: a day is not always 24 hours
 str | "..." escaping only the quote, the backslash and control characters below U+0020, as \b \f \n \r \t or \u00xx in lower-case hex; every other character as itself | any JSON escape: \/, \uXXXX for any character in either case, surrogate pairs
 bin | 0x, then two lower-case hex digits a byte: 0x00ff; empty is 0x | upper-case hex digits, 0X
 .end
 
 # 7. Errors
 
-Errors fall in three families: R, the structure of the bytes; T, the structure
-of the text; and V, a value outside its type, found the same wherever it is met
--- decoding bytes, parsing text, or encoding a program's value. Whether a valid
-row is of the shape a program expects is the program's to say. Every error
-carries the path of the item at fault when there is one, and the byte offset
-(bytes) or the line (text). Go and JavaScript report the same codes.
+Errors fall in four families: R, the structure of the bytes; T, the structure of
+the text; V, a value outside its type, found the same wherever it is met --
+decoding bytes, parsing text, or encoding a program's value; and S, a valid row
+that is not of the shape Scan was given (section 8.1). What shape a row should
+have is the program's to say. Every error carries the path of the item at fault
+when there is one, and the byte offset (bytes) or the line (text). Go and
+JavaScript report the same codes, but for S, which is Go's alone.
 
 .fmt 76 6L *L
 ^code | error
-R001 | the bytes end inside a count, a length, a payload or a varint (empty bytes included, which hold no count)
+R001 | the bytes end inside a count, a length, a payload or a varint (empty bytes included, which hold no count), or before the items a count promises, however many
 R002 | bytes after the row, where one row was expected
 R003 | a varint longer than 8 bytes
 R004 | a reserved tag
@@ -304,17 +306,21 @@ V003 | a float that is NaN, infinite or -0
 V004 | a date outside 0001-01-01 to 9999-12-31
 V005 | a datetime outside its range, or finer than a millisecond
 V006 | a time outside one day, or finer than a millisecond
-V007 | a duration outside -(2^53-1) to 2^53-1 milliseconds, or finer than a millisecond
+V007 | a duration outside -(2^53-1) to 2^53-1 milliseconds, or finer than a millisecond, any part of its text included
 V008 | a string, or a label, that is not valid UTF-8
-V009 | a program's value that has no ROW type (encoding only)
+V009 | a program's value that has no ROW type (encoding), or its variable that is of none (Scan)
+S001 | an item of another type than the variable Scan was given for it
+S002 | the row ends before Scan's variables do
+S003 | items left after the last of Scan's variables
 .end
 
 Text that reads is not therefore in range: 2026-02-30 is no date (T004), while
 10000-01-01 and 0000-02-29 are dates outside the type (V004): a year has four
-digits or more, and the calendar is proleptic Gregorian, so year 0 is a leap
-year. A datetime is in range by its instant, whatever the year written:
-0000-12-31T23:30:00-01:00 is 0001-01-01T00:30:00Z, and an offset can as well
-carry a datetime past 9999 (V005).
+digits, or more that begin with no zero (02026-11-21 is no date), and the
+calendar is proleptic Gregorian, so year 0 is a leap year. A datetime is in
+range by its instant, whatever the year written: 0000-12-31T23:30:00-01:00 is
+0001-01-01T00:30:00Z, and an offset can as well carry a datetime past 9999
+(V005).
 
 # 8. Go and JavaScript
 
@@ -344,9 +350,11 @@ Format (format) | a row to the text of one row, no labels
 Parse (parse) | the text of one row to the row
 FormatLabeled (formatLabeled) | labelled rows, in order, to one text
 ParseLabeled (parseLabeled) | a labelled text to its rows, in order, each with the line of its own line (Line, line), from 1
+Scan | a row's items to variables of their types, one each (section 8.1)
 FormatValue (formatValue) | one value to its canonical text, as after a line's =
 ParseValue (parseValue) | a type name and one value's text to the value
 TypeName (typeName) | a value's type name, "" for one with no ROW type
+String (toString) | a Decimal, a Day, a TimeOfDay or a Duration (in JavaScript a Float too) to its canonical text, for printing
 Spec, JS | the reference, and row.js's source
 .end
 
@@ -358,8 +366,24 @@ and write values outside a row's text: the text is the value alone, as it stands
 after a line's equals sign, with no spaces around it; input is lenient and
 output canonical, as on a line. ParseValue fails as a line would (T004, or a V
 code), and T003 for an unknown type name; none and row have no value text, so
-both functions refuse them (T004). FormatValue checks its value as Encode does.
-TypeName names a value's type without checking that it is in range.
+both functions refuse them (T004), a row whatever it holds. FormatValue checks
+any other value as Encode does. TypeName names a value's type without checking
+that it is in range. String is FormatValue where there is nobody to take an
+error: a value outside its type, which has no canonical text, prints as its
+language prints any other.
+
+## 8.1 Scan
+
+Scan(r, dst...) takes a decoded row apart in Go. Each dst points to a variable
+for the item at its position: one of the item's Go type in the table above; a
+pointer to that type, for an item that may be none, which makes it nil; or an
+any, which takes whatever is there. r is a row, or an item that should be one,
+so the rows within a row are scanned as they come. The row must be of the shape
+its variables give, no more and no less, and S001, S002 and S003 say where it is
+not. JavaScript has no Scan: a row there is an array, and destructures.
+
+Scan checks a flat record's types and nothing further. Which records there are,
+and what must hold of their values, is a records dialect's to say.
 .width 72
 .cols 1
 .font sans

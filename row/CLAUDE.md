@@ -12,12 +12,17 @@ nothing here. Read ROW.t before touching the encoder, decoder or text.
 - `ROW.t`, `DESIGN.t` -- the spec, and why it is so.
 - `doc.go` -- the reference `row spec` prints (embedded); keep it in
   step with ROW.t (`spec_test.go` checks its sections).
-- `row.go` -- types, `norm` (the one check of a program's value,
-  shared by Encode and Format), Encode/Decode.
+- `row.go` -- types, `norm` (the one check of a value against its
+  type, a program's or a decoded one), `walk` (the one pass over a
+  row, which Encode and Format write from), Encode/Decode.
 - `text.go` -- Format/Parse and the labelled pair; canonical output,
   lenient input (ROW.t 6.5's table).
-- `civil.go` -- Hinnant's day algorithms, the same as row.js's.
-- `row.js` -- the JavaScript twin, no imports, embedded as `JS()`.
+- `scan.go` -- Scan, a row's items to Go variables; Go alone has it.
+- `row.js` -- the JavaScript twin, no imports, embedded as `JS()`. It
+  runs on older iPhones: a regexp lookbehind, a syntax error in Safari
+  before 16.4, once left every page blank, and `isWellFormed` is no
+  older. Change it and the Go side together, the words of an error
+  included (rec compares them).
 - `testdata/vectors.json` -- THE VECTORS. `valid` and `labeled` come
   from an independent encoder written from ROW.t alone
   (`testdata/gen/gen.py`); `lenient`, `badBinary`, `badText` and
@@ -30,7 +35,8 @@ nothing here. Read ROW.t before touching the encoder, decoder or text.
 - `gen.py` stays independent by how it is changed: whoever updates it
   (an agent of its own, after a ROW.t change) reads ROW.t and nothing
   else here -- no Go, no row.js, no vectors, not extra.py.
-- `cmd/row` -- `check`, `fmt [-w]`, `encode`, `decode`, `spec`.
+- `cmd/row` -- `check [FILE...]`, `fmt [-w] [FILE...]`, `encode`,
+  `decode`, `spec`.
 
 ## Test
 
@@ -38,5 +44,6 @@ nothing here. Read ROW.t before touching the encoder, decoder or text.
 row.js (`repani.com/chrometest`; skipped without Chrome). Fuzz both
 directions after any change to encoding or text:
 `go test ./row -run X -fuzz FuzzDecode` and `-fuzz FuzzParse`.
+Speed: `go test ./row -run X -bench . -benchmem`.
 
 Install the CLI after changing it: `GOBIN=~/bin go install ./row/cmd/row`.

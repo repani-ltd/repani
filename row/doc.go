@@ -69,8 +69,9 @@ is one row, and the empty text is the empty row.
 
 Output is canonical: single spaces, each row's lines in path order
 (positions compared as numbers), one spelling per value. Input is
-lenient: lines in any order, any spaces or tabs, blank lines, and any
-spelling its type reads as the same value; never a changed value.
+lenient: lines in any order, any spaces or tabs, blank lines, lines
+ended by CR LF, and any spelling its type reads as the same value;
+never a changed value.
 
 	type  canonical                         input also accepts
 	none  (no value)
@@ -88,8 +89,8 @@ spelling its type reads as the same value; never a changed value.
 	                                        t z lower case, a space for
 	                                        T, an offset +02:00 (to UTC)
 	time  09:30:00.000                      09:30, 09:30:00, 1-3 digits
-	dur   1h30m15.25s  -0.5s  0s            90m, 1500ms, 1.5h when whole
-	                                        ms; parts h m s ms in order
+	dur   1h30m15.25s  -0.5s  0s            90m, 1500ms, 1.5h, each part
+	                                        whole ms; h m s ms in order
 	str   "..." escaping " \ and controls   any JSON escape
 	      below U+0020 (\n, \u001b)
 	bin   0x00ff  0x (empty)                upper-case hex, 0X
@@ -101,7 +102,8 @@ comments. Strings stay on one line.
 
 # Errors
 
-	R001  the bytes end inside a count, length, payload or varint
+	R001  the bytes end inside a count, length, payload or varint, or
+	      before the items a count promises
 	R002  bytes after the row, where one row was expected
 	R003  a varint longer than 8 bytes
 	R004  a reserved tag
@@ -118,17 +120,22 @@ comments. Strings stay on one line.
 	V002  a decimal scale above 15 or mantissa outside ±(2^53-1)
 	V003  a float that is NaN, infinite or -0
 	V004  a date outside 0001-01-01 to 9999-12-31 (10000-01-01,
-	      0000-02-29: a year of four digits or more, year 0 a leap year)
+	      0000-02-29: a year of four digits, or more that begin with
+	      no zero, year 0 a leap year)
 	V005  a datetime outside its range or finer than a millisecond
 	V006  a time outside one day or finer than a millisecond
-	V007  a duration outside ±(2^53-1) ms or finer than a millisecond
+	V007  a duration outside ±(2^53-1) ms or finer than a millisecond,
+	      any part of its text included
 	V008  a string, or a label, that is not valid UTF-8
-	V009  a program's value with no ROW type
+	V009  a program's value, or a variable given to Scan, of no ROW type
+	S001  an item of another type than Scan's variable for it
+	S002  the row ends before Scan's variables do
+	S003  items left after the last of Scan's variables
 
 Every error carries the item's path when there is one, and the byte
 offset (bytes) or line (text). V errors are the same wherever met:
 decoding, parsing, or encoding a program's value, which is never
-rounded or truncated to fit.
+rounded or truncated to fit. S errors are Scan's alone.
 
 # Go and JavaScript
 
@@ -141,7 +148,9 @@ gives each row the line of its own line ("label": row), from 1
 must say where it stands. ParseValue(type, text) reads one value's
 text, as after a line's =, no spaces around it; FormatValue writes
 one value's canonical text; none and row have no value text (T004),
-an unknown type name is T003. Values, Go then JavaScript:
+an unknown type name is T003. A Decimal, Day, TimeOfDay and Duration
+print as their canonical text (String; in row.js toString, a Float's
+too). Values, Go then JavaScript:
 
 	none  nil                       null
 	bool  bool                      boolean
@@ -156,12 +165,23 @@ an unknown type name is T003. Values, Go then JavaScript:
 	bin   []byte                    Uint8Array
 	row   Row ([]any in)            Array
 
+Scan, in Go alone, puts a row's items in variables, one each: of the
+item's Go type, a pointer to it for one that may be none, or an any.
+r is a row, or an item that should be one:
+
+	var name string
+	var paid *row.Decimal
+	var sharers row.Row
+	err := row.Scan(r, &name, &paid, &sharers)
+
 # CLI
 
-	row check FILE      validate a text, labelled or not; warn if not canonical
-	row fmt [-w] FILE   print the canonical text (-w: rewrite FILE)
-	row encode          a one-row text on stdin to hex
-	row decode          hex on stdin to the canonical text
-	row spec            this reference
+	row check [FILE...]      validate texts, labelled or not; warn if not canonical
+	row fmt [-w] [FILE...]   print the canonical texts (-w: rewrite the files)
+	row encode               a one-row text on stdin to hex
+	row decode               hex on stdin to the canonical text
+	row spec                 this reference
+
+check and fmt read stdin when no FILE is named, or for a FILE of -.
 */
 package row

@@ -1,6 +1,7 @@
 package row
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"math"
@@ -34,10 +35,10 @@ type TimeOfDay int64
 // of whole milliseconds too.
 type Duration int64
 
-// Error is a failure with its ROW.t code (R, T or V), the path of
-// the item at fault (nil when there is none), and where it was found:
-// Offset in bytes (-1 when not in bytes), Line in text (0 when not in
-// text).
+// Error is a failure with its ROW.t code (R, T or V; S from Scan), the
+// path of the item at fault (nil when there is none), and where it was
+// found: Offset in bytes (-1 when not in bytes), Line in text (0 when
+// not in text).
 type Error struct {
 	Code   string
 	Path   []int
@@ -66,26 +67,23 @@ func (e *Error) Error() string {
 	return b.String()
 }
 
-func errAt(code string, path []int, format string, a ...any) *Error {
-	return &Error{Code: code, Path: clonePath(path), Offset: -1, Msg: fmt.Sprintf(format, a...)}
+// fail is an error with no place yet. What finds a fault says what is
+// wrong; whoever knows where it stands -- Decode, walk, read -- adds the
+// path, and the offset or the line, once.
+func fail(code, format string, a ...any) *Error {
+	return &Error{Code: code, Offset: -1, Msg: fmt.Sprintf(format, a...)}
 }
 
-func clonePath(p []int) []int {
-	if p == nil {
-		return nil
-	}
-	return append([]int(nil), p...)
-}
+func pathString(p []int) string { return string(appendPath(nil, p)) }
 
-func pathString(p []int) string {
-	var b strings.Builder
+func appendPath(b []byte, p []int) []byte {
 	for i, n := range p {
 		if i > 0 {
-			b.WriteByte('.')
+			b = append(b, '.')
 		}
-		b.WriteString(strconv.Itoa(n))
+		b = strconv.AppendInt(b, int64(n), 10)
 	}
-	return b.String()
+	return b
 }
 
 // The tags (ROW.t sections 3 and 5).
@@ -123,19 +121,20 @@ const (
 	maxDepth    = 4
 )
 
-// typeName is a decoded value's name in the tag registry, "" for a
-// value that is not one.
-func typeName(v any) string {
+// TypeName returns the type name (ROW.t 5's text column) of a value
+// Decode gives or Encode takes, "" for one with no ROW type. It names
+// the type only: whether the value is in range is Encode's check.
+func TypeName(v any) string {
 	switch v.(type) {
 	case nil:
 		return "none"
 	case bool:
 		return "bool"
-	case int64:
+	case int64, int, int8, int16, int32, uint, uint8, uint16, uint32, uint64:
 		return "int"
 	case Decimal:
 		return "dec"
-	case float64:
+	case float64, float32:
 		return "f64"
 	case Day:
 		return "date"
@@ -143,31 +142,35 @@ func typeName(v any) string {
 		return "utc"
 	case TimeOfDay:
 		return "time"
-	case Duration:
+	case Duration, time.Duration:
 		return "dur"
 	case string:
 		return "str"
 	case []byte:
 		return "bin"
-	case Row:
+	case Row, []any:
 		return "row"
 	}
 	return ""
 }
 
-// norm checks a program's value against its type and returns it as
-// the Go value Decode would give for it: the accepted variants (any
-// integer type, float32, a time.Time in any zone, a time.Duration,
-// []any) become the canonical ones. depth is the level of the row the
-// value stands in, 1 for the value row.
-func norm(v any, path []int, depth int) (any, error) {
+// norm is the one check of a value against its type, a program's or a
+// decoded one. It returns the value with the accepted variants (any
+// integer type, float32, time.Duration, []any) as the types they stand
+// for. A row's items are not looked at: they are walk's, one by one.
+func norm(v any) (any, *Error) {
 	switch x := v.(type) {
-	case nil, bool:
-		return x, nil
+	case nil, bool, []byte, Row:
+		return v, nil
+	case []any:
+		return Row(x), nil
 	case int64:
-		return checkInt(x, path)
+		if x < -maxInt || x > maxInt {
+			return nil, fail("V001", "int %d outside ±(2^53-1)", x)
+		}
+		return v, nil
 	case int:
-		return checkInt(int64(x), path)
+		return norm(int64(x))
 	case int8:
 		return int64(x), nil
 	case int16:
@@ -181,120 +184,103 @@ func norm(v any, path []int, depth int) (any, error) {
 	case uint32:
 		return int64(x), nil
 	case uint:
-		if uint64(x) > maxInt {
-			return nil, errAt("V001", path, "int %d outside ±(2^53-1)", x)
-		}
-		return int64(x), nil
+		return norm(uint64(x))
 	case uint64:
 		if x > maxInt {
-			return nil, errAt("V001", path, "int %d outside ±(2^53-1)", x)
+			return nil, fail("V001", "int %d outside ±(2^53-1)", x)
 		}
 		return int64(x), nil
 	case Decimal:
 		if x.Scale < 0 || x.Scale > maxScale {
-			return nil, errAt("V002", path, "decimal scale %d outside 0 to 15", x.Scale)
+			return nil, fail("V002", "decimal scale %d outside 0 to 15", x.Scale)
 		}
 		if x.Mantissa < -maxInt || x.Mantissa > maxInt {
-			return nil, errAt("V002", path, "decimal mantissa %d outside ±(2^53-1)", x.Mantissa)
+			return nil, fail("V002", "decimal mantissa %d outside ±(2^53-1)", x.Mantissa)
 		}
-		return x, nil
-	case float64:
-		return checkFloat(x, path)
+		return v, nil
 	case float32:
-		return checkFloat(float64(x), path)
+		return norm(float64(x))
+	case float64:
+		if math.IsNaN(x) || math.IsInf(x, 0) || (x == 0 && math.Signbit(x)) {
+			return nil, fail("V003", "float %v: NaN, infinite or -0", x)
+		}
+		return v, nil
 	case Day:
 		if x < minDay || x > maxDay {
-			return nil, errAt("V004", path, "date %d days outside 0001-01-01 to 9999-12-31", x)
+			return nil, fail("V004", "date %d days outside 0001-01-01 to 9999-12-31", x)
 		}
-		return x, nil
+		return v, nil
 	case time.Time:
+		// by its seconds: the milliseconds of a time far enough out wrap
+		// around, into the range too
+		if s := x.Unix(); s < minDatetime/1000 || s > maxDatetime/1000 {
+			return nil, fail("V005", "datetime outside 0001 to 9999")
+		}
 		if x.Nanosecond()%int(time.Millisecond) != 0 {
-			return nil, errAt("V005", path, "datetime finer than a millisecond")
+			return nil, fail("V005", "datetime finer than a millisecond")
 		}
-		ms := x.UnixMilli()
-		if ms < minDatetime || ms > maxDatetime {
-			return nil, errAt("V005", path, "datetime outside 0001 to 9999")
-		}
-		return time.UnixMilli(ms).UTC(), nil
+		return v, nil
 	case TimeOfDay:
 		if x < 0 || x > maxTime {
-			return nil, errAt("V006", path, "time %d ms outside one day", x)
+			return nil, fail("V006", "time %d ms outside one day", x)
 		}
-		return x, nil
+		return v, nil
 	case Duration:
 		if x < -maxInt || x > maxInt {
-			return nil, errAt("V007", path, "duration %d ms outside ±(2^53-1)", x)
+			return nil, fail("V007", "duration %d ms outside ±(2^53-1)", x)
 		}
-		return x, nil
+		return v, nil
 	case time.Duration:
 		if x%time.Millisecond != 0 {
-			return nil, errAt("V007", path, "duration finer than a millisecond")
+			return nil, fail("V007", "duration finer than a millisecond")
 		}
 		return Duration(x / time.Millisecond), nil
 	case string:
 		if !utf8.ValidString(x) {
-			return nil, errAt("V008", path, "string not valid UTF-8")
+			return nil, fail("V008", "string not valid UTF-8")
 		}
-		return x, nil
-	case []byte:
-		return x, nil
-	case Row:
-		return normRow(x, path, depth)
-	case []any:
-		return normRow(Row(x), path, depth)
+		return v, nil
 	}
-	return nil, errAt("V009", path, "%T has no ROW type", v)
+	return nil, fail("V009", "%T has no ROW type", v)
 }
 
-func checkInt(n int64, path []int) (any, error) {
-	if n < -maxInt || n > maxInt {
-		return nil, errAt("V001", path, "int %d outside ±(2^53-1)", n)
-	}
-	return n, nil
-}
-
-func checkFloat(f float64, path []int) (any, error) {
-	if math.IsNaN(f) || math.IsInf(f, 0) || (f == 0 && math.Signbit(f)) {
-		return nil, errAt("V003", path, "float %v: NaN, infinite or -0", f)
-	}
-	return f, nil
-}
-
-// normRow normalises a row inside a row at depth (the value row, at
-// depth 1, is normalised by normValue).
-func normRow(r Row, path []int, depth int) (any, error) {
-	if depth >= maxDepth {
-		return nil, errAt("R005", path, "rows nested deeper than four levels")
-	}
-	return normItems(r, path, depth+1)
-}
-
-func normItems(r Row, path []int, depth int) (Row, error) {
-	out := make(Row, len(r))
-	p := append(clonePath(path), 0)
+// walk checks a row's items and calls f with each, normalised, a row
+// before the items it holds: the one pass Encode and Format make. path
+// is the row's, empty for the value row; f must not keep the one it is
+// given.
+func walk(r Row, path []int, f func(path []int, v any)) *Error {
+	k := len(path)
+	path = append(path, 0)
 	for i, v := range r {
-		p[len(p)-1] = i
-		n, err := norm(v, p, depth)
-		if err != nil {
-			return nil, err
+		path[k] = i
+		v, err := norm(v)
+		sub, nested := v.(Row)
+		if nested && len(path) == maxDepth {
+			err = fail("R005", "rows nested deeper than four levels")
 		}
-		out[i] = n
+		if err != nil {
+			err.Path = append([]int(nil), path...)
+			return err
+		}
+		f(path, v)
+		if nested {
+			if err := walk(sub, path, f); err != nil {
+				return err
+			}
+		}
 	}
-	return out, nil
+	return nil
 }
 
 // Encode returns the bytes of r (ROW.t sections 2 to 5), checking
-// every value first.
+// every value.
 func Encode(r Row) ([]byte, error) {
-	n, err := normItems(r, nil, 1)
+	b := appendVarint(make([]byte, 0, 128), uint64(len(r))) // most rows fit
+	err := walk(r, make([]int, 0, maxDepth), func(_ []int, v any) { b = appendItem(b, v) })
 	if err != nil {
 		return nil, err
 	}
-	out := appendVarint(nil, uint64(len(n)))
-	for _, v := range n {
-		out = appendItem(out, v)
-	}
-	return out, nil
+	return b, nil
 }
 
 func appendVarint(b []byte, v uint64) []byte {
@@ -312,7 +298,8 @@ func appendVarint(b []byte, v uint64) []byte {
 func zigzag(n int64) uint64   { return uint64(n<<1) ^ uint64(n>>63) }
 func unzigzag(u uint64) int64 { return int64(u>>1) ^ -int64(u&1) }
 
-// appendItem writes a normalised value.
+// appendItem writes a normalised value; of a row, its tag and count, its
+// items being values of their own.
 func appendItem(b []byte, v any) []byte {
 	switch x := v.(type) {
 	case nil:
@@ -337,234 +324,181 @@ func appendItem(b []byte, v any) []byte {
 	case Duration:
 		return appendVarint(append(b, tagDuration), zigzag(int64(x)))
 	case string:
-		if len(x) <= maxShortString {
-			b = append(b, byte(len(x)))
-		} else {
-			b = appendVarint(append(b, tagLongString), uint64(len(x)-maxShortString-1))
-		}
-		return append(b, x...)
+		return append(appendHead(b, len(x), 0, maxShortString, tagLongString), x...)
 	case []byte:
-		if len(x) <= maxShortBytes {
-			b = append(b, tagShortBytes|byte(len(x)))
-		} else {
-			b = appendVarint(append(b, tagLongBytes), uint64(len(x)-maxShortBytes-1))
-		}
-		return append(b, x...)
+		return append(appendHead(b, len(x), tagShortBytes, maxShortBytes, tagLongBytes), x...)
 	case Row:
-		if len(x) <= maxShortRow {
-			b = append(b, tagShortRow|byte(len(x)))
-		} else {
-			b = appendVarint(append(b, tagLongRow), uint64(len(x)-maxShortRow-1))
-		}
-		for _, item := range x {
-			b = appendItem(b, item)
-		}
-		return b
+		return appendHead(b, len(x), tagShortRow, maxShortRow, tagLongRow)
 	}
 	panic(fmt.Sprintf("row: appendItem of unnormalised %T", v))
+}
+
+// appendHead writes the tag of a value of length or count n: the short
+// form holds n in its tag, up to most; the long one counts from there.
+func appendHead(b []byte, n int, short byte, most int, long byte) []byte {
+	if n <= most {
+		return append(b, short|byte(n))
+	}
+	return appendVarint(append(b, long), uint64(n-most-1))
 }
 
 // Decode returns the row b holds; an error if b breaks ROW.t, or holds
 // bytes after its row (R002).
 func Decode(b []byte) (Row, error) {
-	d := decoder{b: b}
-	r, err := d.row(nil, 1, -1)
+	d := decoder{b: b, path: make([]int, 0, maxDepth)}
+	r, err := d.value()
 	if err != nil {
+		// d stands where it stopped
+		err.Path, err.Offset = append([]int(nil), d.path...), d.at
 		return nil, err
-	}
-	if d.i != len(b) {
-		return nil, &Error{Code: "R002", Offset: d.i, Msg: fmt.Sprintf("%d bytes after the row", len(b)-d.i)}
 	}
 	return r, nil
 }
 
+// decoder reads b from i. path and at are the item being read, and the
+// offset it starts at.
 type decoder struct {
-	b []byte
-	i int
+	b    []byte
+	i    int
+	path []int
+	at   int
 }
 
-func (d *decoder) fail(code string, path []int, off int, format string, a ...any) *Error {
-	return &Error{Code: code, Path: clonePath(path), Offset: off, Msg: fmt.Sprintf(format, a...)}
+// value reads the value row, and nothing after it.
+func (d *decoder) value() (Row, *Error) {
+	n, err := d.varint()
+	if err != nil {
+		return nil, err
+	}
+	r, err := d.row(n)
+	if err != nil {
+		return nil, err
+	}
+	if d.at = d.i; d.i < len(d.b) {
+		return nil, fail("R002", "%d bytes after the row", len(d.b)-d.i)
+	}
+	return r, nil
 }
 
-func (d *decoder) varint(path []int, off int) (uint64, error) {
+func (d *decoder) varint() (uint64, *Error) {
 	var v uint64
 	for n := 0; ; n++ {
 		if d.i >= len(d.b) {
-			return 0, d.fail("R001", path, off, "the bytes end inside a varint")
+			return 0, fail("R001", "the bytes end inside a varint")
 		}
 		if n == maxVarint {
-			return 0, d.fail("R003", path, off, "a varint longer than 8 bytes")
+			return 0, fail("R003", "a varint longer than 8 bytes")
 		}
 		c := d.b[d.i]
 		d.i++
-		if n == 0 {
-			v = uint64(c & 0x7F)
-		} else {
-			v = (v+1)<<7 | uint64(c&0x7F)
-		}
+		v = v<<7 | uint64(c&0x7F)
 		if c&0x80 == 0 {
 			return v, nil
 		}
+		v++
 	}
 }
 
-// take returns the next n bytes.
-func (d *decoder) take(n uint64, path []int, off int) ([]byte, error) {
+// take returns the next n bytes, still b's.
+func (d *decoder) take(n uint64) ([]byte, *Error) {
 	if n > uint64(len(d.b)-d.i) {
-		return nil, d.fail("R001", path, off, "the bytes end inside a payload of %d", n)
+		return nil, fail("R001", "the bytes end inside a payload of %d", n)
 	}
 	s := d.b[d.i : d.i+int(n)]
 	d.i += int(n)
 	return s, nil
 }
 
-// row reads a row of count items. count < 0 means the value row, whose
-// count is a varint at d.i.
-func (d *decoder) row(path []int, depth int, count int64) (Row, error) {
-	if count < 0 {
-		c, err := d.varint(path, d.i)
-		if err != nil {
-			return nil, err
-		}
-		if c > maxInt {
-			return nil, d.fail("V001", path, 0, "a count of %d outside 2^53-1", c)
-		}
-		count = int64(c)
+// row reads the n items of a row.
+func (d *decoder) row(n uint64) (Row, *Error) {
+	k := len(d.path)
+	if k == maxDepth {
+		return nil, fail("R005", "rows nested deeper than four levels")
 	}
 	// Every item takes a byte at least, so the bytes left bound what a
 	// count may allocate; a count past them fails at its first missing
-	// item.
-	r := make(Row, 0, min(count, int64(len(d.b)-d.i)))
-	p := append(clonePath(path), 0)
-	for k := int64(0); k < count; k++ {
-		p[len(p)-1] = int(k)
-		v, err := d.item(p, depth)
+	// item, before r ends.
+	r := make(Row, min(n, uint64(len(d.b)-d.i)))
+	d.path = append(d.path, 0)
+	for i := range n {
+		d.path[k], d.at = int(i), d.i
+		v, err := d.item()
 		if err != nil {
 			return nil, err
 		}
-		r = append(r, v)
+		r[i] = v
 	}
+	d.path = d.path[:k]
 	return r, nil
 }
 
-func (d *decoder) zz(path []int, off int) (int64, error) {
-	u, err := d.varint(path, off)
-	if err != nil {
-		return 0, err
-	}
-	return unzigzag(u), nil
-}
-
-// checked is a decoded value through norm, the one check of a value
-// against its type, its error placed at the item's offset.
-func (d *decoder) checked(v any, path []int, off int) (any, error) {
-	n, err := norm(v, path, 1)
-	if err != nil {
-		e := err.(*Error)
-		e.Offset = off
-		return nil, e
-	}
-	return n, nil
-}
-
-func (d *decoder) item(path []int, depth int) (any, error) {
-	off := d.i
+func (d *decoder) item() (any, *Error) {
 	if d.i >= len(d.b) {
-		return nil, d.fail("R001", path, off, "the bytes end before the item")
+		return nil, fail("R001", "the bytes end before the item")
 	}
 	t := d.b[d.i]
 	d.i++
 	switch {
 	case t <= maxShortString:
-		return d.str(uint64(t), path, off)
+		return d.str(uint64(t))
 	case t < tagNone:
-		s, err := d.take(uint64(t-tagShortBytes), path, off)
-		return append([]byte{}, s...), err
-	case t >= tagDecimal && t < tagShortRow:
-		m, err := d.zz(path, off)
-		if err != nil {
-			return nil, err
-		}
-		return d.checked(Decimal{Mantissa: m, Scale: int(t & 0x0F)}, path, off)
-	case t >= tagShortRow && t <= tagShortRow+maxShortRow:
-		return d.nested(uint64(t&0x0F), path, depth, off)
-	}
-	switch t {
-	case tagNone:
+		return d.bytes(uint64(t - tagShortBytes))
+	case t == tagNone:
 		return nil, nil
-	case tagFalse:
-		return false, nil
-	case tagTrue:
-		return true, nil
-	case tagInt, tagDate, tagDatetime, tagDuration:
-		n, err := d.zz(path, off)
+	case t == tagFalse, t == tagTrue:
+		return t == tagTrue, nil
+	case t == tagFloat:
+		s, err := d.take(8)
 		if err != nil {
 			return nil, err
 		}
-		var v any = n
-		switch t {
-		case tagDate:
-			v = Day(n)
-		case tagDatetime:
-			v = time.UnixMilli(n)
-		case tagDuration:
-			v = Duration(n)
-		}
-		return d.checked(v, path, off)
-	case tagFloat:
-		s, err := d.take(8, path, off)
-		if err != nil {
-			return nil, err
-		}
-		return d.checked(math.Float64frombits(binary.LittleEndian.Uint64(s)), path, off)
-	case tagTime:
-		u, err := d.varint(path, off)
-		if err != nil {
-			return nil, err
-		}
-		return d.checked(TimeOfDay(u), path, off) // 8 varint bytes fit an int64
-	case tagLongString:
-		u, err := d.varint(path, off)
-		if err != nil {
-			return nil, err
-		}
-		return d.str(u+maxShortString+1, path, off)
-	case tagLongBytes:
-		u, err := d.varint(path, off)
-		if err != nil {
-			return nil, err
-		}
-		s, err := d.take(u+maxShortBytes+1, path, off)
-		return append([]byte{}, s...), err
-	case tagLongRow:
-		u, err := d.varint(path, off)
-		if err != nil {
-			return nil, err
-		}
-		return d.nested(u+maxShortRow+1, path, depth, off)
+		return norm(math.Float64frombits(binary.LittleEndian.Uint64(s)))
+	case t&0xF0 == tagShortRow:
+		r, err := d.row(uint64(t & 0x0F))
+		return r, err
+	case t > tagLongRow && t < tagDecimal, t >= 0xF0:
+		return nil, fail("R004", "reserved tag 0x%02X", t)
 	}
-	return nil, d.fail("R004", path, off, "reserved tag 0x%02X", t)
-}
-
-func (d *decoder) str(n uint64, path []int, off int) (any, error) {
-	s, err := d.take(n, path, off)
+	// Every other payload begins with a varint, whose 8 bytes at most fit
+	// an int64.
+	u, err := d.varint()
 	if err != nil {
 		return nil, err
 	}
-	if !utf8.Valid(s) {
-		return nil, d.fail("V008", path, off, "string not valid UTF-8")
+	switch t {
+	case tagInt:
+		return norm(unzigzag(u))
+	case tagDate:
+		return norm(Day(unzigzag(u)))
+	case tagDatetime:
+		return norm(time.UnixMilli(unzigzag(u)).UTC())
+	case tagTime:
+		return norm(TimeOfDay(u))
+	case tagDuration:
+		return norm(Duration(unzigzag(u)))
+	case tagLongString:
+		return d.str(u + maxShortString + 1)
+	case tagLongBytes:
+		return d.bytes(u + maxShortBytes + 1)
+	case tagLongRow:
+		r, err := d.row(u + maxShortRow + 1)
+		return r, err
 	}
-	return string(s), nil
+	return norm(Decimal{Mantissa: unzigzag(u), Scale: int(t & 0x0F)})
 }
 
-// nested reads a row of count items inside the row at depth.
-func (d *decoder) nested(count uint64, path []int, depth int, off int) (any, error) {
-	if depth >= maxDepth {
-		return nil, d.fail("R005", path, off, "rows nested deeper than four levels")
+func (d *decoder) str(n uint64) (any, *Error) {
+	s, err := d.take(n)
+	if err != nil {
+		return nil, err
 	}
-	if count > maxInt {
-		return nil, d.fail("V001", path, off, "a count of %d outside 2^53-1", count)
+	return norm(string(s))
+}
+
+func (d *decoder) bytes(n uint64) (any, *Error) {
+	s, err := d.take(n)
+	if err != nil {
+		return nil, err
 	}
-	return d.row(path, depth+1, int64(count))
+	return bytes.Clone(s), nil
 }

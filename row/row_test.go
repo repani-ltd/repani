@@ -47,7 +47,7 @@ type badText struct {
 	Line int    `json:"line"`
 }
 
-func load(t *testing.T) vectors {
+func load(t testing.TB) vectors {
 	t.Helper()
 	b, err := os.ReadFile("testdata/vectors.json")
 	if err != nil {
@@ -195,13 +195,13 @@ func TestValue(t *testing.T) {
 			t.Fatalf("parse %q: %v", text, err)
 		}
 		for _, l := range strings.Split(text, "\n") {
-			m := valueLine.FindStringSubmatch(l)
+			m := valueLine.FindStringSubmatch(strings.TrimSuffix(l, "\r"))
 			if m == nil {
 				continue
 			}
-			p, err := parsePath(m[1])
-			if err != nil {
-				t.Fatal(err)
+			p, ok := parsePath(m[1])
+			if !ok {
+				t.Fatalf("no path %q", m[1])
 			}
 			want := itemAt(r, p)
 			got, err := ParseValue(m[2], m[3])

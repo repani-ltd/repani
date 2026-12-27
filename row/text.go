@@ -1,13 +1,14 @@
 package row
 
 import (
+	"encoding/hex"
 	"fmt"
 	"math"
-	"math/big"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -23,419 +24,395 @@ type Labeled struct {
 }
 
 // Format returns the canonical text of r (ROW.t section 6), checking
-// every value first: one line per item, each ended by a newline; the
-// empty row is the empty text.
+// every value: one line per item, each ended by a newline; the empty
+// row is the empty text.
 func Format(r Row) (string, error) {
-	n, err := normItems(r, nil, 1)
+	b, err := appendItems(nil, "", r)
 	if err != nil {
 		return "", err
 	}
-	var b strings.Builder
-	writeItems(&b, "", n, nil)
-	return b.String(), nil
+	return string(b), nil
 }
 
 // FormatLabeled returns the canonical text of rows, in their order.
 func FormatLabeled(rows []Labeled) (string, error) {
-	var b strings.Builder
+	var b []byte
 	seen := map[string]bool{}
 	for _, l := range rows {
 		if !utf8.ValidString(l.Label) {
-			return "", errAt("V008", nil, "a label that is no UTF-8 string")
+			return "", fail("V008", "a label that is no UTF-8 string")
 		}
 		if seen[l.Label] {
-			return "", errAt("T005", nil, "label %q twice", l.Label)
+			return "", fail("T005", "label %q twice", l.Label)
 		}
 		seen[l.Label] = true
-		n, err := normItems(l.Row, nil, 1)
-		if err != nil {
+		label := string(appendQuoted(nil, l.Label))
+		b = append(append(b, label...), ": row\n"...)
+		var err *Error
+		if b, err = appendItems(b, label+" ", l.Row); err != nil {
 			return "", err
 		}
-		var q strings.Builder
-		quote(&q, l.Label)
-		b.WriteString(q.String())
-		b.WriteString(": row\n")
-		q.WriteByte(' ')
-		writeItems(&b, q.String(), n, nil)
 	}
-	return b.String(), nil
+	return string(b), nil
 }
 
-func writeItems(b *strings.Builder, prefix string, r Row, path []int) {
-	p := append(clonePath(path), 0)
-	for i, v := range r {
-		p[len(p)-1] = i
-		b.WriteString(prefix)
-		b.WriteString(pathString(p))
-		b.WriteString(": ")
-		b.WriteString(typeName(v))
-		if sub, ok := v.(Row); ok {
-			b.WriteByte('\n')
-			writeItems(b, prefix, sub, p)
-			continue
+// appendItems writes a row's items, each a line that begins with label.
+func appendItems(b []byte, label string, r Row) ([]byte, *Error) {
+	err := walk(r, make([]int, 0, maxDepth), func(path []int, v any) {
+		b = appendPath(append(b, label...), path)
+		b = append(append(b, ": "...), TypeName(v)...)
+		switch v.(type) {
+		case nil, Row:
+		default:
+			b = appendValue(append(b, " = "...), v)
 		}
-		if v != nil {
-			b.WriteString(" = ")
-			writeValue(b, v)
-		}
-		b.WriteByte('\n')
-	}
+		b = append(b, '\n')
+	})
+	return b, err
 }
 
-// writeValue writes a normalised value's canonical spelling (ROW.t 6.5).
-func writeValue(b *strings.Builder, v any) {
+// appendValue writes a normalised value's canonical spelling (ROW.t 6.5).
+func appendValue(b []byte, v any) []byte {
 	switch x := v.(type) {
 	case bool:
-		b.WriteString(strconv.FormatBool(x))
+		return strconv.AppendBool(b, x)
 	case int64:
-		b.WriteString(group(strconv.FormatInt(x, 10)))
+		return appendGrouped(b, strconv.FormatInt(x, 10))
 	case Decimal:
-		b.WriteString(formatDecimal(x))
+		return appendDecimal(b, x)
 	case float64:
-		b.WriteString(formatFloat(x))
+		return appendFloat(b, x)
 	case Day:
-		b.WriteString(formatDate(int64(x)))
+		return time.Unix(int64(x)*86400, 0).UTC().AppendFormat(b, "2006-01-02")
 	case time.Time:
-		ms := x.UnixMilli()
-		day, rem := floorDiv(ms, 86400000)
-		b.WriteString(formatDate(day))
-		b.WriteByte('T')
-		b.WriteString(formatTime(rem))
-		b.WriteByte('Z')
+		return x.UTC().AppendFormat(b, "2006-01-02T15:04:05.000Z")
 	case TimeOfDay:
-		b.WriteString(formatTime(int64(x)))
+		return time.UnixMilli(int64(x)).UTC().AppendFormat(b, "15:04:05.000")
 	case Duration:
-		b.WriteString(formatDuration(int64(x)))
+		return appendDuration(b, int64(x))
 	case string:
-		quote(b, x)
+		return appendQuoted(b, x)
 	case []byte:
-		b.WriteString("0x")
-		const hexdigits = "0123456789abcdef"
-		for _, c := range x {
-			b.WriteByte(hexdigits[c>>4])
-			b.WriteByte(hexdigits[c&0x0F])
-		}
+		return hex.AppendEncode(append(b, "0x"...), x)
 	}
+	return b
 }
 
-// group puts an underscore between every three digits of a number's
-// whole part when it has five digits or more: 12345 is 12_345, 1234
-// stays. s is an optional minus and digits.
-func group(s string) string {
+// appendGrouped writes s, an optional minus, digits, and perhaps a point
+// and more, with an underscore between every three digits of its whole
+// part when that has five or more: 12345 is 12_345, 1234 stays.
+func appendGrouped(b []byte, s string) []byte {
+	if s[0] == '-' {
+		b, s = append(b, '-'), s[1:]
+	}
+	whole := strings.IndexByte(s, '.')
+	if whole < 0 {
+		whole = len(s)
+	}
+	for i := range whole {
+		if whole >= 5 && i > 0 && (whole-i)%3 == 0 {
+			b = append(b, '_')
+		}
+		b = append(b, s[i])
+	}
+	return append(b, s[whole:]...)
+}
+
+func appendDecimal(b []byte, d Decimal) []byte {
+	s := strconv.FormatInt(d.Mantissa, 10)
+	if d.Scale == 0 {
+		return appendGrouped(b, s)
+	}
 	sign := ""
-	if strings.HasPrefix(s, "-") {
+	if d.Mantissa < 0 {
 		sign, s = "-", s[1:]
 	}
-	if len(s) < 5 {
-		return sign + s
+	if n := d.Scale + 1 - len(s); n > 0 {
+		s = strings.Repeat("0", n) + s
 	}
-	var b strings.Builder
-	b.WriteString(sign)
-	first := len(s) % 3
-	if first == 0 {
-		first = 3
-	}
-	b.WriteString(s[:first])
-	for i := first; i < len(s); i += 3 {
-		b.WriteByte('_')
-		b.WriteString(s[i : i+3])
-	}
-	return b.String()
+	point := len(s) - d.Scale
+	return appendGrouped(b, sign+s[:point]+"."+s[point:])
 }
 
-func formatDecimal(x Decimal) string {
-	m := x.Mantissa
-	sign := ""
-	if m < 0 {
-		sign, m = "-", -m
-	}
-	digits := strconv.FormatInt(m, 10)
-	if x.Scale == 0 {
-		return group(sign + digits)
-	}
-	for len(digits) <= x.Scale {
-		digits = "0" + digits
-	}
-	cut := len(digits) - x.Scale
-	return group(sign+digits[:cut]) + "." + digits[cut:]
-}
-
-// formatFloat writes the shortest digits that read back as f: plain
+// appendFloat writes the shortest digits that read back as f: plain
 // when 1e-6 <= |f| < 1e21 or f is 0, else with an exponent, its plus
-// sign and leading zeros dropped (ROW.t 6.5).
-func formatFloat(f float64) string {
-	a := math.Abs(f)
-	if f == 0 || (a >= 1e-6 && a < 1e21) {
-		s := strconv.FormatFloat(f, 'f', -1, 64)
-		whole, frac, hasPoint := strings.Cut(s, ".")
-		if hasPoint {
-			return group(whole) + "." + frac
-		}
-		return group(whole)
+// sign and leading zero dropped (ROW.t 6.5).
+func appendFloat(b []byte, f float64) []byte {
+	if a := math.Abs(f); f == 0 || a >= 1e-6 && a < 1e21 {
+		return appendGrouped(b, strconv.FormatFloat(f, 'f', -1, 64))
 	}
-	s := strconv.FormatFloat(f, 'e', -1, 64)
-	mant, exp, _ := strings.Cut(s, "e")
-	sign := ""
+	mantissa, exp, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, 64), "e")
+	b = append(append(b, mantissa...), 'e')
 	if exp[0] == '-' {
-		sign = "-"
+		b = append(b, '-')
 	}
-	exp = strings.TrimLeft(exp[1:], "0")
-	return mant + "e" + sign + exp
+	return append(b, strings.TrimLeft(exp, "+-0")...)
 }
 
-func formatDate(day int64) string {
-	y, m, d := civilFromDays(day)
-	return fmt.Sprintf("%04d-%02d-%02d", y, m, d)
-}
-
-func formatTime(ms int64) string {
-	return fmt.Sprintf("%02d:%02d:%02d.%03d", ms/3600000, ms/60000%60, ms/1000%60, ms%1000)
-}
-
-func formatDuration(ms int64) string {
-	if ms == 0 {
-		return "0s"
-	}
-	var b strings.Builder
+func appendDuration(b []byte, ms int64) []byte {
 	if ms < 0 {
-		b.WriteByte('-')
-		ms = -ms
+		b, ms = append(b, '-'), -ms
 	}
-	h, m, s, r := ms/3600000, ms/60000%60, ms/1000%60, ms%1000
-	if h > 0 {
-		b.WriteString(strconv.FormatInt(h, 10))
-		b.WriteByte('h')
+	if h := ms / 3600000; h > 0 {
+		b = append(strconv.AppendInt(b, h, 10), 'h')
 	}
-	if m > 0 {
-		b.WriteString(strconv.FormatInt(m, 10))
-		b.WriteByte('m')
+	if m := ms / 60000 % 60; m > 0 {
+		b = append(strconv.AppendInt(b, m, 10), 'm')
 	}
-	if s > 0 || r > 0 {
-		b.WriteString(strconv.FormatInt(s, 10))
-		if r > 0 {
-			b.WriteByte('.')
-			b.WriteString(strings.TrimRight(fmt.Sprintf("%03d", r), "0"))
-		}
-		b.WriteByte('s')
+	if s := ms % 60000; s > 0 || ms == 0 {
+		// five digits at most, so the shortest that read back are exact
+		b = append(strconv.AppendFloat(b, float64(s)/1000, 'f', -1, 64), 's')
 	}
-	return b.String()
+	return b
 }
 
-func floorDiv(a, b int64) (q, r int64) {
-	q, r = a/b, a%b
-	if r < 0 {
-		q--
-		r += b
-	}
-	return q, r
-}
+// The one-letter escapes and what each stands for. Output writes all but
+// the last, the slash, as itself.
+const (
+	escapes = `"\bfnrt/`
+	escaped = "\"\\\b\f\n\r\t/"
+)
 
-// quote writes s as a canonical string: escaping only the quote, the
-// backslash and characters below U+0020.
-func quote(b *strings.Builder, s string) {
-	b.WriteByte('"')
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch c {
-		case '"':
-			b.WriteString(`\"`)
-		case '\\':
-			b.WriteString(`\\`)
-		case '\b':
-			b.WriteString(`\b`)
-		case '\f':
-			b.WriteString(`\f`)
-		case '\n':
-			b.WriteString(`\n`)
-		case '\r':
-			b.WriteString(`\r`)
-		case '\t':
-			b.WriteString(`\t`)
-		default:
-			if c < 0x20 {
-				fmt.Fprintf(b, `\u%04x`, c)
-			} else {
-				b.WriteByte(c)
-			}
+// plain is the length of the run at the start of s that stands in quotes
+// as itself: up to a quote, a backslash or a character below U+0020.
+func plain(s string) int {
+	for i := range len(s) {
+		if c := s[i]; c < 0x20 || c == '"' || c == '\\' {
+			return i
 		}
 	}
-	b.WriteByte('"')
+	return len(s)
+}
+
+// appendQuoted writes s as a canonical string.
+func appendQuoted(b []byte, s string) []byte {
+	b = append(b, '"')
+	for {
+		n := plain(s)
+		b = append(b, s[:n]...)
+		if n == len(s) {
+			return append(b, '"')
+		}
+		if k := strings.IndexByte(escaped, s[n]); k >= 0 {
+			b = append(b, '\\', escapes[k])
+		} else {
+			b = hex.AppendEncode(append(b, `\u00`...), []byte{s[n]})
+		}
+		s = s[n+1:]
+	}
 }
 
 // Parse returns the row of an unlabelled text, its lines in any order
 // and its values in any spelling their types read (ROW.t 6.3).
 func Parse(text string) (Row, error) {
-	lines, err := scan(text)
+	rows, err := read(text, false)
 	if err != nil {
 		return nil, err
 	}
-	for _, l := range lines {
-		if l.labeled {
-			return nil, &Error{Code: "T007", Offset: -1, Line: l.num, Msg: "a labelled line in an unlabelled text (ParseLabeled reads labelled ones)"}
-		}
+	if len(rows) == 0 {
+		return Row{}, nil
 	}
-	return assemble(lines, false)
+	return rows[0].Row, nil
 }
 
 // ParseLabeled returns the rows of a labelled text, in the order their
 // labels first appear, each with the line of its own line.
 func ParseLabeled(text string) ([]Labeled, error) {
-	lines, err := scan(text)
+	rows, err := read(text, true)
 	if err != nil {
 		return nil, err
 	}
-	var order []string
-	byLabel := map[string][]line{}
-	for _, l := range lines {
-		if !l.labeled {
-			return nil, &Error{Code: "T007", Offset: -1, Line: l.num, Msg: "an unlabelled line in a labelled text"}
-		}
-		if _, ok := byLabel[l.label]; !ok {
-			order = append(order, l.label)
-		}
-		byLabel[l.label] = append(byLabel[l.label], l)
-	}
-	out := make([]Labeled, 0, len(order))
-	for _, lab := range order {
-		ls := byLabel[lab]
-		r, err := assemble(ls, true)
-		if err != nil {
-			return nil, err
-		}
-		// assemble has found the row's own line, the one with no path
-		own := 0
-		for _, l := range ls {
-			if len(l.path) == 0 {
-				own = l.num
-			}
-		}
-		out = append(out, Labeled{Label: lab, Row: r, Line: own})
-	}
-	return out, nil
+	return rows, nil
 }
 
-// line is one parsed line: its item, or a row's own line (header).
+// line is one line of a text: its number, the row it is of -- its label,
+// and its place among the rows in the order their labels first appear --
+// and its item. A line of type row holds an empty Row, filled from the
+// lines of its items.
 type line struct {
-	num     int
-	labeled bool
-	label   string
-	path    []int
-	header  bool
-	value   any
+	num   int
+	label string
+	row   int
+	path  []int
+	value any
 }
 
-func scan(text string) ([]line, error) {
-	var out []line
-	for num, s := range strings.Split(text, "\n") {
-		if strings.Trim(s, " \t") == "" {
+// read returns the rows of a text, whose lines all begin with a label or
+// none does. Sorted by row and path, as a canonical text already is, a
+// row's items follow its line, so one pass over the lines builds the
+// rows.
+func read(text string, labeled bool) ([]Labeled, *Error) {
+	lines := make([]line, 0, len(text)/32) // about what a line takes
+	rows := map[string]int{}
+	num := 0
+	for s := range strings.SplitSeq(text, "\n") {
+		num++
+		if s = trim(strings.TrimSuffix(s, "\r")); s == "" {
 			continue
 		}
-		l, err := parseLine(s, num+1)
+		l, err := parseLine(s, labeled)
+		if err != nil {
+			err.Path, err.Line = l.path, num
+			return nil, err
+		}
+		n, ok := rows[l.label]
+		if !ok {
+			n = len(rows)
+			rows[l.label] = n
+		}
+		l.num, l.row = num, n
+		lines = append(lines, l)
+	}
+	slices.SortStableFunc(lines, func(a, b line) int {
+		if a.row != b.row {
+			return a.row - b.row
+		}
+		return slices.Compare(a.path, b.path)
+	})
+	out := make([]Labeled, 0, len(rows))
+	b := builder{lines: lines}
+	for b.i < len(lines) {
+		l := lines[b.i]
+		if labeled {
+			if l.path != nil {
+				return nil, l.fail("T006", nil, "row %q has no line of its own", l.label)
+			}
+			b.i++
+		}
+		r, err := b.items(l.row, nil)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, l)
+		if b.i < len(lines) && lines[b.i].row == l.row { // its own line again: any other is an item's
+			return nil, lines[b.i].fail("T005", nil, "position given twice (also line %d)", l.num)
+		}
+		out = append(out, Labeled{Label: strings.Clone(l.label), Row: r, Line: l.num})
 	}
 	return out, nil
 }
 
-func isSpace(c byte) bool { return c == ' ' || c == '\t' }
-func isDigit(c byte) bool { return '0' <= c && c <= '9' }
+func (l line) fail(code string, path []int, format string, a ...any) *Error {
+	err := fail(code, format, a...)
+	err.Path, err.Line = path, l.num
+	return err
+}
 
-func skipSpace(s string, i int) int {
-	for i < len(s) && isSpace(s[i]) {
-		i++
+// builder builds rows from sorted lines, of which i is the next.
+type builder struct {
+	lines []line
+	i     int
+}
+
+// items reads the items of the row at path (ROW.t 6.1): the lines whose
+// paths go on from it.
+func (b *builder) items(row int, path []int) (Row, *Error) {
+	r := Row{}
+	k := len(path)
+	for b.i < len(b.lines) {
+		l := &b.lines[b.i]
+		if l.row != row || len(l.path) <= k || !slices.Equal(l.path[:k], path) {
+			break
+		}
+		switch {
+		case len(l.path) > k+1:
+			return nil, l.fail("T006", l.path, "its row %s has no line of type row", pathString(l.path[:len(l.path)-1]))
+		case l.path[k] < len(r):
+			return nil, l.fail("T005", l.path, "position given twice (also line %d)", b.lines[b.i-1].num)
+		case l.path[k] > len(r):
+			// at the line after the gap: a top-level row has no line of its own
+			missing := append(slices.Clone(path), len(r))
+			return nil, l.fail("T005", missing, "position %s missing", pathString(missing))
+		}
+		b.i++
+		v := l.value
+		if _, ok := v.(Row); ok {
+			sub, err := b.items(row, l.path)
+			if err != nil {
+				return nil, err
+			}
+			v = sub
+		}
+		r = append(r, v)
 	}
-	return i
+	return r, nil
 }
 
-func lineErr(code string, num int, path []int, format string, a ...any) *Error {
-	return &Error{Code: code, Path: clonePath(path), Offset: -1, Line: num, Msg: fmt.Sprintf(format, a...)}
-}
+func trim(s string) string { return strings.Trim(s, " \t") }
 
-func parseLine(s string, num int) (line, error) {
-	l := line{num: num}
+// parseLine reads one line, trimmed and not empty. With an error comes
+// the path, if the line got so far.
+func parseLine(s string, labeled bool) (line, *Error) {
+	var l line
 	if !utf8.ValidString(s) {
-		return l, lineErr("V008", num, nil, "the line is not valid UTF-8")
+		return l, fail("V008", "the line is not valid UTF-8")
 	}
-	i := skipSpace(s, 0)
-	if s[i] == '"' {
-		lab, n, err := unquote(s[i:])
-		if err != nil {
-			return l, lineErr("T001", num, nil, "a broken label: %v", err)
+	if !labeled && s[0] == '"' {
+		return l, fail("T007", "a labelled line in an unlabelled text (ParseLabeled reads labelled ones)")
+	}
+	if labeled {
+		if s[0] != '"' {
+			return l, fail("T007", "an unlabelled line in a labelled text")
 		}
-		if !utf8.ValidString(lab) {
-			return l, lineErr("V008", num, nil, "a label not valid UTF-8")
+		label, rest, msg := unquote(s)
+		if msg != "" {
+			return l, fail("T001", "a broken label: %s", msg)
 		}
-		l.labeled, l.label = true, lab
-		i = skipSpace(s, i+n)
+		if !utf8.ValidString(label) {
+			return l, fail("V008", "a label not valid UTF-8")
+		}
+		l.label, s = label, rest
 	}
-	colon := strings.IndexByte(s[i:], ':')
-	if colon < 0 {
-		return l, lineErr("T001", num, nil, "no colon")
+	path, item, ok := strings.Cut(s, ":")
+	if !ok {
+		return l, fail("T001", "no colon")
 	}
-	ptext := strings.TrimRight(s[i:i+colon], " \t")
-	var path []int
-	if ptext == "" && l.labeled {
-		path = []int{} // the labelled row's own line
-	} else {
-		var err error
-		if path, err = parsePath(ptext); err != nil {
-			return l, lineErr("T002", num, nil, "%q: %v", ptext, err)
+	if path = trim(path); path != "" || !labeled { // a labelled row's own line has none
+		if l.path, ok = parsePath(path); !ok {
+			return l, fail("T002", "%q is no path: one to four positions, digits with no leading zero, a dot between", path)
 		}
 	}
-	l.path = path
-	i = skipSpace(s, i+colon+1)
-	j := i
-	for j < len(s) && (isDigit(s[j]) || ('a' <= s[j] && s[j] <= 'z')) {
-		j++
+	item = trim(item)
+	end := strings.IndexAny(item, " \t=")
+	if end < 0 {
+		end = len(item)
 	}
-	name := s[i:j]
-	if name == "" {
-		return l, lineErr("T001", num, path, "no type name")
-	}
-	k := skipSpace(s, j)
-	rest := ""
-	hasValue := false
-	if k < len(s) {
-		if s[k] != '=' {
-			if !knownType(name) || j == k {
-				return l, lineErr("T003", num, path, "unknown type name %q", s[i:strings.IndexAny(s[i:]+" ", " \t=")+i])
-			}
-			return l, lineErr("T001", num, path, "stray text after the type")
+	name, rest := item[:end], trim(item[end:])
+	text, hasValue := strings.CutPrefix(rest, "=")
+	_, known := readers[name]
+	switch {
+	case name == "":
+		return l, fail("T001", "no type name")
+	case !known:
+		return l, fail("T003", "unknown type name %q", name)
+	case rest != "" && !hasValue:
+		return l, fail("T001", "stray text after the type")
+	case l.path == nil && name != "row":
+		return l, fail("T002", "a line without a path is its row's own, of type row")
+	case name == "none" && !hasValue:
+		return l, nil
+	case name == "row" && !hasValue:
+		if len(l.path) == maxDepth {
+			return l, fail("R005", "rows nested deeper than four levels")
 		}
-		hasValue = true
-		rest = strings.TrimRight(s[skipSpace(s, k+1):], " \t")
-	}
-	if !knownType(name) {
-		return l, lineErr("T003", num, path, "unknown type name %q", name)
-	}
-	if len(path) == 0 && name != "row" {
-		return l, lineErr("T002", num, nil, "a line without a path is its row's own, of type row")
-	}
-	if name == "none" || name == "row" {
-		if hasValue {
-			return l, lineErr("T004", num, path, "a value on a %s line", name)
-		}
-		if name == "row" {
-			if len(path) == maxDepth {
-				return l, lineErr("R005", num, path, "rows nested deeper than four levels")
-			}
-			l.header = true
-		}
+		l.value = Row{}
 		return l, nil
 	}
-	if !hasValue || rest == "" {
-		return l, lineErr("T004", num, path, "no value for %s", name)
+	var err *Error
+	l.value, err = parseValue(name, trim(text))
+	return l, err
+}
+
+// parsePath reads a path (ROW.t 6.1).
+func parsePath(s string) ([]int, bool) {
+	path := make([]int, 0, maxDepth)
+	for p := range strings.SplitSeq(s, ".") {
+		n, err := strconv.ParseUint(p, 10, strconv.IntSize-1)
+		if err != nil || n > maxInt || len(p) > 1 && p[0] == '0' || len(path) == maxDepth {
+			return nil, false
+		}
+		path = append(path, int(n))
 	}
-	v, err := parseValue(name, rest)
-	if err != nil {
-		e := err.(*Error)
-		e.Line, e.Path, e.Offset = num, clonePath(path), -1
-		return l, e
-	}
-	l.value = v
-	return l, nil
+	return path, true
 }
 
 // ParseValue returns the value that text spells in the type named typ
@@ -444,661 +421,435 @@ func parseLine(s string, num int) (line, error) {
 // fit. none and row have no value text, so naming them is T004; an
 // unknown type name is T003.
 func ParseValue(typ, text string) (any, error) {
-	switch {
-	case !knownType(typ):
-		return nil, &Error{Code: "T003", Offset: -1, Msg: fmt.Sprintf("unknown type name %q", typ)}
-	case typ == "none" || typ == "row":
-		return nil, &Error{Code: "T004", Offset: -1, Msg: fmt.Sprintf("a %s has no value text", typ)}
-	case text == "":
-		return nil, &Error{Code: "T004", Offset: -1, Msg: fmt.Sprintf("no value for %s", typ)}
+	v, err := parseValue(typ, text)
+	if err != nil {
+		return nil, err
 	}
-	return parseValue(typ, text)
+	return v, nil
 }
 
 // FormatValue returns the canonical text of one value (ROW.t 6.5),
 // checking it first as Encode does. none and a row have no value text
 // (T004): a row's text is Format's.
 func FormatValue(v any) (string, error) {
-	n, err := norm(v, nil, 1)
+	n, err := norm(v)
 	if err != nil {
 		return "", err
 	}
-	if t := typeName(n); t == "none" || t == "row" {
-		return "", &Error{Code: "T004", Offset: -1, Msg: fmt.Sprintf("a %s has no value text", t)}
+	switch n.(type) {
+	case nil, Row:
+		return "", fail("T004", "a %s has no value text", TypeName(n))
 	}
-	var b strings.Builder
-	writeValue(&b, n)
-	return b.String(), nil
+	return string(appendValue(nil, n)), nil
 }
 
-// TypeName returns the type name (ROW.t 5's text column) of a value
-// Decode gives or Encode takes, "" for one with no ROW type. It names
-// the type only: whether the value is in range is Encode's check.
-func TypeName(v any) string {
-	switch v.(type) {
-	case int, int8, int16, int32, uint, uint8, uint16, uint32, uint64:
-		return "int"
-	case float32:
-		return "f64"
-	case time.Duration:
-		return "dur"
-	case []any:
-		return "row"
+// String is the decimal's canonical text (ROW.t 6.5), its scale kept:
+// 90.00.
+func (d Decimal) String() string { return str(d) }
+
+// String is the date's canonical text: 2026-11-21.
+func (d Day) String() string { return str(d) }
+
+// String is the time's canonical text: 09:30:00.000.
+func (t TimeOfDay) String() string { return str(t) }
+
+// String is the duration's canonical text: 1h30m15.25s.
+func (d Duration) String() string { return str(d) }
+
+// str is FormatValue for a String method. A value outside its type has
+// no canonical text, and reads as Go writes it.
+func str(v any) string {
+	s, err := FormatValue(v)
+	if err != nil {
+		return fmt.Sprintf("%#v", v)
 	}
-	return typeName(v)
+	return s
 }
 
-func knownType(name string) bool {
-	switch name {
-	case "none", "bool", "int", "dec", "f64", "date", "utc", "time", "dur", "str", "bin", "row":
-		return true
-	}
-	return false
+// readers has every type name (ROW.t 5), and what reads its values'
+// text (6.5) in any spelling that is the same value; none and row have
+// no text.
+var readers = map[string]func(string) (any, *Error){
+	"none": nil,
+	"bool": readBool,
+	"int":  readInt,
+	"dec":  readDecimal,
+	"f64":  readFloat,
+	"date": readDate,
+	"utc":  readDatetime,
+	"time": readTime,
+	"dur":  readDuration,
+	"str":  readString,
+	"bin":  readBytes,
+	"row":  nil,
 }
 
-func parsePath(s string) ([]int, error) {
-	if s == "" {
-		return nil, fmt.Errorf("an empty path")
-	}
-	parts := strings.Split(s, ".")
-	if len(parts) > maxDepth {
-		return nil, fmt.Errorf("more than four positions")
-	}
-	out := make([]int, len(parts))
-	for k, p := range parts {
-		if p == "" {
-			return nil, fmt.Errorf("an empty position")
-		}
-		for i := 0; i < len(p); i++ {
-			if !isDigit(p[i]) {
-				return nil, fmt.Errorf("%q is not digits", p)
-			}
-		}
-		if len(p) > 1 && p[0] == '0' {
-			return nil, fmt.Errorf("a leading zero in %q", p)
-		}
-		n, err := strconv.Atoi(p)
-		if err != nil || n > maxInt {
-			return nil, fmt.Errorf("position %q too large", p)
-		}
-		out[k] = n
-	}
-	return out, nil
-}
-
-// assemble builds a row from its lines (ROW.t 6.1); a labelled row's
-// lines include its own, with no path (6.2).
-func assemble(lines []line, labelled bool) (Row, error) {
-	byPath := map[string]*line{}
-	for k := range lines {
-		l := &lines[k]
-		key := pathString(l.path)
-		if prev, ok := byPath[key]; ok {
-			return nil, lineErr("T005", l.num, l.path, "position given twice (also line %d)", prev.num)
-		}
-		byPath[key] = l
-	}
-	if _, ok := byPath[""]; labelled && !ok {
-		return nil, lineErr("T006", lines[0].num, nil, "row %q has no line of its own", lines[0].label)
-	}
-	// Every item's row has its line, a row line.
-	children := map[string][]*line{}
-	for k := range lines {
-		l := &lines[k]
-		if len(l.path) == 0 {
-			continue
-		}
-		parent := pathString(l.path[:len(l.path)-1])
-		if len(l.path) > 1 {
-			p, ok := byPath[parent]
-			if !ok {
-				return nil, lineErr("T006", l.num, l.path, "its row %s has no line", parent)
-			}
-			if !p.header {
-				return nil, lineErr("T006", l.num, l.path, "its row %s is not a row", parent)
-			}
-		}
-		children[parent] = append(children[parent], l)
-	}
-	var build func(key string, path []int) (Row, error)
-	build = func(key string, path []int) (Row, error) {
-		kids := children[key]
-		sort.Slice(kids, func(a, b int) bool { return kids[a].path[len(path)] < kids[b].path[len(path)] })
-		r := make(Row, len(kids))
-		for i, l := range kids {
-			if pos := l.path[len(path)]; pos != i {
-				missing := append(clonePath(path), i)
-				// at the line after the gap: a top-level row has no line of its own
-				return nil, lineErr("T005", l.num, missing, "position %s missing", pathString(missing))
-			}
-			if l.header {
-				sub, err := build(pathString(l.path), l.path)
-				if err != nil {
-					return nil, err
-				}
-				r[i] = sub
-			} else {
-				r[i] = l.value
-			}
-		}
-		return r, nil
-	}
-	return build("", nil)
-}
-
-// parseValue reads a value in any spelling its type reads as the same
-// value (ROW.t 6.5). Errors carry only the code and message; the
-// caller adds where.
-func parseValue(name, s string) (any, error) {
-	bad := func(format string, a ...any) error {
-		return &Error{Code: "T004", Offset: -1, Msg: fmt.Sprintf(format, a...)}
-	}
-	outside := func(code, format string, a ...any) error {
-		return &Error{Code: code, Offset: -1, Msg: fmt.Sprintf(format, a...)}
-	}
-	switch name {
-	case "bool":
-		switch s {
-		case "true":
-			return true, nil
-		case "false":
-			return false, nil
-		}
-		return nil, bad("%q is not a bool", s)
-	case "int":
-		sign, digits, ok := readSigned(s)
-		if !ok {
-			return nil, bad("%q is not an int", s)
-		}
-		n, ok := new(big.Int).SetString(sign+digits, 10)
-		if !ok {
-			return nil, bad("%q is not an int", s)
-		}
-		if !n.IsInt64() || n.Int64() > maxInt || n.Int64() < -maxInt {
-			return nil, outside("V001", "int %s outside ±(2^53-1)", s)
-		}
-		return n.Int64(), nil
-	case "dec":
-		return parseDecimal(s)
-	case "f64":
-		return parseFloat(s)
-	case "date":
-		day, n, ok, inRange := parseDate(s)
-		if !ok || n != len(s) {
-			return nil, bad("%q is not a date", s)
-		}
-		if !inRange {
-			return nil, outside("V004", "date %s outside 0001-01-01 to 9999-12-31", s)
-		}
-		return Day(day), nil
-	case "utc":
-		return parseDatetime(s)
-	case "time":
-		return parseTimeOfDay(s)
-	case "dur":
-		return parseDuration(s)
-	case "str":
-		v, n, err := unquote(s)
-		if err != nil {
-			return nil, bad("%v", err)
-		}
-		if n != len(s) {
-			return nil, bad("text after the string")
-		}
-		if !utf8.ValidString(v) {
-			return nil, outside("V008", "string not valid UTF-8")
-		}
-		return v, nil
-	case "bin":
-		if len(s) < 2 || s[0] != '0' || (s[1] != 'x' && s[1] != 'X') {
-			return nil, bad("%q does not start 0x", s)
-		}
-		h := s[2:]
-		if len(h)%2 != 0 {
-			return nil, bad("%q has an odd number of hex digits", s)
-		}
-		out := make([]byte, len(h)/2)
-		for i := range out {
-			hi, ok1 := hexVal(h[2*i])
-			lo, ok2 := hexVal(h[2*i+1])
-			if !ok1 || !ok2 {
-				return nil, bad("%q is not hex", s)
-			}
-			out[i] = hi<<4 | lo
-		}
-		return out, nil
-	}
-	return nil, bad("unknown type %q", name)
-}
-
-func hexVal(c byte) (byte, bool) {
+func parseValue(typ, text string) (any, *Error) {
+	reader, known := readers[typ]
 	switch {
-	case '0' <= c && c <= '9':
-		return c - '0', true
-	case 'a' <= c && c <= 'f':
-		return c - 'a' + 10, true
-	case 'A' <= c && c <= 'F':
-		return c - 'A' + 10, true
+	case !known:
+		return nil, fail("T003", "unknown type name %q", typ)
+	case reader == nil:
+		return nil, fail("T004", "a %s has no value text", typ)
+	case text == "":
+		return nil, fail("T004", "no value for %s", typ)
 	}
-	return 0, false
+	return reader(text)
 }
 
-// digitRun reads digits with single underscores between two digits,
-// from s[i]; it returns them without the underscores and the index
-// after the run. ok is false for an underscore not between digits.
-func digitRun(s string, i int) (digits string, j int, ok bool) {
-	var b strings.Builder
-	j = i
-	for j < len(s) {
-		c := s[j]
-		if isDigit(c) {
-			b.WriteByte(c)
-			j++
-			continue
-		}
-		if c == '_' {
-			if j == i || j+1 >= len(s) || !isDigit(s[j-1]) || !isDigit(s[j+1]) {
-				return "", j, false
-			}
-			j++
-			continue
-		}
-		break
+func readBool(s string) (any, *Error) {
+	if s != "true" && s != "false" {
+		return nil, fail("T004", "%q is not a bool", s)
 	}
-	return b.String(), j, true
+	return s == "true", nil
 }
 
-// readSigned reads an optional sign and a digit run that is all of s.
-func readSigned(s string) (sign, digits string, ok bool) {
-	i := 0
-	if i < len(s) && (s[i] == '+' || s[i] == '-') {
-		if s[i] == '-' {
-			sign = "-"
-		}
-		i++
+func readInt(s string) (any, *Error) {
+	sign, t := cutSign(s)
+	digits, rest, ok := cutDigits(t)
+	if !ok || digits == "" || rest != "" {
+		return nil, fail("T004", "%q is not an int", s)
 	}
-	digits, j, ok := digitRun(s, i)
-	if !ok || digits == "" || j != len(s) {
-		return "", "", false
-	}
-	return sign, digits, true
-}
-
-func parseDecimal(s string) (any, error) {
-	bad := &Error{Code: "T004", Offset: -1, Msg: fmt.Sprintf("%q is not a decimal", s)}
-	i := 0
-	sign := ""
-	if i < len(s) && (s[i] == '+' || s[i] == '-') {
-		if s[i] == '-' {
-			sign = "-"
-		}
-		i++
-	}
-	whole, j, ok := digitRun(s, i)
+	n, ok := parseInt53(sign + digits)
 	if !ok {
-		return nil, bad
+		return nil, fail("V001", "int %s outside ±(2^53-1)", s)
 	}
-	frac := ""
-	if j < len(s) && s[j] == '.' {
-		var k int
-		frac, k, ok = digitRun(s, j+1)
-		if !ok {
-			return nil, bad
-		}
-		j = k
-	}
-	if j != len(s) || whole+frac == "" {
-		return nil, bad
+	return n, nil
+}
+
+func readDecimal(s string) (any, *Error) {
+	sign, t := cutSign(s)
+	whole, frac, rest, ok := cutNumber(t)
+	if !ok || rest != "" {
+		return nil, fail("T004", "%q is not a decimal", s)
 	}
 	if len(frac) > maxScale {
-		return nil, &Error{Code: "V002", Offset: -1, Msg: fmt.Sprintf("decimal %s: scale %d above 15", s, len(frac))}
+		return nil, fail("V002", "decimal %s: scale %d above 15", s, len(frac))
 	}
-	n, _ := new(big.Int).SetString(sign+whole+frac, 10)
-	if !n.IsInt64() || n.Int64() > maxInt || n.Int64() < -maxInt {
-		return nil, &Error{Code: "V002", Offset: -1, Msg: fmt.Sprintf("decimal %s: mantissa outside ±(2^53-1)", s)}
+	m, ok := parseInt53(sign + whole + frac)
+	if !ok {
+		return nil, fail("V002", "decimal %s: mantissa outside ±(2^53-1)", s)
 	}
-	return Decimal{Mantissa: n.Int64(), Scale: len(frac)}, nil
+	return Decimal{Mantissa: m, Scale: len(frac)}, nil
 }
 
-func parseFloat(s string) (any, error) {
-	bad := &Error{Code: "T004", Offset: -1, Msg: fmt.Sprintf("%q is not a float", s)}
-	var b strings.Builder
-	i := 0
-	if i < len(s) && (s[i] == '+' || s[i] == '-') {
-		b.WriteByte(s[i])
-		i++
+func readFloat(s string) (any, *Error) {
+	sign, t := cutSign(s)
+	whole, frac, rest, ok := cutNumber(t)
+	exp := ""
+	if ok && rest != "" && (rest[0] == 'e' || rest[0] == 'E') {
+		exp, t = cutSign(rest[1:])
+		var digits string
+		digits, rest, ok = cutDigits(t)
+		ok = ok && digits != ""
+		exp = "e" + exp + digits
 	}
-	whole, j, ok := digitRun(s, i)
-	if !ok {
-		return nil, bad
+	if !ok || rest != "" {
+		return nil, fail("T004", "%q is not a float", s)
 	}
-	b.WriteString(whole)
-	frac := ""
-	if j < len(s) && s[j] == '.' {
-		frac, j, ok = digitRun(s, j+1)
-		if !ok {
-			return nil, bad
-		}
-		b.WriteByte('.')
-		b.WriteString(frac)
-	}
-	if whole+frac == "" {
-		return nil, bad
-	}
-	if j < len(s) && (s[j] == 'e' || s[j] == 'E') {
-		b.WriteByte('e')
-		j++
-		if j < len(s) && (s[j] == '+' || s[j] == '-') {
-			b.WriteByte(s[j])
-			j++
-		}
-		exp, k, ok := digitRun(s, j)
-		if !ok || exp == "" {
-			return nil, bad
-		}
-		b.WriteString(exp)
-		j = k
-	}
-	if j != len(s) {
-		return nil, bad
-	}
-	f, err := strconv.ParseFloat(b.String(), 64)
-	if err != nil && !math.IsInf(f, 0) && f != 0 {
-		return nil, bad
-	}
+	// its only error is one of range, with an infinity
+	f, _ := strconv.ParseFloat(sign+whole+"."+frac+exp, 64)
 	if math.IsInf(f, 0) || (f == 0 && math.Signbit(f)) {
-		return nil, &Error{Code: "V003", Offset: -1, Msg: fmt.Sprintf("float %s is infinite or -0", s)}
+		return nil, fail("V003", "float %s is infinite or -0", s)
 	}
 	return f, nil
 }
 
-// fixed reads exactly n digits at s[i:].
-func fixed(s string, i, n int) (int64, bool) {
-	if i+n > len(s) {
-		return 0, false
+func readDate(s string) (any, *Error) {
+	day, rest, ok := cutDate(s)
+	if !ok || rest != "" {
+		return nil, fail("T004", "%q is not a date", s)
 	}
-	var v int64
-	for k := i; k < i+n; k++ {
-		if !isDigit(s[k]) {
-			return 0, false
-		}
-		v = v*10 + int64(s[k]-'0')
+	if day < minDay || day > maxDay {
+		return nil, fail("V004", "date %s outside 0001-01-01 to 9999-12-31", s)
 	}
-	return v, true
+	return Day(day), nil
 }
 
-// parseDate reads the date YYYY-MM-DD at the start of s, a year of four
-// digits or more: its day, the length it took, ok if it is a date, and
-// inRange if within 0001 to 9999. Year 0 is a leap year, as the
-// proleptic calendar has it; a year past 99999 is far enough beyond to
-// stand as 100000.
-func parseDate(s string) (day int64, n int, ok, inRange bool) {
-	k := strings.IndexByte(s, '-')
-	if k < 4 || len(s) < k+6 || s[k+3] != '-' {
-		return 0, 0, false, false
+func readTime(s string) (any, *Error) {
+	c, rest, ok := cutClock(s)
+	if !ok || rest != "" || c.sec == 60 {
+		return nil, fail("T004", "%q is not a time", s)
 	}
-	y, ok1 := int64(100000), true
-	if k <= 5 {
-		y, ok1 = fixed(s, 0, k)
-	} else {
-		ok1 = strings.Trim(s[:k], "0123456789") == ""
+	if c.fine {
+		return nil, fail("V006", "time %s finer than a millisecond", s)
 	}
-	m, ok2 := fixed(s, k+1, 2)
-	d, ok3 := fixed(s, k+4, 2)
-	if !ok1 || !ok2 || !ok3 || m < 1 || m > 12 || d < 1 || d > daysIn(y, m) {
-		return 0, 0, false, false
-	}
-	return daysFromCivil(y, m, d), k + 6, true, y >= 1 && y <= 9999
+	return TimeOfDay(c.ms), nil
 }
 
-// clock reads HH:MM[:SS[.fff...]] at the start of s: the milliseconds,
-// whether a fraction finer than a millisecond was nonzero, the index
-// after it, and ok. seconds says whether seconds are required.
-func clock(s string, seconds bool) (ms int64, fine bool, j int, ok bool) {
-	h, ok1 := fixed(s, 0, 2)
-	if !ok1 || len(s) < 5 || s[2] != ':' {
-		return 0, false, 0, false
+func readDatetime(s string) (any, *Error) {
+	bad := func() (any, *Error) { return nil, fail("T004", "%q is not a datetime", s) }
+	day, rest, ok := cutDate(s)
+	if !ok || rest == "" || strings.IndexByte("Tt ", rest[0]) < 0 {
+		return bad()
 	}
-	mi, ok2 := fixed(s, 3, 2)
-	if !ok2 || h > 23 || mi > 59 {
-		return 0, false, 0, false
+	c, zone, ok := cutClock(rest[1:])
+	if !ok || c.sec < 0 {
+		return bad()
 	}
-	ms = (h*60 + mi) * 60000
-	j = 5
-	if j < len(s) && s[j] == ':' {
-		sec, ok3 := fixed(s, 6, 2)
-		if !ok3 || sec > 59 {
-			if ok3 && sec == 60 {
-				return 0, false, 8, false
-			}
-			return 0, false, 0, false
+	if c.sec == 60 {
+		return nil, fail("V005", "datetime %s: a leap second", s)
+	}
+	t := day*86400000 + c.ms
+	if zone != "Z" && zone != "z" {
+		h, m := two(zone, 1), two(zone, 4)
+		if len(zone) != 6 || zone[3] != ':' || h < 0 || h > 23 || m < 0 || m > 59 {
+			return bad()
 		}
-		ms += sec * 1000
-		j = 8
-		if j < len(s) && s[j] == '.' {
-			k := j + 1
-			for k < len(s) && isDigit(s[k]) {
-				k++
-			}
-			f := s[j+1 : k]
-			if f == "" {
-				return 0, false, 0, false
-			}
-			for len(f) < 3 {
-				f += "0"
-			}
-			v, _ := strconv.ParseInt(f[:3], 10, 64)
-			ms += v
-			fine = strings.Trim(f[3:], "0") != ""
-			j = k
+		switch zone[0] {
+		case '+':
+			t -= (h*60 + m) * 60000
+		case '-':
+			t += (h*60 + m) * 60000
+		default:
+			return bad()
 		}
-	} else if seconds {
-		return 0, false, 0, false
 	}
-	return ms, fine, j, true
-}
-
-func parseTimeOfDay(s string) (any, error) {
-	ms, fine, j, ok := clock(s, false)
-	if !ok || j != len(s) {
-		return nil, &Error{Code: "T004", Offset: -1, Msg: fmt.Sprintf("%q is not a time", s)}
-	}
-	if fine {
-		return nil, &Error{Code: "V006", Offset: -1, Msg: fmt.Sprintf("time %s finer than a millisecond", s)}
-	}
-	return TimeOfDay(ms), nil
-}
-
-func parseDatetime(s string) (any, error) {
-	bad := &Error{Code: "T004", Offset: -1, Msg: fmt.Sprintf("%q is not a datetime", s)}
-	day, n, ok, _ := parseDate(s)
-	if !ok || len(s) <= n || (s[n] != 'T' && s[n] != 't' && s[n] != ' ') {
-		return nil, bad
-	}
-	rest := s[n+1:]
-	ms, fine, j, ok := clock(rest, true)
-	if !ok {
-		if j == 8 {
-			return nil, &Error{Code: "V005", Offset: -1, Msg: fmt.Sprintf("datetime %s: a leap second", s)}
-		}
-		return nil, bad
-	}
-	zone := rest[j:]
-	var offset int64
-	switch {
-	case zone == "Z" || zone == "z":
-	case len(zone) == 6 && (zone[0] == '+' || zone[0] == '-') && zone[3] == ':':
-		oh, ok1 := fixed(zone, 1, 2)
-		om, ok2 := fixed(zone, 4, 2)
-		if !ok1 || !ok2 || oh > 23 || om > 59 {
-			return nil, bad
-		}
-		offset = (oh*60 + om) * 60000
-		if zone[0] == '-' {
-			offset = -offset
-		}
-	default:
-		return nil, bad
-	}
-	if fine {
-		return nil, &Error{Code: "V005", Offset: -1, Msg: fmt.Sprintf("datetime %s finer than a millisecond", s)}
+	if c.fine {
+		return nil, fail("V005", "datetime %s finer than a millisecond", s)
 	}
 	// in range by the instant, whatever the year written: an offset can
 	// carry 0000-12-31 into 0001
-	t := day*86400000 + ms - offset
 	if t < minDatetime || t > maxDatetime {
-		return nil, &Error{Code: "V005", Offset: -1, Msg: fmt.Sprintf("datetime %s outside 0001 to 9999", s)}
+		return nil, fail("V005", "datetime %s outside 0001 to 9999", s)
 	}
 	return time.UnixMilli(t).UTC(), nil
 }
 
-// parseDuration reads parts h, m, s and ms, in that order, each once,
-// each a number that may have a fraction, the total whole milliseconds.
-func parseDuration(s string) (any, error) {
-	bad := &Error{Code: "T004", Offset: -1, Msg: fmt.Sprintf("%q is not a duration", s)}
-	i := 0
-	neg := false
-	if i < len(s) && s[i] == '-' {
-		neg = true
-		i++
-	}
+// readDuration reads parts h, m, s and ms, in that order, each once,
+// each a number, whose fraction must come to whole milliseconds.
+func readDuration(s string) (any, *Error) {
 	units := []struct {
 		name string
 		ms   int64
 	}{{"h", 3600000}, {"m", 60000}, {"s", 1000}, {"ms", 1}}
-	total := new(big.Rat)
-	next := 0
-	parts := 0
-	for i < len(s) {
-		whole, j, ok := digitRun(s, i)
-		if !ok {
-			return nil, bad
+	t, negative := strings.CutPrefix(s, "-")
+	total, fine := int64(0), false
+	for more := true; more; more = t != "" {
+		whole, frac, rest, ok := cutNumber(t)
+		t = strings.TrimLeft(rest, "hms")
+		unit := rest[:len(rest)-len(t)]
+		for len(units) > 0 && units[0].name != unit {
+			units = units[1:]
 		}
-		frac := ""
-		if j < len(s) && s[j] == '.' {
-			frac, j, ok = digitRun(s, j+1)
-			if !ok {
-				return nil, bad
-			}
+		if !ok || len(units) == 0 {
+			return nil, fail("T004", "%q is not a duration", s)
 		}
-		if whole+frac == "" {
-			return nil, bad
-		}
-		k := j
-		for k < len(s) && 'a' <= s[k] && s[k] <= 'z' {
-			k++
-		}
-		unit := s[j:k]
-		u := -1
-		for n := next; n < len(units); n++ {
-			if units[n].name == unit {
-				u = n
-				break
-			}
-		}
-		if u < 0 {
-			return nil, bad
-		}
-		next = u + 1
-		num, ok := new(big.Rat).SetString(whole + "." + frac + "0")
-		if !ok {
-			return nil, bad
-		}
-		total.Add(total, num.Mul(num, new(big.Rat).SetInt64(units[u].ms)))
-		parts++
-		i = k
+		ms := units[0].ms
+		units = units[1:]
+		n, _ := strconv.ParseInt("0"+whole, 10, 64) // the greatest int64 when past it
+		total += min(n, maxInt/ms+1) * ms           // past maxInt when n is, and no further
+		// An hour is 2^7 x 3^2 x 5^5 ms: seven digits hold any fraction of
+		// it that is whole milliseconds, and so any of the other units.
+		seven, _ := strconv.ParseInt((frac + "0000000")[:7], 10, 64)
+		total += seven * ms / 1e7
+		fine = fine || seven*ms%1e7 != 0 || len(strings.TrimRight(frac, "0")) > 7
 	}
-	if parts == 0 {
-		return nil, bad
+	if fine {
+		return nil, fail("V007", "duration %s finer than a millisecond", s)
 	}
-	if !total.IsInt() {
-		return nil, &Error{Code: "V007", Offset: -1, Msg: fmt.Sprintf("duration %s finer than a millisecond", s)}
+	if total > maxInt {
+		return nil, fail("V007", "duration %s outside ±(2^53-1) ms", s)
 	}
-	n := total.Num()
-	if neg {
-		n.Neg(n)
+	if negative {
+		total = -total
 	}
-	if !n.IsInt64() || n.Int64() > maxInt || n.Int64() < -maxInt {
-		return nil, &Error{Code: "V007", Offset: -1, Msg: fmt.Sprintf("duration %s outside ±(2^53-1) ms", s)}
-	}
-	return Duration(n.Int64()), nil
+	return Duration(total), nil
 }
 
-// unquote reads a JSON string at the start of s and returns it and the
-// bytes it took.
-func unquote(s string) (string, int, error) {
-	if s == "" || s[0] != '"' {
-		return "", 0, fmt.Errorf("no opening quote")
+func readString(s string) (any, *Error) {
+	v, rest, msg := unquote(s)
+	if msg == "" && rest != "" {
+		msg = "text after the string"
 	}
-	var b strings.Builder
-	i := 1
-	for i < len(s) {
-		c := s[i]
+	if msg != "" {
+		return nil, fail("T004", "%s", msg)
+	}
+	if !utf8.ValidString(v) {
+		return nil, fail("V008", "string not valid UTF-8")
+	}
+	return strings.Clone(v), nil // not a part of the text, which it would keep
+}
+
+func readBytes(s string) (any, *Error) {
+	if !strings.HasPrefix(s, "0x") && !strings.HasPrefix(s, "0X") {
+		return nil, fail("T004", "%q does not start 0x", s)
+	}
+	b, err := hex.DecodeString(s[2:])
+	if err != nil {
+		return nil, fail("T004", "%q is not two hex digits a byte", s)
+	}
+	return b, nil
+}
+
+// The cut functions read something off the front of s and return it with
+// what follows.
+
+func cutSign(s string) (sign, rest string) {
+	if rest, ok := strings.CutPrefix(s, "-"); ok {
+		return "-", rest
+	}
+	return "", strings.TrimPrefix(s, "+")
+}
+
+// cutDigits cuts a run of digits, perhaps none, without the underscores
+// in it; ok is false if one does not stand alone between two digits.
+func cutDigits(s string) (digits, rest string, ok bool) {
+	i := 0
+	for i < len(s) && (isDigit(s[i]) || s[i] == '_') {
+		i++
+	}
+	digits, rest = s[:i], s[i:]
+	if !strings.Contains(digits, "_") {
+		return digits, rest, true
+	}
+	ok = digits[0] != '_' && digits[i-1] != '_' && !strings.Contains(digits, "__")
+	return strings.ReplaceAll(digits, "_", ""), rest, ok
+}
+
+// cutNumber cuts digits, a point and digits: one run at least.
+func cutNumber(s string) (whole, frac, rest string, ok bool) {
+	whole, rest, ok = cutDigits(s)
+	if ok && strings.HasPrefix(rest, ".") {
+		frac, rest, ok = cutDigits(rest[1:])
+	}
+	return whole, frac, rest, ok && whole+frac != ""
+}
+
+// parseInt53 reads digits, perhaps a minus before them, as an integer
+// within ±(2^53-1).
+func parseInt53(s string) (int64, bool) {
+	n, err := strconv.ParseInt(s, 10, 64)
+	return n, err == nil && n >= -maxInt && n <= maxInt
+}
+
+// cutDate cuts YYYY-MM-DD, a year of four digits, or more with no zero
+// first, and returns its day. A year past 99999 is far enough beyond a
+// date's range to stand as 100000.
+func cutDate(s string) (day int64, rest string, ok bool) {
+	k := strings.IndexByte(s, '-')
+	if k < 4 || strings.Trim(s[:k], "0123456789") != "" || k > 4 && s[0] == '0' || len(s) < k+6 || s[k+3] != '-' {
+		return 0, "", false
+	}
+	y := 100000
+	if k <= 5 {
+		y, _ = strconv.Atoi(s[:k])
+	}
+	m, d := two(s, k+1), two(s, k+4)
+	// a day or month there is none of comes back as another
+	t := time.Date(y, time.Month(m), int(d), 0, 0, 0, 0, time.UTC)
+	return t.Unix() / 86400, s[k+6:], int64(t.Month()) == m && int64(t.Day()) == d
+}
+
+// clock is a time of day as written: its milliseconds, its seconds or -1
+// if it has none, and whether it is finer than a millisecond.
+type clock struct {
+	ms, sec int64
+	fine    bool
+}
+
+// cutClock cuts HH:MM[:SS[.fff...]], up to the leap second 23:59:60.
+func cutClock(s string) (c clock, rest string, ok bool) {
+	h, m := two(s, 0), two(s, 3)
+	if h < 0 || h > 23 || m < 0 || m > 59 || s[2] != ':' {
+		return c, "", false
+	}
+	c.ms, c.sec = (h*60+m)*60000, -1
+	rest = s[5:]
+	if !strings.HasPrefix(rest, ":") {
+		return c, rest, true
+	}
+	c.sec = two(rest, 1)
+	if c.sec < 0 || c.sec > 60 {
+		return c, "", false
+	}
+	c.ms += c.sec * 1000
+	rest = rest[3:]
+	if !strings.HasPrefix(rest, ".") {
+		return c, rest, true
+	}
+	f := rest[1:]
+	rest = strings.TrimLeft(f, "0123456789")
+	f = f[:len(f)-len(rest)]
+	if f == "" {
+		return c, "", false
+	}
+	ms, _ := strconv.ParseInt((f + "00")[:3], 10, 64)
+	c.ms += ms
+	c.fine = len(strings.TrimRight(f, "0")) > 3
+	return c, rest, true
+}
+
+// two is the two digits at s[i:], or -1.
+func two(s string, i int) int64 {
+	if len(s) < i+2 || !isDigit(s[i]) || !isDigit(s[i+1]) {
+		return -1
+	}
+	return int64(s[i]-'0')*10 + int64(s[i+1]-'0')
+}
+
+func isDigit(c byte) bool { return '0' <= c && c <= '9' }
+
+// unquote cuts a JSON string, and returns its value, a part of s when
+// nothing in it is escaped, or what is wrong with it. A surrogate escaped
+// alone is no character: it comes out as invalid UTF-8.
+func unquote(s string) (v, rest, msg string) {
+	if s[0] != '"' {
+		return "", "", "no opening quote"
+	}
+	s = s[1:]
+	if n := plain(s); n < len(s) && s[n] == '"' {
+		return s[:n], s[n+1:], ""
+	}
+	var b []byte
+	for {
+		n := plain(s)
+		b = append(b, s[:n]...)
+		if n == len(s) {
+			return "", "", "no closing quote"
+		}
+		c := s[n]
+		s = s[n+1:]
 		switch {
 		case c == '"':
-			return b.String(), i + 1, nil
-		case c < 0x20:
-			return "", 0, fmt.Errorf("a raw control character in a string")
+			return string(b), s, ""
 		case c != '\\':
-			b.WriteByte(c)
-			i++
+			return "", "", "a raw control character in a string"
+		case s == "":
+			return "", "", "a string ends in a backslash"
+		}
+		if k := strings.IndexByte(escapes, s[0]); k >= 0 {
+			b, s = append(b, escaped[k]), s[1:]
 			continue
 		}
-		if i+1 >= len(s) {
-			return "", 0, fmt.Errorf("a string ends in a backslash")
+		if s[0] != 'u' {
+			r, _ := utf8.DecodeRuneInString(s)
+			return "", "", `an unknown escape \` + string(r)
 		}
-		e := s[i+1]
-		i += 2
-		switch e {
-		case '"', '\\', '/':
-			b.WriteByte(e)
-		case 'b':
-			b.WriteByte('\b')
-		case 'f':
-			b.WriteByte('\f')
-		case 'n':
-			b.WriteByte('\n')
-		case 'r':
-			b.WriteByte('\r')
-		case 't':
-			b.WriteByte('\t')
-		case 'u':
-			r, ok := hex4(s, i)
-			if !ok {
-				return "", 0, fmt.Errorf("a broken \\u escape")
-			}
-			i += 4
-			if utf16.IsSurrogate(r) {
-				if r < 0xDC00 && i+6 <= len(s) && s[i] == '\\' && s[i+1] == 'u' {
-					if r2, ok := hex4(s, i+2); ok && r2 >= 0xDC00 && r2 <= 0xDFFF {
-						b.WriteRune(utf16.DecodeRune(r, r2))
-						i += 6
-						continue
-					}
-				}
-				// A lone surrogate is no character: invalid UTF-8.
-				b.WriteString("\xed\xa0\x80")
+		r, ok := unit(s)
+		if !ok {
+			return "", "", `a broken \u escape`
+		}
+		s = s[5:]
+		if !utf16.IsSurrogate(r) {
+			b = utf8.AppendRune(b, r)
+			continue
+		}
+		if low, ok := unit(strings.TrimPrefix(s, `\`)); ok && s[0] == '\\' {
+			if p := utf16.DecodeRune(r, low); p != unicode.ReplacementChar {
+				b, s = utf8.AppendRune(b, p), s[6:]
 				continue
 			}
-			b.WriteRune(r)
-		default:
-			return "", 0, fmt.Errorf("an unknown escape \\%c", e)
 		}
+		b = append(b, 0xED, 0xA0, 0x80)
 	}
-	return "", 0, fmt.Errorf("no closing quote")
 }
 
-func hex4(s string, i int) (rune, bool) {
-	if i+4 > len(s) {
+// unit reads the UTF-16 unit that uXXXX at the start of s escapes.
+func unit(s string) (rune, bool) {
+	if len(s) < 5 || s[0] != 'u' {
 		return 0, false
 	}
-	var r rune
-	for k := i; k < i+4; k++ {
-		v, ok := hexVal(s[k])
-		if !ok {
-			return 0, false
-		}
-		r = r<<4 | rune(v)
-	}
-	return r, true
+	n, err := strconv.ParseUint(s[1:5], 16, 16)
+	return rune(n), err == nil
 }

@@ -48,6 +48,9 @@ lenient = [
     ("0: dur = 1.5h\n", "0: dur = 1h30m\n"),
     ("0: dur = 1h90m\n", "0: dur = 2h30m\n"),
     ("0: dur = 1_000ms\n", "0: dur = 1s\n"),
+    ("0: dur = 1.50h0.5s\n", "0: dur = 1h30m0.5s\n"),
+    ("0: dur = 0.00000250h\n", "0: dur = 0.009s\n"),  # the most digits a whole fraction has
+    ("0: dur = -9007199254740991ms\n", "0: dur = -2501999792h59m0.991s\n"),
     ("0: dur = -0s\n", "0: dur = 0s\n"),
     ('0: str = "\\u00e9\\u00E9\\/"\n', '0: str = "éé/"\n'),
     ('0: str = "\\ud83d\\ude00"\n', '0: str = "\U0001F600"\n'),
@@ -58,6 +61,8 @@ lenient = [
      "0: row\n" + "".join(f"0.{i}: int = {i}\n" for i in range(11))),
     # in range by the instant, whatever the year written (ROW.t 7)
     ("0: utc = 0000-12-31T23:30:00-01:00\n", "0: utc = 0001-01-01T00:30:00.000Z\n"),
+    # lines ended as Windows ends them (ROW.t 6.4)
+    ('0: row\r\n\r\n0.0: str = "a" \r\n1: int = 7\r', '0: row\n0.0: str = "a"\n1: int = 7\n'),
 ]
 bad_binary = [
     ("", "R001", ""),
@@ -78,13 +83,19 @@ bad_binary = [
     (one(0xC7, bij(86400000)), "V006", "0"),
     (one(0xC8, bij(zz(M + 1))), "V007", "0"),
     ("0101ff", "V008", "0"),
+    # a count or a length past any row's: the bytes end first
+    ("ffffffffffffff7f", "R001", "0"),
+    ("01cbffffffffffffff7f", "R001", "0.0"),
+    ("01c9ffffffffffffff7f", "R001", "0"),
 ]
 bad_text = [
     ('0 str = "a"\n', "T001", "", 1),
     ("01: int = 1\n", "T002", "", 1),
     ("0.0.0.0.0: int = 1\n", "T002", "", 1),
     ('0: strg = "a"\n', "T003", "0", 1),
+    ("0: Int = 1\n", "T003", "0", 1),
     ("0: int = abc\n", "T004", "0", 1),
+    ('0: str = "a\rb"\n', "T004", "0", 1),  # a carriage return but at the line's end
     ("0: date = 2026-02-30\n", "T004", "0", 1),
     ("0: date = 2026_11_21\n", "T004", "0", 1),
     ("0: none = 1\n", "T004", "0", 1),
@@ -102,11 +113,17 @@ bad_text = [
     ("0: date = 0000-02-29\n", "V004", "0", 1),  # year 0 is a leap year
     ("0: date = 10000-01-01\n", "V004", "0", 1),  # a date, outside the type (ROW.t 7)
     ("0: date = 0000-02-30\n", "T004", "0", 1),
+    ("0: date = 02026-11-21\n", "T004", "0", 1),  # a fifth digit is no leading zero
+    ("0: utc = 02026-11-21T09:30:00Z\n", "T004", "0", 1),
     ("0: utc = 9999-12-31T23:30:00-02:00\n", "V005", "0", 1),
     ("0: utc = 2026-06-30T23:59:60Z\n", "V005", "0", 1),
     ("0: utc = 2026-11-21T09:30:00.0001Z\n", "V005", "0", 1),
     ("0: time = 09:30:00.0005\n", "V006", "0", 1),
     ("0: dur = 0.5ms\n", "V007", "0", 1),
+    ("0: dur = 0.0000005h0.2ms\n", "V007", "0", 1),  # 1.8 ms and 0.2: each part whole, not their sum
+    ("0: dur = 0.00000025h\n", "V007", "0", 1),
+    ("0: dur = 2501999792h59m0.992s\n", "V007", "0", 1),
+    ("0: dur = 99999999999999999999h\n", "V007", "0", 1),
     ('0: str = "\\ud800"\n', "V008", "0", 1),
     ("0: row\n0.0: row\n0.0.0: row\n0.0.0.0: row\n", "R005", "0.0.0.0", 4),
 ]

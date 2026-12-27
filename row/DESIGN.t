@@ -397,31 +397,38 @@ text (sort -n, awk, JavaScript's Number) stop at the first underscore, so an
 export is read through ROW, not picked apart by them.
 
 Input accepts what an editor plausibly types for the same value and nothing that
-could be another value. A datetime with an offset is read as the instant it
-names, converted to UTC, since an offset spells the same instant; a leap second
-is refused, the type having none. A duration may be written in whatever parts
-are handy (90m, 1500ms, 1.5h), each part's decimals accepted only when the total
-is whole milliseconds, so leniency never rounds. Durations have no days: a
-calendar day is not always 24 hours, and an exact duration that said d would
-invite the mistake. -0 is 0 for an int, but an error for a float, whose -0 is a
-value of its own that ROW refuses; the two follow their types. Floats are the
-one input that rounds, as every float reader does: decimal digits generally have
-no exact binary64 value, and taking the nearest is reading, not altering.
+could be another value. That includes how the editor ends its lines: an export
+opened and saved on Windows comes back with CR LF, every line of it, and
+refusing it named a type nobody had written ("row" and a carriage return). A
+datetime with an offset is read as the instant it names, converted to UTC, since
+an offset spells the same instant; a leap second is refused, the type having
+none. A duration may be written in whatever parts are handy (90m, 1500ms, 1.5h),
+each part's decimals accepted only when the part is whole milliseconds by
+itself, so leniency never rounds. The sum was the test until 2026-12-27: it let
+in 0.0000005h0.2ms, which nobody writes, and to be exact needed numbers of any
+size, in both languages, for a time that grew with the square of the digits. A
+part by itself needs seven digits, the most a fraction of an hour can have and
+be whole. Durations have no days: a calendar day is not always 24 hours, and an
+exact duration that said d would invite the mistake. -0 is 0 for an int, but an
+error for a float, whose -0 is a value of its own that ROW refuses; the two
+follow their types. Floats are the one input that rounds, as every float reader
+does: decimal digits generally have no exact binary64 value, and taking the
+nearest is reading, not altering.
 
 No comments, as in FACT: what an export needs to say about itself goes beside
 it.
 
 # Errors
 
-Three families: R for bytes, T for text, V for values (a fourth, S for a row's
-shape, went with the reader; see No reader). A value outside its type is one
-error wherever it is met -- in bytes, in text, in a program's value being
-encoded -- which is REFUSE, NEVER TRUNCATE made concrete: one list of value
-errors, not one per reader and writer. A text that reads but lies outside its
-type is a V error, not a T one, so 2026-02-30 (no date) and 10000-01-01 (a date
-ROW does not hold) are told apart. Precision is a range: a nanosecond time.Time
-fails V005 rather than rounding. Ranges and precision share a code per type, the
-type being what the reader needs to know.
+Four families: R for bytes, T for text, V for values, and S for a valid row that
+is not of the shape a program scans it into (see Scan, not a reader). A value
+outside its type is one error wherever it is met -- in bytes, in text, in a
+program's value being encoded -- which is REFUSE, NEVER TRUNCATE made concrete:
+one list of value errors, not one per reader and writer. A text that reads but
+lies outside its type is a V error, not a T one, so 2026-02-30 (no date) and
+10000-01-01 (a date ROW does not hold) are told apart. Precision is a range: a
+nanosecond time.Time fails V005 rather than rounding. Ranges and precision share
+a code per type, the type being what the reader needs to know.
 
 There is no error for a non-canonical spelling: input is lenient, and a tool may
 warn that a text is valid but not canonical (as FACT's W002), without a code
@@ -449,15 +456,47 @@ text has its own pair of functions, because "" is a label and must not mean "no
 labels". The JavaScript source is JS() string, as lz4s has it: one convention. A
 binary sequence reader (rows laid end to end) waits for a consumer.
 
-## No reader
+A value prints as its canonical text (String, toString): a row on a terminal or
+in a log is read by a person, to whom {9000 2} and 20778 say nothing.
+
+One pass checks and writes. A value has one check of its type (norm in Go, check
+in JavaScript), the same for a program's value and a decoded one, and a row one
+walk, which Encode and Format both give their own writing to. What finds a fault
+says only what is wrong; the one place that knows where it stands adds the path
+and the offset or the line. The calendar is the platform's, time.Time and Date,
+both proleptic Gregorian: every day of the range was compared with the
+arithmetic that stood here before.
+
+row.js runs on the older iPhones the apps are used on, so it has no syntax they
+lack: a module that does not parse is a blank page (a regexp lookbehind did it
+to v1). Nor has it a BigInt: a varint's last byte and what precedes it are both
+numbers JavaScript holds exactly, where their sum may not be, and digits past
+2^53-1 read as a number past it, inexact but out of range all the same.
+
+## Scan, not a reader
 
 A sequential reader (typed reads in order, sticky errors in Go, S001-S003 for
 shape) was built from iou's and raid's hand-written record readers and removed
 the same day, used by none. Whether a valid row has the shape a program expects
 is the program's question, and a records dialect answers it whole: REC
 (repani.com/rec) reads a row by its record type, with the checks a shape reader
-cannot say (a scale per currency, sharers, an edit's replacement). A row is read
-as the []any or Array it decodes to, and written as a literal.
+cannot say (a scale per currency, sharers, an edit's replacement).
+
+Five weeks on, the code that reads rows without REC had its shape checks written
+by hand: parea's requests, by a function of its own with a letter for each type;
+kv's state file and raid's records, by some seventy type assertions, one of them
+past the end of a row it had only checked for two items. Types and a count are
+all those check. Scan is that and no more, in the form Go programs know from
+database/sql: a variable for each item, its type the one asked for. Nothing
+sticks and nothing is peeked at; an item of several types is an any, a repeating
+group a loop over its row.
+
+A none goes only into a pointer (or an any), never into a string as "" or bytes
+as nil: parea's record request deletes a key by empty bytes, and a none taken
+for them would delete one by mistake. The codes are the reader's, and mean what
+they did. JavaScript needs no Scan: an Array destructures, and what is wrong
+with an item's type shows where it is used. A row is written as a literal in
+both.
 
 # Ledger
 
@@ -486,6 +525,13 @@ as the []any or Array it decodes to, and written as a literal.
 2026-11-22 | The reader removed, used by none: shape is a records dialect's (REC), not ROW's; S001-S003 retired with it, and the error families are three.
 2026-11-26 | ParseLabeled gives each row the line of its own line (Labeled.Line, line): a rec check of a .row file must name the line of a row its schema refuses. An API addition; the text and the vectors are unchanged.
 2026-12-27 | row fmt -w writes the file a symbolic link names, and the link stays one (durable.SaveFile, which was pica's).
+2026-12-27 | Scan, in Go alone: a row's items to variables, types and count checked, none only to a pointer; S001-S003 back with it, their meaning unchanged.
+2026-12-27 | Input takes a carriage return at a line's end (CR LF); output never writes one.
+2026-12-27 | Decimal, Day, TimeOfDay and Duration print as their canonical text (String; toString, a Float's too).
+2026-12-27 | row check and row fmt take several files, and stdin.
+2026-12-27 | Each part of a duration's text is whole milliseconds by itself, not their sum alone (0.0000005h0.2ms is V007): no reader needs big numbers.
+2026-12-27 | FormatValue refuses a row at once (T004), and no longer checks what it holds first.
+2026-12-27 | A year of more than four digits begins with no zero: 02026-11-21 read as 2026 while 002026-11-21 was refused. A count past the bytes is R001 whatever its size, as a length is; past 2^53-1 it was V001. An upper-case type name is T003, unknown, not T001. None had a vector; each has one now.
 .end
 .width 72
 .cols 1
