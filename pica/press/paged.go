@@ -9,11 +9,13 @@ package press
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
 	"repani.com/pica"
 	"repani.com/pica/pdf"
+	"repani.com/typeset/wrap"
 )
 
 // Writer identity constants (points). These are the press's
@@ -25,6 +27,8 @@ const (
 	lineSpacing     = 1.25 // line height in ems, short measures
 	lineSpacingWide = 1.35 // line height in ems, long measures
 	minPs           = 4.5  // readability floor for the derived body size
+	titleMin        = 18.0 // a title goes no smaller to stay on one line
+	titleLead       = 1.2  // line pitch of a title or byline that turns over, in ems
 )
 
 // pageMargin derives the margin from the declared column count, the
@@ -99,6 +103,14 @@ func (s *sheet) headerRight() float64 {
 	return r
 }
 
+// titleSize is the size the title sets at: the largest up to most that
+// holds it on one line of w points, but no smaller than a section
+// heading, or titleMin where that is less; a longer title turns over.
+func (s *sheet) titleSize(most, w float64) float64 {
+	least := min(titleMin, s.t.ps*roleScale(roleDisplay))
+	return max(least, min(most, w/pdf.Width(s.doc.Title, s.titleFont, 1)))
+}
+
 // presentation is what distinguishes the default presentation from the report
 // under the paged driver.
 type presentation struct {
@@ -146,7 +158,7 @@ func paged(doc *pica.Doc, pres presentation) ([]byte, error) {
 	linesFirst := int((colTopFirst - colBottom) / t.lineH)
 	linesRest := int((colTopRest - colBottom) / t.lineH)
 	if linesFirst < 2*minKeep+2 {
-		return nil, fmt.Errorf("page too small for %s at %.1fpt", pres.what, t.ps)
+		return nil, fmt.Errorf("page too small for %s at %.1fpt under the title", pres.what, t.ps)
 	}
 
 	blocks, err := compose(doc, t)
@@ -225,13 +237,33 @@ func finish(pdoc *pdf.Doc) ([]byte, error) {
 	return pdoc.Bytes(), nil
 }
 
-// centered draws text centred on a page pageW wide at baseline y, in
-// face f at size pt and the given gray level (black restored after).
-func centered(p *pdf.Page, pageW, y, pt float64, f pdf.Font, gray float64, text string) {
+// folded sets a title or a byline on a measure of w points in face f at
+// size pt: as it was typed when it fits, else turned over between words.
+func folded(text string, f pdf.Font, pt, w float64) []string {
+	m, units := pdf.Measure(f), int(math.Round(w*1000/pt))
+	if m.Width(text) <= units {
+		return []string{text}
+	}
+	return wrap.Flatten(wrap.Ragged(text, units, m))
+}
+
+// centered draws lines centred on a page pageW wide, the first at
+// baseline y and each titleLead ems under the one before, in face f at
+// size pt and the given gray level (black restored after).
+func centered(p *pdf.Page, pageW, y, pt float64, f pdf.Font, gray float64, lines ...string) {
 	p.SetFont(f, pt)
 	p.Gray(gray)
-	p.Text((pageW-pdf.Width(text, f, pt))/2, y, text)
+	for i, ln := range lines {
+		p.Text((pageW-pdf.Width(ln, f, pt))/2, y-float64(i)*pt*titleLead, ln)
+	}
 	p.Gray(0)
+}
+
+// footer draws the one line of the bottom margin, smaller when a long
+// rights notice would run past the type area's w points.
+func footer(p *pdf.Page, pageW, w, y, pt float64, f pdf.Font, gray float64, text string) {
+	pt *= min(1, w/pdf.Width(text, f, pt))
+	centered(p, pageW, y, pt, f, gray, text)
 }
 
 // pageOf is the footer of page pg (0-based) of total: "Page N of M",

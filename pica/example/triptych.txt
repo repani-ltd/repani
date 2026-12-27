@@ -1,5 +1,6 @@
 The Pica Triptych
-by the pica engine -- 24 July 20
+by the pica engine -- 24
+July 2026
 
 # Three columns, one argument
 

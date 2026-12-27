@@ -148,3 +148,69 @@ func seq(prefix string, n int) string {
 	}
 	return strings.Join(words, " ")
 }
+
+// TestNothingIsCut: whatever is longer than its line -- a title, a
+// byline, a rights notice, a heading, a label, an attribution, a link, a
+// verbatim line -- turns over, every word of it, inside the margins.
+func TestNothingIsCut(t *testing.T) {
+	src := strings.Join([]string{
+		seq("ti", 25), ".by " + seq("by", 25), ".rights " + seq("ri", 30), "",
+		"# " + seq("ha", 20), "", "## " + seq("hb", 20), "", seq("pa", 30), "",
+		".quote", seq("qu", 20), ".attrib " + seq("at", 20), ".end", "",
+		".item " + seq("it", 20), "",
+		".term " + seq("la", 20), seq("te", 20), "",
+		".link https://example.com/" + strings.ReplaceAll(seq("ur", 20), " ", "/") + " " + seq("li", 20), "",
+		".pre", seq("pr", 30), "    " + seq("in", 30), strings.ReplaceAll(seq("un", 30), " ", ""), ".end", "",
+		".fmt 9L 9N *P", "^He01 | He02 | " + seq("hc", 9), "Alpha | 1,234.56 | " + seq("ce", 20), ".end", "",
+		".width 40", "",
+	}, "\n")
+	for _, layout := range []string{"flow", "report", "form"} {
+		for _, font := range []string{"mono", "sans"} {
+			doc, err := pica.Parse(src + ".layout " + layout + "\n.font " + font + "\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := PDF(doc, true)
+			if err != nil {
+				t.Fatalf("%s, %s: %v", layout, font, err)
+			}
+			margin := reportMargin
+			if layout == "form" {
+				margin = formMargin
+			}
+			w, _ := pdf.PageA4.Dimensions()
+			var text strings.Builder
+			for _, r := range drawn(t, out) {
+				// A hyphen hangs a little outside a justified line.
+				if r.x < margin-0.1 || r.x+r.w > w-margin+3 || r.y < 10 {
+					t.Errorf("%s, %s: %q runs from %.1f to %.1f at %.1f", layout, font, r.text, r.x, r.x+r.w, r.y)
+				}
+				text.WriteString(r.text)
+			}
+			page := strings.NewReplacer(" ", "", "⏎", "").Replace(text.String())
+			for _, w := range regexp.MustCompile(`[a-z]{2}\d\d`).FindAllString(src, -1) {
+				if !strings.Contains(page, w) {
+					t.Errorf("%s, %s: %q is not on the page", layout, font, w)
+				}
+			}
+		}
+	}
+	// The text page holds to its width too, but for the link's line,
+	// which a client reads.
+	doc, err := pica.Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := doc.Text()
+	for _, ln := range strings.Split(page, "\n") {
+		if n := len([]rune(ln)); n > 40 && !strings.HasPrefix(ln, ".link ") {
+			t.Errorf("text line of %d: %q", n, ln)
+		}
+	}
+	page = strings.NewReplacer("⏎\n", "", "\n", "", " ", "").Replace(page)
+	for _, w := range regexp.MustCompile(`[a-z]{2}\d\d`).FindAllString(src, -1) {
+		if !strings.Contains(page, w) {
+			t.Errorf("text: %q is not on the page", w)
+		}
+	}
+}

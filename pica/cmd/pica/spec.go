@@ -7,6 +7,7 @@ package main
 
 import (
 	"fmt"
+	"unicode/utf8"
 
 	"repani.com/pica"
 )
@@ -32,6 +33,16 @@ func checkCmd(args []string) int {
 	doc, rc := loadDoc("check", newFlags("check"), args)
 	if doc == nil {
 		return rc
+	}
+	// A verbatim line longer than the page is no error, for it turns
+	// over, but its author may rather break it.
+	for _, b := range doc.Blocks {
+		for i, ln := range b.Lines {
+			if n := utf8.RuneCountInString(ln); n > doc.Trailer.Width {
+				fmt.Fprintf(stderr, "pica check: line %d: a verbatim line of %d characters turns over at .width %d\n",
+					b.Line+1+i, n, doc.Trailer.Width)
+			}
+		}
 	}
 	return 0
 }

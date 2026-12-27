@@ -598,22 +598,50 @@ func TestText_TableNotesAndTotalsOrder(t *testing.T) {
 	}
 }
 
-func TestAttribLine(t *testing.T) {
-	// The attribution right-aligns to the quote's right margin and
-	// truncates to the quote measure (width - 2*QuoteIndent).
+func TestAttribLines(t *testing.T) {
+	// The attribution right-aligns to the quote's right margin on the
+	// quote's measure (width - 2*QuoteIndent), turned over when it is
+	// longer.
 	tests := []struct {
 		attrib string
 		width  int
 		want   string
 	}{
 		{"Aesop", 20, "          -- Aesop"},
-		{"Somebody Very Long-Winded", 16, "  -- Somebody "},
+		{"Somebody Very Long-Winded", 16, "   -- Somebody|          Very|   Long-Winded"},
 		{"", 10, "     -- "},
 	}
 	for _, tc := range tests {
-		if got := attribLine(tc.attrib, tc.width); got != tc.want {
-			t.Errorf("AttribLine(%q, %d) = %q, want %q", tc.attrib, tc.width, got, tc.want)
+		if got := strings.Join(attribLines(tc.attrib, tc.width), "|"); got != tc.want {
+			t.Errorf("attribLines(%q, %d) = %q, want %q", tc.attrib, tc.width, got, tc.want)
 		}
+	}
+}
+
+func TestTurnLines(t *testing.T) {
+	// A verbatim line longer than the page turns at a space, or where
+	// it is full; the rest hangs under it, two cells in from its own
+	// indent.
+	got := strings.Join(TurnLines([]string{
+		"fits exactly 16.",
+		"LCRA 100550Z 29012KT 9999",
+		"  if err := f(); err != nil {",
+		"0123456789abcdefghijklmnop",
+		"",
+	}, 16), "\n")
+	want := strings.Join([]string{
+		"fits exactly 16.",
+		"LCRA 100550Z ⏎",
+		"  29012KT 9999",
+		"  if err := ⏎",
+		"    f(); err ⏎",
+		"    != nil {",
+		"0123456789abcde⏎",
+		"  fghijklmnop",
+		"",
+	}, "\n")
+	if got != want {
+		t.Errorf("TurnLines =\n%s\nwant\n%s", got, want)
 	}
 }
 

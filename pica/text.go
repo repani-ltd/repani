@@ -1,29 +1,30 @@
 // The text writer: renders a Doc to the fixed-width monospace page
 // the document describes. Its typographic identity is fixed:
-// ragged-right paragraphs, verbatim blocks truncated at width,
-// layout commands consumed. See doc.go.
+// ragged-right paragraphs, everything else turned over where it is
+// longer than a line, never cut, layout commands consumed. See doc.go.
 package pica
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
-	"repani.com/typeset/format"
+	"repani.com/typeset/wrap"
 )
 
 // Text renders the document at its own Layout.Width: the title
 // first (followed by the byline when .by or .date is set), then
 // each block -- paragraphs wrapped ragged-right, headings as
-// "# text", rules as "---", tables laid out, verbatim lines
-// truncated, .link lines re-emitted for the wire. Blocks are
-// separated by one blank line unless they were contiguous in the
+// "# text", rules as "---", tables laid out, verbatim lines as
+// they are (TurnLines), .link lines re-emitted for the wire. Blocks
+// are separated by one blank line unless they were contiguous in the
 // source.
 func (d *Doc) Text() string {
 	width := d.Trailer.Width
-	out := []string{format.Trunc(d.Title, width)}
+	out := foldText(d.Title, width)
 	if bl := d.Byline(); bl != "" {
-		out = append(out, format.Trunc(bl, width))
+		out = append(out, foldText(bl, width)...)
 	}
 	for _, b := range d.Blocks {
 		lines := renderBlock(b, width)
@@ -38,7 +39,7 @@ func (d *Doc) Text() string {
 	// The rights notice closes the page: the text medium has no
 	// per-page footer, so the honest rendering is a final line.
 	if d.Rights != "" {
-		out = append(out, "", format.Trunc(d.Rights, width))
+		out = append(append(out, ""), foldText(d.Rights, width)...)
 	}
 	return strings.Join(out, "\n") + "\n"
 }
@@ -54,21 +55,20 @@ func renderBlock(b Block, width int) []string {
 		if b.Level == 2 {
 			marker = "## "
 		}
-		return []string{format.Trunc(marker+b.Text, width)}
+		lines := foldText(b.Text, width-len(marker))
+		for i, ln := range lines {
+			lines[i] = marker + ln
+			marker = strings.Repeat(" ", len(marker))
+		}
+		return lines
 
 	case ParaBlk, QuoteBlk, ItemBlk, TermBlk:
 		lp := LayProse(b, width, wrapText)
-		var out []string
-		if lp.Head != "" {
-			out = append(out, lp.Head)
-		}
+		out := slices.Clone(lp.Head)
 		for i, ln := range lp.Lines {
 			out = append(out, lp.Prefix[i]+ln)
 		}
-		if lp.Tail != "" {
-			out = append(out, lp.Tail)
-		}
-		return out
+		return append(out, lp.Tail...)
 
 	case RuleBlk:
 		return []string{"---"}
@@ -86,27 +86,67 @@ func renderBlock(b Block, width int) []string {
 		return tl.Lines()
 
 	case PreBlk:
-		out := make([]string, len(b.Lines))
-		for i, ln := range b.Lines {
-			out[i] = format.Trunc(ln, width)
-		}
-		return out
+		return TurnLines(b.Lines, width)
 
 	default:
 		panic(fmt.Sprintf("pica: unknown block kind %d", b.Kind))
 	}
 }
 
+// foldText sets a line that is no paragraph -- a title, a heading, a
+// label -- on width: as it was typed when it fits, else turned over
+// between words, with no hyphen.
+func foldText(s string, width int) []string {
+	if utf8.RuneCountInString(s) <= width {
+		return []string{s}
+	}
+	return wrap.Flatten(wrap.Ragged(s, width, Mono))
+}
+
+// Turn ends a piece of a verbatim line that goes on beneath it. Every
+// embedded face has it.
+const Turn = "⏎"
+
+// TurnLines sets verbatim lines on width. One that is longer turns over
+// -- at the last space in the second half of the line, else where the
+// line is full -- each piece ending in Turn and the rest hung two cells
+// past the line's own indent, so that nothing is lost and a reader can
+// tell the turn from the source's own line ends.
+func TurnLines(lines []string, width int) []string {
+	var out []string
+	for _, ln := range lines {
+		r := []rune(ln)
+		indent := 0
+		for indent < len(r) && r[indent] == ' ' {
+			indent++
+		}
+		hang, prefix := min(indent+2, width/2), ""
+		for room := width; len(r) > room; room = width - hang {
+			at := room - 1
+			for k := at; k > room/2; k-- {
+				if r[k-1] == ' ' {
+					at = k
+					break
+				}
+			}
+			out = append(out, prefix+string(r[:at])+Turn)
+			r, prefix = r[at:], strings.Repeat(" ", hang)
+		}
+		out = append(out, prefix+string(r))
+	}
+	return out
+}
+
 // ProseLayout is a prose block set on a monospace grid: its text's
 // lines, each with the prefix set before it -- a quote's inset, an
 // item's bullet or hang, a term's run-in label or hang -- and the
-// lines around them: Head a term's label on a line of its own, Tail a
-// quote's attribution, each "" when there is none.
+// lines around them: Head a term's label standing on lines of its own,
+// Tail a quote's attribution, each nil when there is none.
 type ProseLayout struct {
-	Head   string
+	Head   []string
 	Lines  []string
 	Prefix []string // parallel to Lines
-	Tail   string
+	Tail   []string
 }
 
 // LayProse sets a Para, Quote, Item or Term at width, its text broken
@@ -136,7 +176,7 @@ func LayProse(b Block, width int, set func(para string, first, width int) []stri
 		inset := strings.Repeat(" ", QuoteIndent)
 		fill(inset, inset, width-2*QuoteIndent, width-2*QuoteIndent)
 		if b.Attrib != "" {
-			lp.Tail = attribLine(b.Attrib, width)
+			lp.Tail = attribLines(b.Attrib, width)
 		}
 	case ItemBlk:
 		fill(Bullet+" ", hang, width-ItemIndent, width-ItemIndent)
@@ -144,7 +184,7 @@ func LayProse(b Block, width int, set func(para string, first, width int) []stri
 		if first, runIn := termRunIn(b.Label, width); runIn {
 			fill(b.Label+strings.Repeat(" ", TermGap), hang, first, width-ItemIndent)
 		} else {
-			lp.Head = format.Trunc(b.Label, width)
+			lp.Head = foldText(b.Label, width)
 			fill(hang, hang, width-ItemIndent, width-ItemIndent)
 		}
 	default:
@@ -182,10 +222,13 @@ func termRunIn(label string, width int) (first int, runIn bool) {
 	return first, 2*first >= width
 }
 
-// attribLine renders a quote attribution right-aligned to the
-// quote's right margin (width - QuoteIndent): "-- WHO", truncated
-// to the quote measure (width - 2*QuoteIndent) if need be.
-func attribLine(attrib string, width int) string {
-	s := format.Trunc("-- "+attrib, width-2*QuoteIndent)
-	return strings.Repeat(" ", width-QuoteIndent-utf8.RuneCountInString(s)) + s
+// attribLines renders a quote attribution, "-- WHO", right-aligned to
+// the quote's right margin (width - QuoteIndent) on the quote's measure
+// (width - 2*QuoteIndent).
+func attribLines(attrib string, width int) []string {
+	lines := foldText("-- "+attrib, width-2*QuoteIndent)
+	for i, s := range lines {
+		lines[i] = strings.Repeat(" ", width-QuoteIndent-utf8.RuneCountInString(s)) + s
+	}
+	return lines
 }

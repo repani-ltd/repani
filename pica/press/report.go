@@ -19,7 +19,7 @@ func report(doc *pica.Doc, mark bool) ([]byte, error) {
 		mark:   mark,
 		header: titleBlock,
 		footer: func(s *sheet, p *pdf.Page, pg, total int) {
-			centered(p, s.pageW, s.margin/2-2, s.t.ps*0.85, s.bodyFont, 0.5, pageOf(s.doc, pg, total))
+			footer(p, s.pageW, s.pageW-2*s.margin, s.margin/2-2, s.t.ps*0.85, s.bodyFont, 0.5, pageOf(s.doc, pg, total))
 		},
 	})
 }
@@ -27,28 +27,30 @@ func report(doc *pica.Doc, mark bool) ([]byte, error) {
 // titleBlock lays out the page-one title block: left-aligned
 // title, gray byline, rule; content starts under the rule.
 func titleBlock(s *sheet) (float64, func(p *pdf.Page)) {
-	title, ps := s.doc.Title, s.t.ps
-	titlePt := max(13.0, min(22.0, ps*1.6))
-	if w, budget := pdf.Width(title, s.titleFont, titlePt), s.headerRight()-s.margin; w > budget {
-		titlePt *= budget / w
-	}
+	ps, measure := s.t.ps, s.headerRight()-s.margin
+	titlePt := s.titleSize(max(13, min(22, ps*1.6)), measure)
+	title := folded(s.doc.Title, s.titleFont, titlePt, measure)
 	titleY := s.topY - titlePt
-	headerBottom := titleY
-	byline := s.doc.Byline()
-	if byline != "" {
-		headerBottom -= ps * 1.5
+	headerBottom := titleY - float64(len(title)-1)*titlePt*titleLead
+	bylineY := headerBottom - ps*1.5
+	var byline []string
+	if b := s.doc.Byline(); b != "" {
+		byline = folded(b, s.bodyFont, ps, measure)
+		headerBottom = bylineY - float64(len(byline)-1)*ps*titleLead
 	}
 	ruleY := headerBottom - 8
 	colTop := ruleY - s.t.lineH*0.8
 	return colTop, func(p *pdf.Page) {
 		p.SetFont(s.titleFont, titlePt)
-		p.Text(s.margin, titleY, title)
-		if byline != "" {
-			p.SetFont(s.bodyFont, ps)
-			p.Gray(0.4)
-			p.Text(s.margin, titleY-ps*1.5, byline)
-			p.Gray(0)
+		for i, ln := range title {
+			p.Text(s.margin, titleY-float64(i)*titlePt*titleLead, ln)
 		}
+		p.SetFont(s.bodyFont, ps)
+		p.Gray(0.4)
+		for i, ln := range byline {
+			p.Text(s.margin, bylineY-float64(i)*ps*titleLead, ln)
+		}
+		p.Gray(0)
 		p.StrokeGray(0)
 		p.Line(s.margin, ruleY, s.pageW-s.margin, ruleY, 0.75)
 	}

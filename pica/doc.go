@@ -45,11 +45,13 @@ character (NFC).
 	.end             Rows may be marked: "^" the header, which
 	                 comes first; "=" a total row; ".." a note row.
 	                 A full format with no rows is an error
-	.pre [N]         a verbatim block: the writer never refills it,
-	  lines...       only truncates overlong lines; ends with .end.
-	.end             Tabs run to stops of eight. N (optional) is the
-	                 number of leading lines a column-splitting
-	                 writer repeats after a split.
+	.pre [N]         a verbatim block, never refilled; ends with
+	  lines...       .end. A line longer than the page turns over:
+	.end             each piece but the last ends in "⏎", and the
+	                 rest hangs two characters in from the line's
+	                 own indent. Tabs run to stops of eight. N
+	                 (optional) is the number of leading lines a
+	                 column-splitting writer repeats after a split.
 	.link URL [T]    a link reference: the first field is the URL
 	                 (a URL cannot contain a literal space), and
 	                 everything after it is the optional title
@@ -130,29 +132,31 @@ into a Doc block, and each writer decides that block's rendering in
 its own output format. The text writer's target format is the
 quietcasting wire markup, so it serializes Heading as "# text" and
 LinkBlk as a ".link" meta line (which wire clients render as a
-proper link); the pdf writer renders headings bold and links as
-gray anchor text after a "↗" mark, carrying a clickable annotation
-(a titled link adds its URL, scheme stripped, on its own line under
-the title, so a printout keeps the address), and sets a .term
-label in the bold face; the HTML writer
-emits the element that carries the meaning (h2/h3, ul/li, dl/dt/dd,
-table with thead, blockquote, a real <a>) and lets the browser wrap, so
-layout commands and widths are consumed, not rendered. A consumer that
+proper link); the pdf writer renders headings bold and links as gray
+anchor text after a "↗" mark, carrying a clickable annotation (a
+titled link adds its URL, scheme stripped, on a line of its own
+under the title, so a printout keeps the address), and sets a .term
+label in the bold face; the HTML writer emits the element that
+carries the meaning (h2/h3, ul/li, dl/dt/dd, table with thead,
+blockquote, a real <a>) and lets the browser wrap, so layout
+commands and widths are consumed, not rendered. No writer cuts
+anything: a title, byline, heading, label, attribution or link
+longer than its line turns over between words, with no hyphen, and
+only the footer, which has one line, sets smaller. A consumer that
 wants the data rather than a rendering walks Doc.Blocks directly.
-Line breaks are deterministic in every writer, and a text page and
-a mono PDF column share one grid: verbatim blocks, tables and rules
+Line breaks are deterministic in every writer, and a text page and a
+mono PDF column share one grid: verbatim blocks, tables and rules
 are the same cells on both. Prose is not: the text page sets it
 ragged and the mono PDF justified, so their breaks differ. Two
 things trade more of the grid away: .font sans trades it for
 proportional prose (line breaks measured, not counted), and the PDF
-writers' size roles trade it for hierarchy and density (a
-heading occupies a taller slot at a larger scale; a table note row
-sets half-size on half the leading, where the text page renders it
-as an ordinary full-size row; a tight item run in which any item
-turns over gains half-line gaps between items, where the text page
-stays tight).
-Structural commands (.fmt, .pre, .end) and the layout trailer
-never appear in any output.
+writers' size roles trade it for hierarchy and density (a heading
+occupies a taller slot at a larger scale; a table note row sets
+half-size on half the leading, where the text page renders it as an
+ordinary full-size row; a tight item run in which any item turns
+over gains half-line gaps between items, where the text page stays
+tight). Structural commands (.fmt, .pre, .end) and the layout
+trailer never appear in any output.
 
 # Emphasis
 

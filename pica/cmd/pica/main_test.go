@@ -171,6 +171,14 @@ func TestCheckCmd(t *testing.T) {
 	if got := checkCmd([]string{bad}); got != 1 {
 		t.Errorf("check(bad) = %d, want 1", got)
 	}
+	// A verbatim line that turns over is named, and no error.
+	long := filepath.Join(dir, "long.t")
+	os.WriteFile(long, []byte("T\n\n.pre\nshort\n0123456789a\n.end\n\n.width 10\n"), 0o644)
+	var rc int
+	_, errOut := capture(t, func() { rc = checkCmd([]string{long}) })
+	if rc != 0 || errOut != "pica check: line 5: a verbatim line of 11 characters turns over at .width 10\n" {
+		t.Errorf("check(long) = %d, %q", rc, errOut)
+	}
 }
 
 func TestFmtCmd(t *testing.T) {

@@ -41,39 +41,33 @@ func PDF(doc *pica.Doc, mark bool) ([]byte, error) {
 			if s.doc.Rights != "" {
 				num = fmt.Sprintf("%s · page %d", s.doc.Rights, pg+1)
 			}
-			centered(p, s.pageW, s.margin/2-2, s.t.ps*0.9, s.bodyFont, 0.4, num)
+			footer(p, s.pageW, s.pageW-2*s.margin, s.margin/2-2, s.t.ps*0.9, s.bodyFont, 0.4, num)
 		},
 	})
 }
 
 // masthead lays out the page-one masthead band: the title sized to
-// fill the measure (the floor of 8 average characters keeps short
-// titles from ballooning), a centered gray dateline when the
-// document has a byline, and a rule under both.
+// fill the measure, a centered gray dateline when the document has a
+// byline, and a rule under both.
 func masthead(s *sheet) (float64, func(p *pdf.Page)) {
 	// The masthead stays centred on the page; with the mark on it
 	// is measured against the width that keeps it clear of the mark
 	// on both sides.
 	usableW := 2 * (s.headerRight() - s.pageW/2)
-	title, ps := s.doc.Title, s.t.ps
-	floor1 := 8 * float64(pdf.AvgAdvance(s.titleFont)) / 1000
-	mastPt := usableW / max(pdf.Width(title, s.titleFont, 1), floor1)
-	mastPt = max(12, min(30, mastPt))
-	byline := s.doc.Byline()
-	mastBottom := s.topY - mastPt*1.35
+	ps, mastPt := s.t.ps, s.titleSize(30, usableW)
+	title := folded(s.doc.Title, s.titleFont, mastPt, usableW)
+	mastBottom := s.topY - mastPt*(1.35+float64(len(title)-1)*titleLead)
 	headerBottom := mastBottom
-	if byline != "" {
-		headerBottom -= ps * 1.5
+	var byline []string
+	if b := s.doc.Byline(); b != "" {
+		byline = folded(b, s.bodyFont, ps, usableW)
+		headerBottom -= ps * (1.5 + float64(len(byline)-1)*titleLead)
 	}
 	ruleY := headerBottom - mastRuleGap
 	colTop := ruleY - mastRuleGap - s.t.lineH*0.6
 	return colTop, func(p *pdf.Page) {
-		p.SetFont(s.titleFont, mastPt)
-		w := pdf.Width(title, s.titleFont, mastPt)
-		p.Text((s.pageW-w)/2, s.topY-mastPt, title)
-		if byline != "" {
-			centered(p, s.pageW, mastBottom-ps, ps, s.bodyFont, 0.4, byline)
-		}
+		centered(p, s.pageW, s.topY-mastPt, mastPt, s.titleFont, 0, title...)
+		centered(p, s.pageW, mastBottom-ps, ps, s.bodyFont, 0.4, byline...)
 		p.StrokeGray(0)
 		p.Line(s.margin, ruleY, s.pageW-s.margin, ruleY, 1.0)
 	}

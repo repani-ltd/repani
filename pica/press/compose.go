@@ -6,14 +6,13 @@ package press
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"unicode/utf8"
 
 	"repani.com/pica"
 	"repani.com/pica/pdf"
-	"repani.com/typeset/format"
 	"repani.com/typeset/wrap"
+	"repani.com/typeset/wrap/hyphen"
 )
 
 // ── Styled lines and flow blocks ────────────────────────────────────
@@ -26,7 +25,7 @@ const (
 	styleRule       // drawn as a hairline, occupies one line slot
 )
 
-// linkMark leads every link's title line: the external-link arrow,
+// linkMark leads every link's first line: the external-link arrow,
 // present in both the mono and the sans face. Underline is not
 // available as the mark; the mono PDF draws emphasis with it.
 const linkMark = "↗ "
@@ -261,10 +260,10 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 				measure := t.units - 2*qi
 				fb.segs = sansProse(blk.Text, measure, measure, qi, qi)
 				if blk.Attrib != "" {
-					ln := wrap.LineOf(wrap.Fields("-- "+blk.Attrib), m)
-					sl := sline{words: ln.Words, gaps: wrap.Gaps(ln, measure, m, true),
-						indent: qi + max(0, measure-ln.Width)}
-					fb.segs = append(fb.segs, seg{lines: []sline{sl}})
+					for _, ln := range wrap.Ragged("-- "+blk.Attrib, measure, m) {
+						sl := sline{words: ln.Words, gaps: wrap.Gaps(ln, measure, m, true), indent: qi + measure - ln.Width}
+						fb.segs = append(fb.segs, seg{lines: []sline{sl}})
+					}
 				}
 			} else {
 				fb.segs = monoBlock(blk, width)
@@ -305,35 +304,7 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 			fb.atomic = true
 
 		case pica.LinkBlk:
-			// The marker says "link" on paper, where gray alone reads
-			// as muted text; a titled link adds its URL, scheme
-			// stripped, on a line of its own under the title, so a
-			// printout keeps the address.
-			url, label := blk.Text, blk.Label
-			if label == "" {
-				label = url
-			}
-			label = linkMark + label
-			var addr string
-			if blk.Label != "" {
-				addr = strings.TrimPrefix(strings.TrimPrefix(url, "https://"), "http://")
-			}
-			var lines []sline
-			if t.sans {
-				m := pdf.Measure(pdf.Sans)
-				lines = append(lines, sline{words: []string{truncMeasured(label, t.units, m)}, href: url})
-				if addr != "" {
-					in := m.Width(linkMark)
-					lines = append(lines, sline{words: []string{truncMeasured(addr, t.units-in, m)}, indent: in, href: url})
-				}
-			} else {
-				lines = append(lines, sline{text: format.Trunc(label, width), href: url})
-				if addr != "" {
-					in := utf8.RuneCountInString(linkMark)
-					lines = append(lines, sline{text: strings.Repeat(" ", in) + format.Trunc(addr, width-in), href: url})
-				}
-			}
-			fb.segs = []seg{{lines: lines}}
+			fb.segs = []seg{{lines: linkLines(blk, t, width)}}
 			fb.atomic = true
 
 		case pica.TableBlk:
@@ -424,11 +395,11 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 		case pica.PreBlk:
 			// One segment a line: a listing that repeats a lead-in may
 			// split anywhere, any other only when no column holds it.
-			for _, ln := range blk.Lines {
-				fb.segs = append(fb.segs, seg{lines: []sline{{text: format.Trunc(ln, width)}}})
+			for _, ln := range pica.TurnLines(blk.Lines, width) {
+				fb.segs = append(fb.segs, seg{lines: []sline{{text: ln}}})
 			}
 			if blk.Repeat < len(blk.Lines) {
-				fb.repeat = blk.Repeat
+				fb.repeat = len(pica.TurnLines(blk.Lines[:blk.Repeat], width))
 			}
 			fb.atomic = fb.repeat == 0
 		}
@@ -512,7 +483,9 @@ func composeTerm(blk pica.Block, t typo, width int) fblock {
 		lead := mb.Width(blk.Label) + pica.TermGap*m.Space()
 		first := t.units - lead
 		if 2*first < t.units {
-			fb.segs = append(fb.segs, seg{lines: []sline{{lead: truncMeasured(blk.Label, t.units, mb)}}})
+			for _, ln := range wrap.Ragged(blk.Label, t.units, mb) {
+				fb.segs = append(fb.segs, seg{lines: []sline{{lead: strings.Join(ln.Words, " ")}}})
+			}
 			fb.segs = append(fb.segs, sansProse(blk.Text, measure, measure, hang, hang)...)
 			return fb
 		}
@@ -533,16 +506,16 @@ func composeTerm(blk pica.Block, t typo, width int) fblock {
 func monoBlock(blk pica.Block, width int) []seg {
 	lp := pica.LayProse(blk, width, pica.JustifyText)
 	var segs []seg
-	if lp.Head != "" {
-		segs = append(segs, seg{lines: []sline{{text: lp.Head, lead: lp.Head}}})
+	for _, ln := range lp.Head {
+		segs = append(segs, seg{lines: []sline{{text: ln, lead: ln}}})
 	}
 	text := monoProse(blk.Text, lp.Lines, func(i int) string { return lp.Prefix[i] })
-	if blk.Kind == pica.TermBlk && lp.Head == "" && len(text) > 0 {
+	if blk.Kind == pica.TermBlk && lp.Head == nil && len(text) > 0 {
 		text[0].lines[0].lead = blk.Label
 	}
 	segs = append(segs, text...)
-	if lp.Tail != "" {
-		segs = append(segs, seg{lines: []sline{{text: lp.Tail}}})
+	for _, ln := range lp.Tail {
+		segs = append(segs, seg{lines: []sline{{text: ln}}})
 	}
 	return segs
 }
@@ -571,14 +544,44 @@ func monoProse(para string, lines []string, prefix func(i int) string) []seg {
 	return segs
 }
 
-// truncMeasured cuts s to its longest prefix no wider than units under
-// m, one rune at the least: format.Trunc for a measured face, for the
-// one-line texts a sans page never wraps (a link's label, a term's
-// label on its own line).
-func truncMeasured(s string, units int, m pdf.Measurer) string {
-	r := []rune(s)
-	n := sort.Search(len(r), func(i int) bool { return m.Width(string(r[:i+1])) > units })
-	return string(r[:min(max(n, 1), len(r))])
+// linkLines sets a .link: the mark and the title, and under the title
+// the URL, scheme stripped, so that a printout keeps the address. The
+// mark says "link" on paper, where gray alone reads as muted text. An
+// untitled link is its URL after the mark. Each turns over under the
+// title's first letter, a URL at its own seams, and every line is
+// clickable.
+func linkLines(blk pica.Block, t typo, width int) []sline {
+	measure, m := width, pica.Mono
+	if t.sans {
+		measure, m = t.units, pdf.Measure(pdf.Sans)
+	}
+	in := m.Width(linkMark)
+	measure -= in
+	var lines []wrap.Line
+	url := blk.Text
+	if blk.Label != "" {
+		lines = wrap.Ragged(blk.Label, measure, m)
+		url = strings.TrimPrefix(strings.TrimPrefix(url, "https://"), "http://")
+	}
+	lines = append(lines, wrap.Hyphenated(url, measure, measure, hyphen.Default, wrap.PenaltyProse, m)...)
+	out := make([]sline, len(lines))
+	for i, ln := range lines {
+		if !t.sans {
+			mark := linkMark
+			if i > 0 {
+				mark = strings.Repeat(" ", in)
+			}
+			out[i] = sline{text: mark + strings.Join(ln.Words, " "), href: blk.Text}
+			continue
+		}
+		out[i] = sline{words: ln.Words, gaps: wrap.Gaps(ln, measure, m, true), indent: in, href: blk.Text}
+		if i == 0 {
+			out[i].words = append([]string{strings.TrimSpace(linkMark)}, ln.Words...)
+			out[i].gaps = append([]int{m.Space()}, out[i].gaps...)
+			out[i].indent = 0
+		}
+	}
+	return out
 }
 
 // sansProse composes a prose block's sans lines, one segment each:

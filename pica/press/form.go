@@ -90,12 +90,7 @@ func formPDF(doc *pica.Doc, mark bool) ([]byte, error) {
 	// long cell -- is an error, never drawn off the page.
 	top := pageH - formMargin
 	bottom := formMargin
-	titlePt := ps * formTitle
-	first := top - titlePt
-	if b := doc.Byline(); b != "" {
-		first -= ps * formByline
-	}
-	first -= ps * formGap
+	first, drawTitle := s.title(top, mark)
 	var pages [][]placed
 	y, cur := first, []placed(nil)
 	fits := func(gap, h float64) bool {
@@ -141,7 +136,7 @@ func formPDF(doc *pica.Doc, mark bool) ([]byte, error) {
 	for pg, items := range pages {
 		var p pdf.Page
 		if pg == 0 {
-			s.title(&p, top, titlePt)
+			drawTitle(&p)
 			if mark {
 				drawMark(&p, pageW-formMargin, top)
 			}
@@ -150,7 +145,7 @@ func formPDF(doc *pica.Doc, mark bool) ([]byte, error) {
 			pl.draw(&p, pl.y)
 		}
 		s.frames(&p, items)
-		centered(&p, pageW, formMargin/2, ps*0.8, s.body, 0.5, pageOf(doc, pg, len(pages)))
+		footer(&p, pageW, pageW-2*formMargin, formMargin/2, ps*0.8, s.body, 0.5, pageOf(doc, pg, len(pages)))
 		pdoc.Add(&p)
 	}
 	return finish(pdoc)
@@ -186,11 +181,28 @@ func (s *formSheet) frames(p *pdf.Page, items []placed) {
 	}
 }
 
-// title draws the title centred in bold, and the byline under it.
-func (s *formSheet) title(p *pdf.Page, top, pt float64) {
-	centered(p, s.pageW, top-pt, pt, s.bold, 0, s.doc.Title)
+// title lays out the title, centred in bold, and the byline under it,
+// each turned over when it is longer than the page is wide between the
+// margins, or between the mark and as much on the other side. It
+// returns where the form starts under them, and the call that draws
+// them.
+func (s *formSheet) title(top float64, mark bool) (float64, func(p *pdf.Page)) {
+	measure := s.pageW - 2*formMargin
+	if mark {
+		measure -= 2 * (markWidth() + markGap)
+	}
+	pt, bylinePt := s.ps*formTitle, s.ps*0.9
+	title := folded(s.doc.Title, s.bold, pt, measure)
+	y := top - pt*(1+float64(len(title)-1)*titleLead)
+	bylineY := y - s.ps*formByline
+	var byline []string
 	if b := s.doc.Byline(); b != "" {
-		centered(p, s.pageW, top-pt-s.ps*formByline, s.ps*0.9, s.body, 0.4, b)
+		byline = folded(b, s.body, bylinePt, measure)
+		y = bylineY - float64(len(byline)-1)*bylinePt*titleLead
+	}
+	return y - s.ps*formGap, func(p *pdf.Page) {
+		centered(p, s.pageW, top-pt, pt, s.bold, 0, title...)
+		centered(p, s.pageW, bylineY, bylinePt, s.body, 0.4, byline...)
 	}
 }
 
