@@ -5,7 +5,7 @@ package ttf
 import (
 	"encoding/binary"
 	"fmt"
-	"sort"
+	"math/bits"
 )
 
 // TTFont holds parsed TrueType font data for PDF embedding.
@@ -467,17 +467,23 @@ func subsetTTF(raw []byte, tables map[string]ttfTable, glyf []byte, offsets []ui
 	return buildTTF(raw, tables, newGlyf, newLoca)
 }
 
-// buildTTF reassembles a TTF file, replacing glyf and loca with new
-// data. Checksums are rebuilt to spec: head's checkSumAdjustment is
-// zeroed before its table checksum and recomputed for the whole file
-// at the end.
+// embedTables are the tables an embedded CIDFontType2 needs (PDF
+// 32000-1, 9.9), in the order the table directory wants: outlines,
+// metrics and hinting. A viewer reads no other: the PDF carries its own
+// encoding, and kerning and figures are applied before it.
+var embedTables = []string{"cvt ", "fpgm", "glyf", "head", "hhea", "hmtx", "loca", "maxp", "prep"}
+
+// buildTTF assembles the embedded font from raw's embedTables, glyf and
+// loca replaced with new data. Checksums are rebuilt to spec: head's
+// checkSumAdjustment is zeroed before its table checksum and recomputed
+// for the whole file at the end.
 func buildTTF(raw []byte, tables map[string]ttfTable, newGlyf, newLoca []byte) []byte {
-	// Sort tables by original offset to maintain file order
 	var ts []ttfTable
-	for _, t := range tables {
-		ts = append(ts, t)
+	for _, tag := range embedTables {
+		if t, ok := tables[tag]; ok {
+			ts = append(ts, t)
+		}
 	}
-	sort.Slice(ts, func(i, j int) bool { return ts[i].offset < ts[j].offset })
 
 	nt := len(ts)
 	dirEnd := 12 + nt*16
@@ -516,8 +522,13 @@ func buildTTF(raw []byte, tables map[string]ttfTable, newGlyf, newLoca []byte) [
 		}
 	}
 
-	out := make([]byte, 0, dataStart+len(data))
-	out = append(out, raw[:12]...) // offset table header
+	out := make([]byte, 12, dataStart+len(data))
+	copy(out, raw[:4]) // sfnt version; then the directory's size, for a binary search
+	log := bits.Len(uint(nt)) - 1
+	putU16(out, 4, uint16(nt))
+	putU16(out, 6, 16<<log)
+	putU16(out, 8, uint16(log))
+	putU16(out, 10, uint16(nt*16-16<<log))
 	out = append(out, dir...)
 	for len(out) < dataStart {
 		out = append(out, 0)
