@@ -8,86 +8,59 @@ package ttf
 import (
 	"math"
 	"math/bits"
-	"sync"
 )
 
 // kernSub is one PairPos subtable. Exactly one of pairs (format 1)
 // or matrix (format 2) is set. Values are XAdvance in font units.
 type kernSub struct {
-	coverage map[uint16]int // first glyph -> coverage index
+	coverage []uint16 // per glyph, its coverage index plus one, 0 for none
 
 	pairs []map[uint16]int16 // fmt 1: coverage index -> second glyph -> adv
 
-	class1, class2 map[uint16]uint16 // fmt 2: glyph -> class (absent = 0)
+	class1, class2 []uint16 // fmt 2: class per glyph
 	class2Count    int
 	matrix         []int16 // class1Count x class2Count advances
 }
 
 // kernLookup is one GPOS lookup: within it the first subtable whose
-// coverage and pair match wins; values accumulate across lookups.
-type kernLookup struct{ subs []kernSub }
-
-// kern holds a font's parsed kerning state plus the pair cache.
-// Fonts are shared singletons measured from many goroutines, so the
-// cache is guarded by mu; a full precomputed table would be too big
-// (Fira Sans kerns some 260,000 codepoint pairs through its class
-// matrices).
-type kern struct {
-	lookups []kernLookup
-
-	mu    sync.Mutex
-	cache map[uint32]int
+// coverage and pair match wins; values accumulate across lookups. from
+// is, per first glyph, the first subtable that covers it.
+type kernLookup struct {
+	subs []kernSub
+	from []int
 }
 
 // Kern returns the kerning adjustment between codepoints a and b in
 // PDF units (thousandths of an em), or 0 when the pair does not
 // kern. Values are negative when the pair tightens.
 func (f *TTFont) Kern(a, b rune) int {
-	if f.kern == nil || len(f.kern.lookups) == 0 || a > 0xFFFF || b > 0xFFFF {
-		return 0
-	}
-	k := f.kern
-	key := uint32(a)<<16 | uint32(b)
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	if v, ok := k.cache[key]; ok {
-		return v
-	}
-	v := 0
-	ga, oka := f.CharToGID[int(a)]
-	gb, okb := f.CharToGID[int(b)]
-	if oka && okb {
-		total := 0
-		for _, lk := range k.lookups {
-			for i := range lk.subs {
-				if adv, ok := lk.subs[i].adjust(ga, gb); ok {
-					total += adv
-					break
-				}
+	ga, gb := f.gid(a), f.gid(b)
+	total := 0
+	for _, lk := range f.kern {
+		for i := lk.from[ga]; i < len(lk.subs); i++ {
+			if adv, ok := lk.subs[i].adjust(ga, gb); ok {
+				total += adv
+				break
 			}
 		}
-		v = int(math.Round(float64(total) * 1000 / float64(f.UnitsPerEm)))
 	}
-	if k.cache == nil {
-		k.cache = make(map[uint32]int)
+	if total == 0 {
+		return 0
 	}
-	k.cache[key] = v
-	return v
+	return int(math.Round(float64(total) * 1000 / float64(f.UnitsPerEm)))
 }
 
 // adjust returns the subtable's XAdvance for the glyph pair and
 // whether the pair matched (a matched pair with value 0 still stops
 // the lookup's subtable chain).
 func (s *kernSub) adjust(a, b uint16) (int, bool) {
-	ci, ok := s.coverage[a]
-	if !ok {
+	ci := s.coverage[a]
+	if ci == 0 {
 		return 0, false
 	}
 	if s.pairs != nil {
-		if v, ok := s.pairs[ci][b]; ok {
-			return int(v), true
-		}
-		return 0, false
+		v, ok := s.pairs[ci-1][b]
+		return int(v), ok
 	}
 	c1 := int(s.class1[a])
 	c2 := int(s.class2[b])
@@ -97,26 +70,25 @@ func (s *kernSub) adjust(a, b uint16) (int, bool) {
 // parseKern extracts the lookups referenced by any 'kern' feature.
 // GPOS layout is offset-chained binary; a malformed table degrades
 // to no kerning rather than failing the font parse.
-func parseKern(g []byte) (k *kern) {
+func parseKern(g []byte, numGlyphs int) (lookups []kernLookup) {
 	defer func() {
 		if recover() != nil {
-			k = nil
+			lookups = nil
 		}
 	}()
-	var lookups []kernLookup
 	for _, lo := range featureLookups(g, "kern") {
-		var lk kernLookup
+		lk := kernLookup{from: make([]int, numGlyphs)}
 		for _, so := range lookupSubtables(g, lo, 2, 9) {
-			lk.subs = append(lk.subs, parsePairPos(g, so))
+			lk.subs = append(lk.subs, parsePairPos(g, so, numGlyphs))
 		}
-		if len(lk.subs) > 0 {
-			lookups = append(lookups, lk)
+		for a := range lk.from {
+			for lk.from[a] < len(lk.subs) && lk.subs[lk.from[a]].coverage[a] == 0 {
+				lk.from[a]++
+			}
 		}
+		lookups = append(lookups, lk)
 	}
-	if len(lookups) == 0 {
-		return nil
-	}
-	return &kern{lookups: lookups}
+	return lookups
 }
 
 // vrSize is the byte size of a ValueRecord for the given value format.
@@ -132,8 +104,8 @@ func vrXAdvance(g []byte, off int, vf uint16) int16 {
 }
 
 // parsePairPos parses one PairPos subtable at offset so.
-func parsePairPos(g []byte, so int) kernSub {
-	sub := kernSub{coverage: parseCoverage(g, so+int(readU16(g, so+2)))}
+func parsePairPos(g []byte, so, numGlyphs int) kernSub {
+	sub := kernSub{coverage: parseCoverage(g, so+int(readU16(g, so+2)), numGlyphs)}
 	vf1 := readU16(g, so+4)
 	vf2 := readU16(g, so+6)
 	switch readU16(g, so) {
@@ -152,8 +124,8 @@ func parsePairPos(g []byte, so int) kernSub {
 			sub.pairs[i] = m
 		}
 	case 2:
-		sub.class1 = parseClassDef(g, so+int(readU16(g, so+8)))
-		sub.class2 = parseClassDef(g, so+int(readU16(g, so+10)))
+		sub.class1 = parseClassDef(g, so+int(readU16(g, so+8)), numGlyphs)
+		sub.class2 = parseClassDef(g, so+int(readU16(g, so+10)), numGlyphs)
 		c1n := int(readU16(g, so+12))
 		c2n := int(readU16(g, so+14))
 		rec := vrSize(vf1) + vrSize(vf2)
@@ -166,47 +138,41 @@ func parsePairPos(g []byte, so int) kernSub {
 	return sub
 }
 
-// parseCoverage returns glyph -> coverage index for both formats.
-func parseCoverage(g []byte, off int) map[uint16]int {
-	cov := make(map[uint16]int)
+// parseCoverage returns, per glyph, its coverage index plus one, 0 for
+// a glyph not covered, from either format.
+func parseCoverage(g []byte, off, numGlyphs int) []uint16 {
+	cov := make([]uint16, numGlyphs)
 	switch readU16(g, off) {
 	case 1:
 		for i := range int(readU16(g, off+2)) {
-			cov[readU16(g, off+4+i*2)] = i
+			cov[readU16(g, off+4+i*2)] = uint16(i + 1)
 		}
 	case 2:
 		for i := range int(readU16(g, off+2)) {
 			r := off + 4 + i*6
 			start, end, sci := int(readU16(g, r)), int(readU16(g, r+2)), int(readU16(g, r+4))
 			for gid := start; gid <= end; gid++ {
-				cov[uint16(gid)] = sci + gid - start
+				cov[gid] = uint16(sci + gid - start + 1)
 			}
 		}
 	}
 	return cov
 }
 
-// parseClassDef returns glyph -> class, storing only nonzero classes
-// (absent glyphs are class 0 by definition).
-func parseClassDef(g []byte, off int) map[uint16]uint16 {
-	cd := make(map[uint16]uint16)
+// parseClassDef returns the class of every glyph, 0 by default.
+func parseClassDef(g []byte, off, numGlyphs int) []uint16 {
+	cd := make([]uint16, numGlyphs)
 	switch readU16(g, off) {
 	case 1:
-		start := readU16(g, off+2)
+		start := int(readU16(g, off+2))
 		for i := range int(readU16(g, off+4)) {
-			if c := readU16(g, off+6+i*2); c != 0 {
-				cd[start+uint16(i)] = c
-			}
+			cd[start+i] = readU16(g, off+6+i*2)
 		}
 	case 2:
 		for i := range int(readU16(g, off+2)) {
 			r := off + 4 + i*6
-			s, e, c := int(readU16(g, r)), int(readU16(g, r+2)), readU16(g, r+4)
-			if c == 0 {
-				continue
-			}
-			for gid := s; gid <= e; gid++ {
-				cd[uint16(gid)] = c
+			for gid := int(readU16(g, r)); gid <= int(readU16(g, r+2)); gid++ {
+				cd[gid] = readU16(g, r+4)
 			}
 		}
 	}

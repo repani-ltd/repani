@@ -83,31 +83,29 @@ const (
 // fontOrder defines a deterministic iteration order for all fonts.
 var fontOrder = []Font{Regular, Bold, Sans, SansBold, SansItalic}
 
-// fontRegistry holds the parsed fonts, populated at init from the
-// embedded TTF files.
-var fontRegistry = map[Font]*ttf.TTFont{}
+// fontRegistry holds the embedded fonts, each parsed on first use: a
+// program that sets no PDF parses none, and a mono page never parses
+// the sans faces and their kerning.
+var fontRegistry = map[Font]func() *ttf.TTFont{
+	Regular:    face(rawMonoRegular),
+	Bold:       face(rawMonoBold),
+	Sans:       face(rawFiraSansRegular),
+	SansBold:   face(rawFiraSansBold),
+	SansItalic: face(rawFiraSansItalic),
+}
 
-func init() {
-	for _, e := range []struct {
-		raw  []byte
-		font Font
-	}{
-		{rawMonoRegular, Regular},
-		{rawMonoBold, Bold},
-		{rawFiraSansRegular, Sans},
-		{rawFiraSansBold, SansBold},
-		{rawFiraSansItalic, SansItalic},
-	} {
-		f, err := ttf.Parse(e.raw)
+func face(raw []byte) func() *ttf.TTFont {
+	return sync.OnceValue(func() *ttf.TTFont {
+		f, err := ttf.Parse(raw)
 		if err != nil {
 			panic("pdf: parse embedded font: " + err.Error())
 		}
-		fontRegistry[e.font] = f
-	}
+		return f
+	})
 }
 
 // fontByID returns the parsed font for the given Font tag.
-func fontByID(f Font) *ttf.TTFont { return fontRegistry[f] }
+func fontByID(f Font) *ttf.TTFont { return fontRegistry[f]() }
 
 // Doc accumulates pages and builds the final PDF.
 type Doc struct {
@@ -592,26 +590,22 @@ func pdfCIDToGIDMap(id int, data []byte) []byte {
 	return newObj(id).stream(data)
 }
 
-// zlibCompress compresses data at BestSpeed (content streams and
-// font subsets are small; the PDF is built once per document). One
-// writer is reused across calls: allocating a deflater per stream
-// costs more than the streams. Panics on error: writes to an
-// in-memory buffer cannot fail except through a programming bug.
-var (
-	zlibMu sync.Mutex
-	zlibW  *zlib.Writer
-)
+// zlibWriters are reused: allocating a deflater per stream costs more
+// than the streams.
+var zlibWriters = sync.Pool{New: func() any {
+	w, _ := zlib.NewWriterLevel(nil, zlib.BestSpeed)
+	return w
+}}
 
+// zlibCompress compresses data at BestSpeed (content streams and
+// font subsets are small; the PDF is built once per document). Panics
+// on error: writes to an in-memory buffer cannot fail except through a
+// programming bug.
 func zlibCompress(data []byte) []byte {
-	zlibMu.Lock()
-	defer zlibMu.Unlock()
 	var b bytes.Buffer
-	if zlibW == nil {
-		zlibW, _ = zlib.NewWriterLevel(&b, zlib.BestSpeed)
-	} else {
-		zlibW.Reset(&b)
-	}
-	w := zlibW
+	w := zlibWriters.Get().(*zlib.Writer)
+	defer zlibWriters.Put(w)
+	w.Reset(&b)
 	if _, err := w.Write(data); err != nil {
 		panic("pdf: zlib write: " + err.Error())
 	}

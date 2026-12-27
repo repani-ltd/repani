@@ -202,11 +202,7 @@ func widthUnits(s string, f *ttf.TTFont) int {
 	prev := rune(-1)
 	for _, r := range s {
 		r = bmp(r)
-		if w, ok := f.CIDWidths[int(r)]; ok {
-			total += w
-		} else {
-			total += f.DefaultWidth
-		}
+		total += f.Advance(r)
 		if prev >= 0 {
 			total += f.Kern(prev, r)
 		}
@@ -241,11 +237,7 @@ func AvgAdvance(font Font) int {
 	f := fontByID(font)
 	total := 0
 	for r := 'a'; r <= 'z'; r++ {
-		if w, ok := f.CIDWidths[int(r)]; ok {
-			total += w
-		} else {
-			total += f.DefaultWidth
-		}
+		total += f.Advance(r)
 	}
 	return total / 26
 }

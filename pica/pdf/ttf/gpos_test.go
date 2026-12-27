@@ -43,10 +43,6 @@ func TestKernFiraSans(t *testing.T) {
 			if got := f.Kern(c.a, c.b); got != c.want {
 				t.Errorf("%s: Kern(%q, %q) = %d, want %d", name, c.a, c.b, got, c.want)
 			}
-			// Second call exercises the cache.
-			if got := f.Kern(c.a, c.b); got != c.want {
-				t.Errorf("%s: cached Kern(%q, %q) = %d, want %d", name, c.a, c.b, got, c.want)
-			}
 		}
 	}
 }

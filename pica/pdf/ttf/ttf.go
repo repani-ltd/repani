@@ -21,12 +21,30 @@ type TTFont struct {
 	BBox           [4]int16
 	StemV          int
 	Flags          int
-	DefaultWidth   int            // scaled to PDF units (1000/unitsPerEm)
-	CIDWidths      map[int]int    // per-CID advance widths, scaled to PDF units (all chars)
-	CharToGID      map[int]uint16 // full cmap: codepoint → glyph ID (for subsetting)
-	Data           []byte         // full (unsubset) TTF file bytes
+	DefaultWidth   int      // scaled to PDF units (1000/unitsPerEm)
+	CharToGID      []uint16 // glyph per code point of the BMP, 0 for none
+	Data           []byte   // full (unsubset) TTF file bytes
 
-	kern *kern // GPOS pair kerning; nil when the font has none
+	adv  []int        // advance per glyph, scaled to PDF units
+	kern []kernLookup // GPOS pair kerning
+}
+
+// gid is r's glyph, 0 for a code point the font has none for, those
+// above the BMP included.
+func (f *TTFont) gid(r rune) uint16 {
+	if r < 0 || int(r) >= len(f.CharToGID) {
+		return 0
+	}
+	return f.CharToGID[r]
+}
+
+// Advance is r's advance width in PDF units: the default width for a
+// code point the font has no glyph for.
+func (f *TTFont) Advance(r rune) int {
+	if g := f.gid(r); g != 0 {
+		return f.adv[g]
+	}
+	return f.DefaultWidth
 }
 
 // The font descriptor flags a face sets (PDF 32000-1, table 123),
@@ -150,7 +168,7 @@ func Parse(raw []byte) (font *TTFont, err error) {
 	// and the CID map are derived so every consumer sees the tabular
 	// glyphs.
 	if gsub, err := get("GSUB"); err == nil {
-		applyTnum(gsub, charToGID)
+		applyTnum(gsub, charToGID, numGlyphs)
 	}
 	font.CharToGID = charToGID
 
@@ -159,34 +177,21 @@ func Parse(raw []byte) (font *TTFont, err error) {
 	if err != nil {
 		return nil, err
 	}
-	gw := make([]uint16, numGlyphs)
-	for i := range numGlyphs {
-		if i < numHMtx {
-			gw[i] = readU16(hmtx, i*4)
-		} else {
-			gw[i] = readU16(hmtx, (numHMtx-1)*4)
-		}
+	scale := float64(1000) / float64(font.UnitsPerEm)
+	font.adv = make([]int, numGlyphs)
+	for i := range font.adv {
+		font.adv[i] = int(float64(readU16(hmtx, min(i, numHMtx-1)*4)) * scale)
 	}
 
 	// Default width (for monospace /DW in CID font)
-	scale := float64(1000) / float64(font.UnitsPerEm)
-	if gid, ok := charToGID[0x20]; ok && int(gid) < numGlyphs {
-		font.DefaultWidth = int(float64(gw[gid]) * scale)
-	} else {
-		font.DefaultWidth = 600
-	}
-
-	// Build full CIDWidths map for all characters in cmap
-	font.CIDWidths = make(map[int]int, len(charToGID))
-	for ch, gid := range charToGID {
-		if int(gid) < numGlyphs {
-			font.CIDWidths[ch] = int(float64(gw[gid]) * scale)
-		}
+	font.DefaultWidth = 600
+	if gid := charToGID[0x20]; gid != 0 {
+		font.DefaultWidth = font.adv[gid]
 	}
 
 	// GPOS pair kerning (optional)
 	if gpos, err := get("GPOS"); err == nil {
-		font.kern = parseKern(gpos)
+		font.kern = parseKern(gpos, numGlyphs)
 	}
 
 	// Store full TTF data (subsetting done per-document via Subset())
@@ -212,9 +217,9 @@ func Parse(raw []byte) (font *TTFont, err error) {
 }
 
 // parseCmap finds the format 4 subtable (platformID=3, encodingID=1)
-// and returns a char→GID map for all characters in the font.
-func parseCmap(cmap []byte) map[int]uint16 {
-	m := make(map[int]uint16)
+// and returns the glyph of every code point of the BMP, 0 for none.
+func parseCmap(cmap []byte) []uint16 {
+	m := make([]uint16, 0x10000)
 	n := int(readU16(cmap, 2))
 	for i := range n {
 		rec := 4 + i*8
@@ -229,7 +234,7 @@ func parseCmap(cmap []byte) map[int]uint16 {
 	return m
 }
 
-func parseFmt4(sub []byte, m map[int]uint16) {
+func parseFmt4(sub []byte, m []uint16) {
 	if len(sub) < 14 {
 		return
 	}
@@ -326,9 +331,7 @@ func (f *TTFont) Subset(used map[rune]bool) (res *SubsetResult, err error) {
 	maxCID := 0
 	for r := range used {
 		cp := int(r)
-		if gid, ok := f.CharToGID[cp]; ok {
-			keep[gid] = true
-		}
+		keep[f.CharToGID[cp]] = true
 		if cp > maxCID {
 			maxCID = cp
 		}
@@ -343,19 +346,13 @@ func (f *TTFont) Subset(used map[rune]bool) (res *SubsetResult, err error) {
 	// Build CIDToGID binary map
 	cidToGID := make([]byte, (maxCID+1)*2)
 	for r := range used {
-		cp := int(r)
-		if gid, ok := f.CharToGID[cp]; ok && cp <= maxCID {
-			putU16(cidToGID, cp*2, gid)
-		}
+		putU16(cidToGID, int(r)*2, f.CharToGID[r])
 	}
 
 	// Build widths map restricted to used codepoints
 	widths := make(map[int]int, len(used))
 	for r := range used {
-		cp := int(r)
-		if w, ok := f.CIDWidths[cp]; ok {
-			widths[cp] = w
-		}
+		widths[int(r)] = f.Advance(r)
 	}
 
 	return &SubsetResult{
