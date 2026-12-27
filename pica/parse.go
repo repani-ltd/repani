@@ -59,7 +59,7 @@ type Trailer struct {
 	Width  int    // characters per line/column
 	Paper  string // "a4", "a5", or "letter"
 	Cols   int    // pdf columns per page
-	Font   string // "mono" or "sans"; proportional writers honor it
+	Font   string // "sans" or "mono"; proportional writers honor it
 	Layout string // "flow", "report" or "form"; the PDF writer honors it
 }
 
@@ -72,7 +72,7 @@ const (
 
 // defaultTrailer is the layout of a document with no trailer.
 func defaultTrailer() Trailer {
-	return Trailer{Width: 80, Paper: "a4", Cols: 1, Font: "mono", Layout: "flow"}
+	return Trailer{Width: 80, Paper: "a4", Cols: 1, Font: "sans", Layout: "flow"}
 }
 
 // Doc is a parsed document.

@@ -95,7 +95,7 @@ Mon | 31
 func TestParse_LayoutTrailer(t *testing.T) {
 	src := "T\n\nbody\n\n.width 32\n\n.paper a5\n.cols 2\n"
 	d := mustParse(t, src)
-	if d.Trailer != (Trailer{Width: 32, Paper: "a5", Cols: 2, Font: "mono", Layout: "flow"}) {
+	if d.Trailer != (Trailer{Width: 32, Paper: "a5", Cols: 2, Font: "sans", Layout: "flow"}) {
 		t.Errorf("Layout = %+v", d.Trailer)
 	}
 	if d := mustParse(t, "T\n\nbody\n\n.layout form\n"); d.Trailer.Layout != "form" {
@@ -124,8 +124,8 @@ func TestParse_LayoutTrailer(t *testing.T) {
 		}
 	}
 
-	if d := mustParse(t, "T\n\nbody\n\n.font sans\n"); d.Trailer.Font != "sans" {
-		t.Errorf("Layout.Font = %q, want sans", d.Trailer.Font)
+	if d := mustParse(t, "T\n\nbody\n\n.font mono\n"); d.Trailer.Font != "mono" {
+		t.Errorf("Layout.Font = %q, want mono", d.Trailer.Font)
 	}
 }
 

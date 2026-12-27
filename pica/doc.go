@@ -4,8 +4,8 @@ into a typed document and renders it through width-disciplined
 writers: a plain-text writer (Doc.Text) for fixed-width monospace
 pages, an HTML writer (Doc.HTML) for one semantic <article>
 fragment the browser lays out, and -- via the block model --
-richer writers such as the pica PDFs, monospace by default and
-proportional prose with .font sans.
+richer writers such as the pica PDFs, their prose proportional by
+default and monospace with .font mono.
 
 The language inherits troff's principles, not its vocabulary:
 fill mode is the default (the writer owns wrapping, justification,
@@ -160,7 +160,7 @@ in every writer, and a text page and a mono PDF column share one
 grid: prose, set ragged, verbatim blocks, tables and rules are the
 same cells on both. Because the text page is markup, no line of its
 prose but a paragraph's first begins as a dot command, a heading or
-a rule would. Two things trade more of the grid away: .font sans
+a rule would. Two things trade more of the grid away: the sans face
 trades it for proportional prose (line breaks measured, not
 counted), and the PDF writers' size roles trade it for hierarchy and
 density (a heading occupies a taller slot at a larger scale; a table
@@ -224,7 +224,7 @@ has a default, so an attribute-free document is fully determined:
 	.width N    characters per line/column     (default 80, 10-200)
 	.paper P    pdf paper: a4, a5, or letter   (default a4)
 	.cols N     pdf columns per page           (default 1, 1-6)
-	.font F     pdf body face: mono or sans    (default mono)
+	.font F     pdf body face: sans or mono    (default sans)
 	.layout L   pdf layout: flow, report, form (default flow)
 
 Values outside the given ranges are parse errors. pica pdf sets a
@@ -254,9 +254,10 @@ from the layout (a single-column page takes a book margin,
 multi-column pages the newspaper's thin one), and the paper fixes
 the page, so a LARGER .width means SMALLER type (more characters
 across the same fixed measure) and a smaller .width means larger
-type. With .font sans, prose and headings set proportionally with
-measured justification; verbatim blocks and tables keep their
-monospace layout (the text writer ignores .font entirely).
+type. In the sans face prose and headings set proportionally with
+measured justification, while verbatim blocks and tables keep their
+monospace layout; .font mono sets the whole page on the text page's
+grid (the text writer ignores .font entirely).
 
 # Tables
 
@@ -349,11 +350,11 @@ cells:
 	.end
 
 A row starting with "^" is the HEADER: the table's first row, and
-its labels. The PDF writers set it bold — in the body face under
-.font sans, honoring each cell's alignment — over a separator
-rule drawn as one hairline segment per column (the text page
-keeps mono headers and its dash row, whose dash runs are the same
-segments). A table without one is headerless.
+its labels. The PDF writers set it bold, in the body face,
+honoring each cell's alignment, over a separator rule drawn as one
+hairline segment per column (the text page keeps mono headers and
+its dash row, whose dash runs are the same segments). A table
+without one is headerless.
 
 A row starting with "=" is a TOTAL ROW: formatted like a data row
 (its numbers weigh into N-column metrics) but set bold under a

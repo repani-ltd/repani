@@ -164,7 +164,7 @@ func TestFormKeepsTogether(t *testing.T) {
 		src := "T\n\n" + strings.Repeat("filler\n\n", n) +
 			"## " + seq("he", 1) + "\n\n.fmt 10L 10L\n^" + seq("hr", 1) + " | b\n" + seq("ro", 1) + " | d\n.end\n\n" +
 			".pre\n" + strings.ReplaceAll(seq("li", listing), " ", "\n") + "\n.end\n\n" +
-			seq("pa", 24) + "\n\n.width 60\n.layout form\n"
+			seq("pa", 24) + "\n\n.width 60\n.layout form\n.font mono\n"
 		doc, err := pica.Parse(src)
 		if err != nil {
 			t.Fatal(err)
