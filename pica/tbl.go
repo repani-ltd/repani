@@ -3,7 +3,7 @@
 // language pica shares with board, repani.com/typeset/tbl (its
 // SPEC.t), and so is the monospace layout. This file adds what tbl
 // leaves to its host: which rows pica accepts, the header and its
-// rule, half-size note rows, total rows under a rule, prose cells
+// rule, small note rows, total rows under a rule, prose cells
 // measured in a proportional face, numbers a writer sets itself, and
 // the layout the writers read.
 package pica

@@ -90,19 +90,19 @@ parsed before it is written, so an invalid render is an error,
 never output. The PDF writers derive their body point
 size from the document geometry (columnWidth / 0.6em / `.width`;
 average lowercase advances in the sans face), so a text page and
-a PDF column hold the same character density; they render justified
-columns with orphan/widow control (splits keep >= 2 lines on each
-side), headings scaled by level and kept with their story, split
-tables repeating their headers (notes riding their rows), `.pre`
-blocks whole unless no column holds them, and -- on multi-column
-pages -- the last page balanced across its columns. The headings are
-the PDF's bookmarks. `.layout report` is the same
-engine in a single-column identity: left title block, hairline table
-rules, "Page N of M" footer. `.layout form` is its own driver, for
-sheets built of tables: every box ruled, rows measured in points,
-boxes running down rows, cell colours.
+a PDF column hold the same character density. Prose is justified in
+the sans face and ragged in mono, with orphan/widow control (splits
+keep >= 2 lines on each side); headings are scaled by level and kept
+with their story, split tables repeat their headers (notes riding
+their rows), `.pre` blocks stay whole unless no column holds them,
+and a last page of several columns is balanced. The headings are the
+PDF's bookmarks. `.layout report` is the same engine in a
+single-column identity: left title block, hairline table rules,
+"Page N of M" footer. `.layout form` is its own driver, for sheets
+built of tables: every box ruled, rows measured in points, boxes
+running down rows, cell colours.
 
-`example/` holds three official documents, each enforced by golden
+`example/` holds four official documents, each enforced by golden
 tests:
 
 - a complete data-driven bulletin (template + txtar): wrapped
@@ -119,7 +119,9 @@ tests:
 - `statement.t`, the client report: heading hierarchy, annotated
   N-column tables with totals, settlement details in `.pre`,
   disclosures as items, a `.rem` provenance line that never
-  renders (`.layout report`).
+  renders (`.layout report`);
+- `harbour.t`, the notice board: labelled entries (`.term`) and
+  emphasis, English and Greek, in one narrow column.
 
 ## pdf/
 

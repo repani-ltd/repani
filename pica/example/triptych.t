@@ -182,11 +182,11 @@ Three of the table's tricks are newer than the rest of this page, and one small
 table shows them all. A column typed N aligns every cell on the decimal point,
 and an accounting negative in parentheses hangs its closing paren in a reserved
 slot so the digits above and below stay in rank. A row opening with two dots
-hangs a half-size note under the row before it, set at half the leading with
-twice the character budget. And a row opening with an equals sign closes the
-table in bold beneath a rule. The heading over this very paragraph is a fourth
-trick: a subsection, marked with a doubled hash and set at its own scale between
-the section heads and the body.
+hangs a small note under the row before it, set in the face of this prose on
+half the leading, in line with its column. And a row opening with an equals sign
+closes the table in bold beneath a rule. The heading over this very paragraph is
+a fourth trick: a subsection, marked with a doubled hash and set at its own
+scale between the section heads and the body.
 
 .fmt 12L *N
 ^Run | Cost
@@ -228,9 +228,9 @@ None of these refusals are suggestions to the author. They are properties of the
 flow function, and the flow is pure: the same blocks poured into the same
 capacities give the same columns, every run. That purity is what makes the final
 trick affordable. When the document ends before its last page is full, the
-engine re-runs the whole flow at smaller and smaller column capacities until the
-last page's columns carry nearly equal weight. The page you finish on should
-look composed, not abandoned mid-pour.
+engine runs the whole flow again with a shallower last page, until that page's
+columns carry nearly equal weight. The page you finish on should look composed,
+not abandoned mid-pour.
 
 # The type behind the page
 
@@ -256,8 +256,8 @@ This triptych was set by pica from a single source file: plain paragraphs, a
 score of dot commands, and a three-line trailer declaring a thirty-two rune
 measure, three columns, and the sans face. A dateline, a quotation with its
 attribution, a subsection at its own scale, a priced table that aligns on the
-decimal point and closes bold over a rule, half-size notes, a bulleted list, and
-one comment that never printed have joined the vocabulary since the first
+decimal point and closes bold over a rule, small notes, a bulleted list, and one
+comment that never printed have joined the vocabulary since the first
 impression. The line breaks were chosen by optimal-fit dynamic programming with
 shrinkable gaps, pair kerning, and hung hyphens; the pages were broken by a flow
 that keeps headings bonded, repeats headers, and balances its final page. If
