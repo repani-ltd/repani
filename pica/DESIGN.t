@@ -1,9 +1,12 @@
 Design notes: pica as a troff successor
 
-Status: design direction agreed 2026-07-22, nothing below is implemented unless
-marked "exists". This document is the handoff for whoever (human or agent) picks
-up the work. Read CLAUDE.md first. References below name functions and files;
-locate them with go doc -u -short and grep.
+Status: what this document records is built, unless its section says parked or
+not implemented. Sections stand in the order of their decisions, and a later one
+overrides an earlier. doc.go is the reference for the language and the code says
+how; this says why. What it told of packages that are gone or were never built
+was cut on 2026-12-27, down to the rules that still hold; git has the rest. Read
+CLAUDE.md first. References below name functions and files; locate them with go
+doc -u -short and grep.
 
 # 1. The thesis
 
@@ -209,73 +212,29 @@ is the strongest build-trigger there is. (Both levels rendered body-size bold
 for two days; heading roles landed 2026-08-07 — see §7.) Confirmed rather than
 added: no inline markup (identifiers read fine bare, and mono presentations show
 no distinction anyway) and no nested items (nesting is where markdown's
-complexity lives). Numbered lists are the open borderline — see §8.
+complexity lives).
 
-# 2. Architecture validation (paper check, done against real code)
+# 2. The footnote design (decided 2026-07-22, not implemented)
 
-Three classic troff stress cases were checked against the cmd/pica engine (since
-split into compose.go, flow.go, draw.go, and the presentation files; since
-2026-08-29 those files live in pica/press (§10), and the balance pass named
-below sits in paged.go). Two already exist and are clean; the third defines the
-next core work item.
+Of troff's three stress cases two are values that flow already handles. A keep
+is an fblock, a measured box that splits or does not (atomic, keepNext, repeat);
+columns are a capacity handed to flow, which is a pure function, so a last page
+is balanced by running it again. That is the house idiom: lay out again with a
+pure function, never through mutation hooks.
 
-## Existing machinery (the vocabulary of the design)
+Footnotes are the third, and nothing expresses them today: a note takes room
+from the page its reference lands on, and no channel leads from what was placed
+back to how much fits. The design, for the document that demands them (§4):
 
-.item compose (compose.go): pica.Block → fblock. This IS the "diversion as
-value" primitive: an fblock is a pre-formatted, measurable, splittable box —
-segs []seg, height(), rest(k), repeat (lead-in re-emitted after splits, e.g.
-table headers), atomic, keepNext, tight.
-.item flow(blocks, capacity func(col int) int) [][]sline (flow.go): a pure
-function distributing blocks into columns. Orphan/widow rules via
-minKeep/splitSegs, forced progress via forceSplit.
-.item The balance pass (broadsheet.go) re-runs flow inside a binary search to
-balance an underfull page. This establishes the house idiom: speculative pure
-re-layout, cheap because flow is pure.
-
-## Case results
-
-.item 1. Keeps — exists, clean. .KS/.KE = atomic; heading-keep = keepNext +
-lookahead; table-header replay = repeat. New keep-like constructs are
-composer-side only; no core changes.
-.item 2. Multi-column — exists, clean. Variant geometry is just a different
-capacity closure; balancing falls out of flow's purity (troff's -mc, being
-one-pass, structurally cannot do this).
-.item 3. Footnotes — NOT expressible today, and the failure is precise:
-capacity(colIdx) is pre-committed geometry; there is no channel from "content
-placed on this page" back to "this page's capacity". A note referenced in column
-3 must retroactively shorten columns 1–2. This is essential difficulty (cf.
-LaTeX multicol+footnotes), not an API wart.
-
-## The footnote design (decided, not implemented)
-
-Decision: pure speculative reflow, NOT mutation hooks. An earlier sketch
-(page.reserve() + on page.end hooks — the TeX insert model) was considered and
-rejected; the balance pass shows reflow is the idiom, and it eliminates any
-trap/re-entrancy contract entirely.
-
-Core additions needed (both in core, once — not per-extension):
-
-.item Attachments: a composed line (sline or seg) may carry attached,
-pre-composed fblocks (the note body, formatted at compose time). Floats and
-margin notes later ride the same mechanism with different placement rules.
-.item Placement, two modes:
-.item -- Per-column notes (note at bottom of referencing column, as -ms does):
-strictly forward-only. Placement becomes transactional — a line commits only if
-its note's reservation also fits in the column; else line and note move to the
-next column together. No backtracking.
-.item -- Page-spanning notes (broadsheet style): inherent fixpoint. Flow the
-page; sum note heights for refs that landed; re-flow with shrunken capacity;
-repeat. Naive iteration oscillates (evicting a ref frees space that re-attracts
-it), so the contract needs one monotone rule: once a ref is pushed off a page it
-stays off for that page. Terminates in 1–2 iterations in practice.
-
-Resulting extension API has exactly two tiers:
-
-.item 1. Block composers (Block → fblock) — exists as compose's switch; should
-become a registry so extensions can add cases.
-.item 2. Geometry claimants (footnotes/floats/margin notes) — extensions still
-only write composers (format the note body to an fblock); the reflow fixpoint
-lives once in core flow.
+.item A composed line may carry composed blocks, the bodies of its notes. Floats
+and margin notes would ride the same way.
+.item A note at the foot of its own column only looks forward: a line is placed
+if its note fits the column too, else both move on.
+.item Notes across the page are a fixpoint: flow the page, add up the notes that
+landed on it, flow it again with that much less. One monotone rule keeps it from
+oscillating: a reference once pushed off a page stays off it.
+.item An extension writes composers only, block to fblock; the fixpoint lives
+once, in flow.
 
 # 3. Variable-width fonts (stages 1–3 and 5 DONE 2026-07-22)
 
@@ -298,57 +257,12 @@ no document wants it. This is a settled decision, not pending work. Amended
 2026-07-31: the bank-report document class fired a real-document trigger; stage
 4 is reopened narrowly — numeric columns only, where statically-applied tabular
 figures preserve the character-grid model (§6). The rejection of proportional
-text cells stands. Everything below is the original estimate, kept for context:
+text cells stands.
 
-.item Metrics already exist. pdf.Width (pdf/page.go) sums per-codepoint advances
-from parsed TTF CIDWidths; pdf/ttf does the parsing. The pipeline just needs to
-call it earlier than draw time.
-.item The wrap DPs are unit-agnostic. raggedDP/justifyDP (wrap.go) accumulate
-scalar word widths vs a scalar line width. Swap runeLen(w.text) for
-measure(w.text) and the Knuth-Plass structure carries over. Hyphenation is
-position-based — untouched.
-.item The flow layer survives untouched. fblock/flow/keeps/balancing measure
-height in line counts, valid while leading is uniform.
-
-The one real break: a line stops being a string. wrapParagraphJustify returns
-[]string and justifyLine justifies by inserting literal spaces — impossible with
-variable widths. The wrapped line becomes structured (words + interword gap, or
-words with x-offsets), and that representation change ripples through APIs (not
-algorithms).
-
-## Staged plan (each step ships with tests green)
-
-.item 1. Measurer + fixed-point in wrap.go. Introduce type Measurer interface {
-... } (width of a word / word fragment); move widths to integer fixed-point
-(font-units×size or millipoints — NOT float64: DP cost comparisons and the
-byte-identical-PDF guarantee need determinism). Monospace becomes a Measurer (1
-unit/rune) so the entire existing golden test suite keeps passing and pins
-behavior. Precompute word widths and hyphen-fragment widths at tokenization so
-tryHyphenAt stays cheap. (~1–2 days)
-.item 2. Structured line type + text flattener. Current space-insertion logic in
-justifyLine becomes the monospace renderer (integral gap distribution). Text
-backend output byte-identical to today. (~1 day)
-.item 3. PDF measurer + drawing. drawColumn draws per-word, or one run with the
-PDF Tw word-spacing operator (exists for exactly this — justification at draw
-time is nearly free). (~1 day)
-.item 4. Tables. tbl.go column widths become points; formatCell's
-pad-with-spaces dies for PDF. Layout returns structured cells (wrapped lines +
-column x/width); text backend joins with padding, PDF backend positions. (~1
-day)
-.item 5. Geometry contract. "Column holds exactly .width runes" (the point-size
-derivation, now deriveTypo in compose.go) dissolves; redefine .width (e.g. as
-average-character-width units using the font's real average advance). Small
-code, real design decision. (~0.5 day)
-
-## Deliberately out of scope
-
-.item Kerning (TTF kern/GPOS unparsed; per-codepoint advances are
-ditroff-era-respectable; the Measurer interface can grow pair adjustment later
-without touching the DPs).
-.item Shaping/ligatures.
-.item Inline bold/italic spans — styles stay per-line (sline.style) for now,
-keeping measurement single-font per paragraph; BUT give the structured word a
-style field from day one so inline markup slots in later.
+The breaker was unit-agnostic and flow counts lines, so neither changed; what
+broke was that a line stopped being a string and became words with gaps. Widths
+are integers throughout, because the breaker compares costs and the PDF is
+byte-identical. Pairs are kerned (GPOS); shaping and ligatures are out of scope.
 
 # 4. Parked work and its triggers (reframed 2026-07-28)
 
@@ -389,83 +303,28 @@ stance, not a limitation.
 
 # 5. The display list (decided 2026-07-31, not implemented)
 
-The viewer discussions (native/phone via Gio, browser via wasm + canvas) settled
-the backend boundary: a retained display list of positioned draw ops. This
-refines, not reverses, §1's no-intermediate-language decision — the list is Go
-values consumed in-process, with no serialization requirement and no parser.
-What moves is the seam: today drawColumn and the page chrome drive pdf.Page
-methods directly; the decided form has them emit op values, and each backend
-consumes the slice. Empirical basis: everything pica draws today goes through
-six pdf.Page calls (SetFont, Text, Words, Line, Gray/StrokeGray, Link) — the op
-set below is those six restated as data.
+The first backend that is not a PDF, a viewer on a screen, turns the draw calls
+into values: a retained list of positioned operations that the compositor
+returns and every backend runs through. It refines §1's rule against an
+intermediate language and does not reverse it: Go values in one process, no
+serialized form, no parser. Trigger: that backend, or the start of a viewer.
+Until then drawColumn's calls to pdf.Page are right for one.
 
-Decisions, each with its load-bearing reason:
-
-.item Data primary, not a renderer interface. The two are duals but the duality
-is asymmetric: data→API is a range loop and a type switch; API→data requires
-every retained consumer to write a recorder whose output is an undesigned ad-hoc
-display list. And the viewer forces a retained form: layout runs once per reflow
-event, drawing runs every frame — the redraw loop must iterate values, not
-re-invoke the producer. Golden tests get cmp.Diff on integer ops instead of
-parsing PDF content streams; backends become pure functions.
-.item Self-contained ops, no state machine. SetFont/Gray stop being ops and
-become fields on each op. Compactness is worthless at a few hundred ops per
-page; independence buys viewport culling and damage redraw without replaying a
-prefix to reconstruct state.
-.item Four ops, refuse a fifth: TextRun, Rule, Link, page structure (a list is a
-slice of pages, each a slice of ops, page size on the page). No paths, no
-transforms, no clip, no RGB — each absence is a typeset design fact, and a
-general Bézier op would be PDF rebuilt with fewer tools. Images, if they ever
-come, are bounded by §4's image entry and would add one op plus a document-level
-resource table.
-.item A TextRun is one composed line, carrying origin, font, size, gray, a
-semantic tag distilled from sline.style, and per-word pen advances from run
-start in integer em-thousandths — computed once by the producer from the same
-Measurer that justified the line. Consumers place words with x + dx·size/1000
-and need no font metrics at all. This preserves spread's integer determinism,
-keeps line identity (selection, search, accessibility want it), and word boxes
-fall out of consecutive offsets. Contract note: renderers must not clip runs to
-the column rect — the hanging hyphen deliberately protrudes.
-.item Link stays a producer-computed rect + URL (as Page.Link today), so tap
-hit-testing needs no metrics either.
-.item Integer fixed-point throughout; y-down, origin top-left; y is the
-baseline. Millipoints for page coordinates, em-thousandths within runs. Floats
-in the interchange invite platform-dependent formatting (the PDF backend already
-fights this with ff). PDF is the only y-up consumer and flips at its own
-boundary; the retarget confines today's y-up leak in drawColumn to the PDF
-emitter.
-.item Tagged struct with a Kind field, not an Op interface — four variants don't
-earn dynamic dispatch, and the tagged form serializes trivially if a wire use
-(server-render, cache) ever appears. Fonts stay the closed four-value enum: the
-face set is a design boundary worth keeping visible in the type.
-.item Bottom interface only. The display list is post-flow, coordinates final;
-it is discarded on any layout-affecting change. The archival format remains the
-source document. A viewer re-runs compose/flow per layout event (open, rotate,
-type-size change — full reflow, integer arithmetic, milliseconds, once per human
-gesture) and iterates ops per draw event (scroll, fling, damage — sustained at
-refresh rate). Continuous pinch-zoom: geometrically scale the stale list during
-the gesture, one real reflow on release.
-.item Pagination-dependent chrome belongs to the presentation pass, not the
-format. Chrome is ordinary ops emitted by the producer (masthead = TextRun,
-gutter hairline = Rule, page number = TextRun); backends cannot tell chrome from
-content, and that ignorance is the design. Document-level chrome (masthead,
-byline, logo) survives any presentation; page numbers, gutter rules to content
-depth, and repeated lead-ins exist only where the geometry has pages — a
-continuous-scroll presentation emits none, as a sibling render pass sharing
-compose/flow. The semantic tag marks chrome runs so selection, search, and
-accessibility skip them.
-
-Context worth keeping: a PDF content stream is a display list — PostScript with
-computation deliberately removed — so the PDF backend compiles our list into
-theirs, which is why it stays small; there is no "program in the PDF"
-alternative (content streams cannot loop, and reader JS has no drawing surface).
-The browser target is the same architecture on another surface: the Go
-typesetter compiled to wasm, a small canvas interpreter for the op set, HTML/CSS
-never doing layout.
-
-Trigger: build with the first non-PDF backend or the start of viewer work. Until
-then, drawColumn's direct pdf.Page calls are the right implementation at N=1 —
-reifying the ops today would be the speculative machinery §4 warns against.
+.item VALUES, NOT A RENDERER INTERFACE. A viewer lays out once per reflow and
+draws every frame, so it iterates a list and does not call the producer again;
+and a test compares values.
+.item FOUR OPERATIONS, each whole, no state between them: a run of text, a rule,
+a link, the page. No paths, transforms or clips, and colour in table cells only
+(§25).
+.item A RUN IS ONE COMPOSED LINE: origin, face, size, gray, and each word's
+advance from its start in em-thousandths, so that a backend needs no metrics. It
+is never clipped to its column, for the hanging hyphen protrudes on purpose.
+.item INTEGERS THROUGHOUT, the origin at the top left and y the baseline. PDF
+alone counts upwards, and turns the page over at its own boundary.
+.item AFTER FLOW, and thrown away when the layout changes. The archival format
+is the source.
+.item CHROME IS OPERATIONS LIKE THE REST -- masthead, gutter rules, page numbers
+-- which the presentation emits and a backend cannot tell from content.
 
 # 6. Financial tables (decided 2026-07-31)
 
@@ -492,9 +351,9 @@ arithmetic stays character counting.
 .item Note lines join their row's seg, so a note can never orphan from its value
 at a split; a note row after the header rides in the repeat segs and reappears
 when a table carries over — the header-replay feature composing at zero cost.
-.item Caveat to verify early: half of 12pt leading puts glyphs near 5pt —
-legal-disclosure small; render a sample and look. Fallbacks if too small: a 2/3
-quantum (integer in sixth-lines, uglier) or full-size styleGray (exists today).
+.item Half of 12pt leading puts glyphs near 5pt, legal-disclosure small.
+(2026-12-27: too small to read. A sans document's notes set at 0.7 of the
+table's size on the same half-line, §28.)
 
 ## .table grammar extensions
 
@@ -606,8 +465,8 @@ own design document (11 report pages of flat hierarchy). The closed size set
 grew exactly as sketched: sizeRole = {display 4 units/1.5x for #, heading 3
 units/1.2x for ##, full 2/1x, half 1/0.5x}; the half bool generalized into the
 role, flow needed nothing (units were already the grid), wrap measures shrink by
-the glyph scale (2/3 and 5/6 of units). Possible later polish: continuation
-lines of a wrapped display heading could take a tighter slot.
+the glyph scale (2/3 and 5/6 of units). (2026-12-27: both levels open on 4 units
+and turn over on 3 and 2, §28.)
 .item Row shading (zebra) — needs a filled-rect primitive in pdf/ (gray fill;
 the grayscale stance holds). Trivial when wanted; wanted only with a designer's
 eye on a real document.
@@ -641,15 +500,6 @@ and cleaner; page-spanning matches the broadsheet identity).
 .item Registry shape: global Register("table", handler) vs a Renderer struct
 holding its command set (leaning the latter — global registries are the
 register-soup smell in miniature).
-.item Numbered lists (proposed 2026-08-07, undecided). They pass the
-command-existence test (order is meaning, every writer renders, universal),
-and .item cannot fake them (it prepends its bullet). Proposed syntax: .n TEXT —
-consecutive .n lines form one ordered list, exactly as consecutive .item lines
-form a bulleted one (tight, hanging indent), and the WRITER assigns the numbers
-1..k. The numbers are presentation, the order is semantics: authors never type
-digits, so inserting an item renumbers for free and diffs stay clean. Cost:
-prose cannot cite "step 3" stably. Trigger: the first document where numbering
-as plain prose paragraphs actually reads worse.
 
 # 9. Emphasis, the single inline concept (decided 2026-08-24)
 
@@ -763,64 +613,31 @@ a bulletin generator cannot air an invalid page. Data arrives already bound;
 loading, the txtar convention, and scheduling stay with callers (the CLI keeps
 its loaders; a station keeps its carousel). pica render now validates through
 desk -- the one behavioural change, deliberate.
-.item Package pica itself stays stdlib-only (wire clients parse without fonts;
-since §12 it imports the tab primitive and since §16 the wrap primitive, each
-itself stdlib-only, so the property it protects holds); pdf stays primitives.
-The naming account: the desk writes copy, the press prints it, pica is the
-language between them.
+.item Package pica itself imports no font, so that wire clients parse without
+one: the typeset primitives (§16 to §18) and golang.org/x/text's normalizer
+(§28) are all it needs beyond the standard library. pdf stays primitives. The
+naming account: the desk writes copy, the press prints it, pica is the language
+between them.
 .item The minimal txtar parser was to be duplicated rather than shared (two
 consumers of three lines of grammar do not seat a package) -- and then desk's
 bound-data contract removed its need entirely, so the one copy stays in cmd. A
 second consumer duplicates; a third is the trigger to revisit.
 
-# 12. The grid is a primitive: tab (decided 2026-09-03)
+# 12. The grid was a primitive: tab (decided 2026-09-03, retired 2026-10-05)
 
-Driver: a tessera template needs to pad values into aligned columns, numbers on
-the decimal point, and a tessera page will not import a typesetting language and
-40K of hyphenation patterns to do it; copying the alignment arithmetic is what
-§1 forbids (layout in one place). The cut is below the wrapping: what a table
-does before any cell wraps -- the column spec, the fit against a measure,
-alignment, the numeric point and paren slot, clipping -- is the typewriter's tab
-stop, and moved to repani.com/typeset/tab as a primitive under the module's
-primitive rule (stdlib-only, no sibling imports, no document or font, append-
-only, known-answer tests as the contract). Pica's Table is now a client: it
-normalizes its two decorations (P prose columns, "!" clip) and hands tab the
-grammar tab owns, keeps wrapped cells, the header and its rule, note and total
-rows, and the measured sans layout, and re-exports Span and NumCol as aliases so
-the press and every golden are unchanged. Nothing wraps in tab: a cell wider
-than its column is clipped, since a consumer that wants wrapping is a
-typesetter, and has one.
+Layout lives in one place (§1), so what a table does before a cell wraps moved
+below pica, into typeset/tab. typeset/tbl took it over with the rest of the
+table language (§18), and tab is gone (§19). Its rule stands: a package below
+the languages holds no document and no font, and its tests are its contract.
 
-# 13. The stylebook (decided 2026-09-03)
+# 13. The typeset family (decided 2026-09-03)
 
-Driver: tessera pages will be generated the way pica bulletins are -- authors
-set structure in the language, templates fill data from stations -- and need the
-same dates, numbers and padding. The desk's vocabulary was pica's only by
-address, so it moved to repani.com/typeset/stylebook, a package under the
-primitive rule (stdlib and tab only; it knows no language). The cut that decides
-what moved is one question: does a helper's output contain the language's
-syntax, or only runes? Runes are shared; syntax stays with its language. So the
-stylebook holds the value formatters (round, decimal, trunc, pad, join, the time
-helpers), Rows (the object-slice-to-cells shape every data helper reads), cells
-(rows laid into tab stops, returned as padded cells rather than lines, so a
-tessera template can put its own ink between the columns), and Render, which
-takes the language's helpers and its check. Pica keeps desk as its own desk:
-Funcs is the stylebook's plus table, the one helper that emits a block, and
-Render is the stylebook's with pica.Parse as the check. Loading (fact, txtar)
-stayed with the CLI per §10: the loaders depend on fact, a product, which a
-primitive-rule package may not import, and a station keeps its own loaders
-anyway. "desk" was kept for pica's package and refused for the shared one, since
-a copy desk is a newsroom's, while its stylebook is what every desk writes by.
-
-The typeset family (decided 2026-09-03, after §12 and §13 landed at the top
-level): the typesetting libraries share one directory, repani.com/typeset, one
-package per member (typeset/tab, typeset/stylebook), never one package -- a
-single namespace would fold the grid into the template vocabulary and land
-text/template on every importer of a column. Every member is under the primitive
-rule. The breaker and the hyphenation patterns are the next candidates, the day
-a tessera panel fills a paragraph; pica would then import them back as it
-imports tab. "foundry" was considered and refused for the name; typeset names
-the act.
+The typesetting libraries share one directory, repani.com/typeset, one package
+per member and never one package: a single namespace would land a template
+engine, or the hyphenation patterns, on every importer of a column. Every member
+is under the primitive rule. One question decides what moves into it: does a
+helper's output hold a language's syntax, or only runes? Runes are shared;
+syntax stays with its language.
 
 # Admission tests and non-goals (moved from doc.go, 2026-08-20)
 
@@ -834,20 +651,23 @@ document holds why.
 The vocabulary stays closed by policy, not accident. A new command enters the
 registry only if it passes five tests:
 
-1. It is expressible as a block with a deterministic line count under the
+.item 1. It is expressible as a block with a deterministic line count under the
 monospace measurer -- the flow arithmetic every keep and split rule relies on
 (document metadata like .by lives in the title zone, outside block flow, and
-passes by not flowing). 2. It renders meaningfully in EVERY writer, the
-plain-text page included. Uniformly invisible (.rem) is meaningful; ignored by
-one writer but not another is not. 3. It states content semantics, never
-geometry: what something IS (a quotation, an item), not where it goes. Page and
-column control stay writer-owned. 4. It has a troff or TeX ancestor to point to
-(.quote is ms's .QP, .item is .IP, .rem is troff's comment): four decades of
-typesetting have already named most things worth naming. 5. A real document is
-already waiting to use it: demand precedes entry, so every command ships
-together with its first user. A command admitted for a hypothetical future is a
-permanent promise made on no evidence -- the other four tests measure quality,
-this one measures need.
+passes by not flowing).
+.item 2. It renders meaningfully in EVERY writer, the plain-text page included.
+Uniformly invisible (.rem) is meaningful; ignored by one writer but not another
+is not.
+.item 3. It states content semantics, never geometry: what something IS (a
+quotation, an item), not where it goes. Page and column control stay
+writer-owned.
+.item 4. It has a troff or TeX ancestor to point to (.quote is ms's .QP, .item
+is .IP, .rem is troff's comment): four decades of typesetting have already named
+most things worth naming.
+.item 5. A real document is already waiting to use it: demand precedes entry, so
+every command ships together with its first user. A command admitted for a
+hypothetical future is a permanent promise made on no evidence -- the other four
+tests measure quality, this one measures need.
 
 # Non-goals
 
@@ -857,164 +677,31 @@ dissolved), no third heading level (two, permanently), no block nesting, no
 page-control commands in content, and no round-tripping: rendered output is a
 final artifact, not re-parseable source.
 
-# 14. The stylebook split (decided 2026-09-05)
+# 14. format and desk (decided 2026-09-05)
 
-Driver: qam (repani-lab), the first app to generate raster pages, did it without
-templates -- a vocabulary of raster aliases and a Go writer that formats values
-itself -- and so imported none of the stylebook. What it wanted were the value
-functions as plain Go, and the stylebook's other half, the template glue, had
-one consumer, this desk. So the cut of §13 was made all the way: the value
-functions are repani.com/typeset/format, a primitive with Go signatures (Round,
-Decimal, Trunc, Pad, ShortTime, ShortDate, Duration) and one known-answer test;
-Render, Funcs, Rows and cells came back into desk, which is where a
-text/template vocabulary belongs; and typeset/stylebook went to the attic with
-its history. The rule of §13 stands and is now visible in the import graph:
-format knows no language, desk knows pica, and a writer that wants no templates
-imports format and tab and nothing of pica.
+The stylebook, §13's first member after tab, was split by that question and
+retired. The value functions are repani.com/typeset/format, plain Go that knows
+no language; the template vocabulary over them, the table helper and Render are
+pica's desk. A writer that wants no templates imports format and nothing of
+pica. Loading data stays with the CLI (§10): the loaders depend on fact, a
+product, which no primitive may import.
 
-# 15. The cell writer (decided 2026-09-05, retired 2026-10-04)
+# 15. One mono face, every glyph (decided 2026-09-05)
 
-Retired with the first raster it wrote to: both are in the attic,
-`~/repos/_attic/pica-cell` and `~/repos/_attic/raster`. The raster that replaced
-it is rows of segments (repani/typeset/raster, RASTER.t); a writer setting pica
-documents on it waits for a consumer. The record below is kept as the history of
-the first.
+A writer that set pica documents as raster pages, pica/cell, was built that week
+and retired on 2026-10-04 with the first raster it wrote to
+(`~/repos/_attic/pica-cell`); one for the raster that replaced it,
+typeset/raster, waits for a consumer. What it left is the face.
 
-Driver: publishing pica documents as raster pages (the notice board, tessera,
-the static tree of PUBLISH.t in repani-lab), where the app decides the geometry
-and the panels and pica decides what the lines are. The writer is pica/cell:
-Render takes a parsed document, a Layout (a raster Geometry, columns per panel,
-gutter) and a vocabulary, and returns the raster source, the compiled page and
-the links. Package pica stays stdlib-plus-primitives; cell imports the raster
-primitive, as press imports pdf.
-
-.item Raster's language gains nothing. It is a cell painter -- runs at a cursor
-in an ink, no fill mode -- and .at with a column already places each pre-wrapped
-line (2026-09-14: .margin, a persistent column, was removed as authoring state;
-the writer places every line by its own .at). A .width in raster would be a
-second, weaker pica inside a primitive; .cols in the document is consumed as the
-default number of columns per panel, and .width is consumed outright, as the
-HTML writer consumes both: the panel is the measure.
-.item Lines are the mono PDF's lines. Prose -- paragraphs, quotes, items, terms
--- is set as press sets a mono document: the justified Knuth-Plass breaker with
-its hyphenation (penalty 6), on the text writer's geometry (quote inset, item
-indent, term run-in), the last line ragged. Tables, verbatim and headings go
-through RenderBlock. The first cut used RenderBlock for prose too, the text
-page's ragged lines with the prose hyphen penalty of 100, and at newspaper
-measures they read as unset: the cell page is a printed page, and the PDF is
-what it should match. The writer still adds no geometry of its own; the two mono
-identities in pica are the text page (wire, ragged) and the printed page
-(justified), and a raster is the second.
-.item The writer names no color. It emits raster source in a vocabulary of
-aliases, one per construct -- title, byline, heading, subheading, tablehead,
-total and rights for whole rows, label and emph for spans -- each painting one
-row's text in an ink, and ships a default (vocabulary.rt, teletext's convention:
-white on blue bar, yellow headings, cyan subheadings, labels and table heads,
-white emphasis; red, green and magenta left to the app). An app restyles by
-supplying its own definitions of the same names, the mechanism qam already uses.
-Aliases only ink; the writer has wrapped and placed every line before an alias
-sees it.
-.item The margin cell. In-band ink takes the blank cell before a glyph, so
-column 0 of every row is left blank and every column after the first follows a
-blank gutter: a row may then begin in any ink and a column's ink never leaks
-into its neighbor. The price is one cell per row -- the measure is Cols-1 -- and
-a document sized for tessera's 34 is authored at .width 33 (the harbour
-example's fixed table specs need a 35-cell page). The one exception is the
-title, set at column 0 so its two codes ride in the row's tail, which the bar's
-fill leaves blank; at column 1 the background code would take cell 0 and the
-foreground would have no cell.
-.item Emphasis costs nothing. EmphLine blanks the marker underscores, and those
-blank cells are exactly where the ink codes go: the span is overpainted
-with .col and .emph and the grid never moves. A .term label is the same
-overpaint, its reset code in the run-in gap.
-.item Content that lexes as a command is peeled. A verbatim line beginning with
-a dot and a lowercase letter, or with "+ ", would be a raster command or
-continuation; the writer paints its first rune alone and places the rest after
-it with .col, so every line of a .pre is painted as written and raster keeps its
-closed lexing rule.
-.item The printed page on the grid (2026-09-05, the same evening). Compared
-against press's own column flow for the triptych set mono (a dump of its
-slines), the first raster cut drifted by a few lines a column, and every cause
-was a place where the grid had not copied the page. Each was copied, and the
-columns then match press line for line through five pages: a heading wraps at
-the role's shrunken measure (two thirds for a section, five sixths for a
-subsection) and each heading line takes two rows, the second blank, which is the
-display slot's height in body lines; a verbatim block with a repeated lead-in
-splits freely and only a bare one is atomic; the masthead is the title and
-byline centered over the columns, a blank row, a rule across them and a blank
-row, and Layout.Head pads it to the printed masthead's height (six rows on A4
-at .width 32, from press's numbers); Layout.Margin and Layout.Gutter take the
-page's proportions (press's 20-point gutter is four cells at that size, its
-40-point margin eight), and a gutter of three or more cells carries a hairline
-down its middle to content depth, the blank cells either side of it being where
-the columns' codes go. The one difference left is the half-line table note:
-press sets notes at half size on half the leading with twice the rune budget,
-and a grid has one size, so a note is a full row and wraps at the measure; a
-column with notes breaks earlier than the page's. Not a defect, a fact of the
-grid, and the writer does not pretend otherwise. Then the heading fold was taken
-out again: line-for-line fidelity was the experiment's measure, not the
-requirement, and a heading folded at a larger glyph's measure, on a slot that
-glyph would fill, is on the grid a heading wrapped for no reason over a gap. A
-heading is one row at the full measure, wrapping only when longer than it; the
-rest of what the experiment found -- the masthead, the head padding, the
-splitting verbatim block, the gutter hairlines, the page's proportions for
-margin and gutter -- costs the grid nothing and stays.
-.item Why the PDF still reads better (2026-09-05). With the lines identical,
-what the page has and the grid lacks is hierarchy by weight and size, a face
-drawn as itself, and hairline rules; colour for hierarchy reads as a screen,
-weight as print. The size the grid cannot have. The face it can: raster's HTML
-page now embeds a face subset to the cell repertoire, so the letterforms are the
-same in every browser as the PDF's are in every viewer. A print theme that read
-the palette as weights (bold headings, italic emphasis) was tried and taken out:
-one output, the glyphs, is the honest test of the medium, and hierarchy on the
-grid is the vocabulary's, in ink.
-.item One face, every glyph (2026-09-05). The first embedded face was JetBrains
-Mono, which lacks eleven of the repertoire (the weather set among them), and a
-glyph the subset lacks is drawn by the browser from the next face in the stack,
-whose advance differs by a hair, and every such cell moves the rest of its row.
-That is what made the gutter rules wander: first the missing eleven, then, once
-the subset was checked, the space itself, cut from the printing code points, so
-every blank cell came from Menlo at 0.602em against 0.6 and a row moved by the
-spaces before its rule. Measuring every rule's pixel position in the page found
-it. Eight open monospace families were then tested against all 197 printing
-glyphs: JuliaMono and DejaVu Sans Mono hold every one; JetBrains Mono, Fira
-Mono, Source Code Pro, Cascadia, Hack and Iosevka do not. JuliaMono is the face:
-OFL, an advance of exactly 0.6em so a cell is a whole pixel at 15px and 20px
-(DejaVu's 0.602em is the fractional drift again), eleven weights. The subsets
-hold the space and every repertoire glyph, carry no layout features, about 12K a
-face, and the page tells the browser to shape nothing: a cell is a glyph, one to
-one, and the rules sit on one pixel column through 270 rows. The repertoire did
-not need to change. The PDF's mono face followed the same day: pica/pdf embeds
-JuliaMono Regular and Bold in place of Fira Mono, subset to Fira Mono's coverage
-plus the repertoire (about 300K a face against the full 3M), so a mono PDF and a
-raster page set the same letterforms and a table cell with a weather mark sets
-in both. JuliaMono has no proportional companion, so a sans document is now a
-mix, Fira Sans prose with JuliaMono tables and code, judged acceptable on the
-page.
-.item Flow is press's, in whole lines. The column flow (splits between segments,
-minKeep two on either side, repeated lead-ins, keep-with-next headings, atomic
-verbatim) is ported without the half-line quantum, since a raster row is the
-quantum. Two deviations: an atomic block taller than a fresh column splits
-rather than overflows, because a raster page cannot overflow; and keep-with-next
-counts the next block's lead-in plus minKeep content segments, where press
-counts minKeep segments of any kind and so can leave a heading over a table's
-header alone at a column foot. The second is a latent difference to reconcile
-when the flow is shared.
-.item Not the promotion of fblock/sline. TASKS.t expected this writer to make
-press's block and line the shared contract; it did not, because the cell line
-(text, alias, spans) is simpler than sline and press's is bound to proportional
-metrics. Under §10's rule a second consumer duplicates (the flow is a hundred
-lines); a third is the trigger to share. The composer registry of §4 waits
-likewise.
-.item Links are reported, not carried. A .link block is set as its title in
-brackets -- a raster link is bracketed text and nothing else -- and Result.Links
-pairs each with its URL for the app to resolve, since the page cannot hold it.
-Brackets in prose become links as on every raster page; there is no escape, and
-none is admitted.
-.item Errors, not substitutions. A rune outside the repertoire, a table wider
-than the measure, and a document longer than the panels are errors naming what
-did not fit; the app shrinks, splits or adds a panel. The writer never truncates
-a table or drops a block.
+A glyph that a face lacks comes from another, whose advance differs by a hair,
+and every such glyph moves the rest of its row. Eight open monospace families
+were measured against raster's 197 printing glyphs: JuliaMono and DejaVu Sans
+Mono hold every one, and of the two only JuliaMono's advance is 0.6em exactly, a
+whole pixel at 15px and 20px. So pica/pdf embeds JuliaMono Regular and Bold in
+place of Fira Mono, cut to Fira Mono's coverage and that repertoire (about 300K
+a face against 3M), and a mono PDF and a raster page set the same letterforms.
+JuliaMono has no proportional companion: a sans document is a mix, Fira Sans
+prose with JuliaMono tables and code, judged acceptable on the page.
 
 # 16. The breaker is a primitive: wrap (decided 2026-10-04)
 
@@ -1144,8 +831,8 @@ JustifyLine and HangHyphen are gone; pica keeps WrapLines, JustifyLines
 shifted (none two runes or fewer from its start), as §17 already said and the
 code did not.
 .item THE GEOMETRY of quotes, items and terms on a monospace grid is LayProse,
-once, the breaker its parameter: ragged for the text page, justified for the
-mono PDF. The sans PDF's prose loop is one function.
+once, for the text page and the mono PDF (both ragged since 2026-12-27, on the
+same lines, §28). The sans PDF's prose loop is one function.
 .item Fixed on the way: the justified breaker split a line's first word that
 fit; a number wider than its N box printed cut, now an error; clipped and
 wrapped cells disagreed on spaces, and a cell could hold text no grid can set,
@@ -1181,10 +868,9 @@ mono and the sans face. Underline was the obvious mark and is unavailable: the
 mono PDF draws emphasis with it, and two meanings for one stroke is the
 confusion being removed.
 .item A titled link adds its URL, scheme stripped, on its own line under the
-title, aligned past the mark, cut to the measure; both lines carry the
-annotation and the block stays atomic. Its own line, not after the title: a long
-URL cut at the column edge loses the title's line too. An untitled link is its
-URL already, one line.
+title, aligned past the mark; each turns over where it is long (§28), every line
+carries the annotation and the block stays atomic. An untitled link is its URL
+already.
 
 The text writer is untouched (its .link line is the wire markup) and so is the
 HTML writer (a real <a>; how it looks is the page's CSS). No language change:
@@ -1268,9 +954,11 @@ Driver: the same cover sheet. .layout flow|form in the trailer (default flow)
 selects it; both PDF commands render it, the text page and HTML ignore it. It is
 its own driver, press/form.go, entered by one test at the top of PDF and Report:
 a form's rows are measured in points, not the flowing presentations' line units,
-so it shares fonts, measurers and the breaker and nothing of compose or flow. If
-more layout-specific branches gather than that one, it becomes its own command
-(the condition set when it was chosen).
+so it shares fonts, measurers and the breaker and nothing of flow; the prose
+between its tables is composed as every layout's is (2026-12-27: its own copy
+had lost attributions, emphasis and links). If more layout-specific branches
+gather than that one, it becomes its own command (the condition set when it was
+chosen).
 
 .item Geometry: half-inch margins; .width cells across the grid plus half a cell
 each side for the outer rules, so the body size is the cell width over the mono
@@ -1306,8 +994,8 @@ whose worth on paper is recognition), italics nothing much.
 continued, like any row; only a blank or rule row ends a span now (tbl SPEC.t).
 The form sets a note row at 0.8 of the body size in gray on a leading scaled to
 match: the sheet's identifier lines sit small beside their label. The flowing
-PDFs' half-size notes carry the note's own cells, not a span's text running
-through it.
+PDFs' small notes carry the note's own cells, not a span's text running through
+it.
 .item COLOUR IN TABLES. Pica stops refusing tbl's colour codes (a cell's :code,
 a column's code, a format's row code; links stay refused). The form and HTML set
 them in a print palette, pica.Ink and pica.Tint: dark inks text can be read in,
@@ -1400,6 +1088,80 @@ format of ^ columns alone is refused where it is written.
 
 Kept, weighed: ^ as both the header prefix of a row and continue in a format
 (troff has the same double use, and the two never meet on one line).
+
+# 28. What two reviewers found on the pages (decided 2026-12-27)
+
+Driver: a typesetter and a Go library engineer, agents both, read all 100 pages
+this module's 17 documents print, and all of pica and typeset. They agreed that
+the centre holds -- one breaker, table structure resolved once, a parser loud
+about structure -- and that the edges lost content and said nothing. Every fault
+was reproduced and each fix carries its test.
+
+.item NOTHING IS CUT. 550 characters of nine documents never reached the paper,
+the last digits of trudge's test vectors among them. A verbatim line longer than
+the page turns over, marked "⏎", the rest hung under it; titles, bylines,
+headings, labels, attributions and links turn over; only the footer, which has
+one line, sets smaller. Refusing the long line in Parse was weighed and refused:
+six documents here would have stopped, and so would a bulletin in the hour its
+METAR runs long. pica check names the line instead.
+.item EVERY CHARACTER IS DRAWN. What Fira Sans lacks (box drawing, blocks,
+marks) sets in JuliaMono at its own advance, and what neither face has is an
+error that names it. Each had printed as the same empty box.
+.item ONE DOOR. Parse takes UTF-8 and nothing else, reads NFC
+(golang.org/x/text/unicode/norm, which tbl imports for its cells), and drops a
+byte order mark, soft hyphens and zero-width spaces; a link's scheme is one that
+runs no code. Decided there, no writer has to.
+.item ONLY WORDS ARE HYPHENATED. The patterns ran over paths and identifiers and
+printed a hyphen into fifty of them. What is no plain word breaks at a separator
+of its own, with nothing added. A justified line whose gaps would open past
+three spaces sets short, since a short line reads and a gaping one does not. A
+dearer cost for loose lines was measured and refused: 3 fewer of them for 56
+more hyphens.
+.item ONE BASELINE. Every column hangs from the same first line, so the lines of
+two columns meet even when one opens with a heading; the heading then stands
+some 3pt above the text beside it. At both levels a heading stands three lines
+below what it follows and two above what it introduces. The last page is
+balanced whatever the document's length. A listing splits only when no column
+holds it, and balancing never splits one.
+.item THE FORM KEEPS WHAT FLOW KEEPS: a heading with what follows it, a listing
+whole, two lines of a paragraph on either side of a page, a table's header with
+its first row. Its prose is compose's.
+.item THE AUTHOR TYPES THE NUMBER of a numbered item (".item 3. Text"). §8 had
+left the numbers to the writer, with a command of their own, until a document
+read worse without them; three did, 55 times. Prose cites the number, one list
+in fact/SPEC.t begins at 7, and a listing between two steps would have started a
+count again. The cost is that a writer reads the first word of an item, the one
+thing pica infers from content; Parse refuses a list that skips a number, so a
+step lost in an edit is found.
+.item A FIRST .FMT WITHOUT WIDTHS FITS THE CELLS, as troff's tbl does
+(typeset/tbl, SPEC.t). An author, and an agent above all, counted characters for
+a page neither could see. Widths stay for a table whose shape must not follow
+its data, a form's.
+.item A WORD "--" IS A DASH in HTML and the sans PDF, by §9's argument: the
+typescript's mark stands for what a typesetter sets. The text page and the mono
+PDF keep it, and so do cells and verbatim lines, which are data.
+.item SANS IS THE DEFAULT FACE. 15 of the 17 documents asked for it, and the
+other two are prose as well. .font mono is the text page printed: the same
+lines, ragged, for whole spaces are no way to justify.
+.item THE TEXT PAGE IS MARKUP, so no line of its prose but a paragraph's first
+opens with what the wire reads as structure, by the test pica fmt has used for
+source lines since §22.
+.item A PDF SAYS WHERE ITS READER IS: the headings are its bookmarks, and every
+page after the first carries the title in its top margin. Nothing in the source.
+.item CHECK LAYS OUT THE PDF and throws it away. Whoever writes by agent sees no
+page, and type too small or a row too tall was found only by pica pdf.
+.item FONTS ARE PARSED ON FIRST USE and embedded without the tables no viewer
+reads: check takes less time than its parse alone did, and the 17 PDFs fell from
+3.9 MB to 1.2.
+.item TYPESET CHANGED IN PLACE, against its append-only rule and knowingly.
+Every change repairs a fault -- a hang, a hyphen inside a name, an amount cut
+short -- or accepts what was an error; a second package beside each would have
+left the fault in the first.
+
+Weighed and left: landscape paper and the writer's own words in a document's
+language (both in TASKS.t, with their triggers); a label row ("^") below a
+table's first; a wider gutter where numbers meet text; counted headings and
+cross-references, for typed ones can be found with grep.
 
 .width 48
 .cols 2
