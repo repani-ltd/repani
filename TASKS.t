@@ -8,14 +8,15 @@ REPANI -- TASKS AND PARKED WORK
 # The typeset family
 
 Candidates to move under repani.com/typeset, one package per member, every
-member under the primitive rule (see CLAUDE.md). Assessed 2026-09-03 after tab
-and stylebook moved; the ledger for the family is pica/DESIGN.t after §13.
+member under the primitive rule (see CLAUDE.md). Assessed 2026-09-03; the ledger
+for the family is pica/DESIGN.t §12 to §18.
 
 .term pdf writer, in three packages
 Move pica/pdf as typeset/pdf, the writer core, with a face interface and its one
 TrueType implementation; pica/pdf/ttf as typeset/pdf/ttf, unchanged; and the
-five embedded font files (JuliaMono and Fira Sans, 1.8M, parsed at package init)
-as typeset/fira and typeset/juliamono, which register the faces. A writer that
+five embedded font files (JuliaMono and Fira Sans, 1.8M, parsed on first use
+since 2026-12-27, so what is left to save is the size of a binary) as
+typeset/fira and typeset/juliamono, which register the faces. A writer that
 names only a standard font then imports the core and carries no font data, and
 the closed font enum opens: a face is registered, not enumerated. API change for
 press and the CLI: pdf.Sans and kin become the face packages' names, Measure
@@ -99,8 +100,21 @@ Colour in tables landed for the form layout and HTML (pica/DESIGN.t §25); the
 flowing presentations (pica pdf and report without .layout form) still ignore
 it, since their tables are flattened to strings. Trigger: a flowing document
 whose tables want it.
-
-
+.term landscape paper
+".paper a4l", groff's name for it, is six lines: a page size, and the geometry
+follows. A table of 132 columns sets at 6.2pt on upright A4 and at 9.3pt on its
+side. Tried in the review of 2026-12-27 (pica/DESIGN.t §28) and left out for
+want of a document. Trigger: the first report of 132 columns.
+.term the writer's own words
+The PDFs say "by", "page" and "Page 1 of 3" whatever the document's language, so
+a Greek notice reads "by Λιμεναρχείο Κέας". The document cannot name its
+language: .lang was removed for want of a use (pica/DESIGN.t §4), and this would
+be one. Trigger: the first Greek document that goes to print.
+.term fact and row: a link stays a link
+fact fmt -w and row fmt -w replace a symbolic link with a plain file, as pica
+fmt -w did until 2026-12-27; saveFile in pica/cmd/pica resolves the link first.
+Trigger: the next change to either CLI, and then the function is durable's, its
+third consumer.
 .term a sans face for the PDF
 JuliaMono replaced Fira Mono on 2026-09-05 (pica/DESIGN.t §15), which broke the
 Fira pair: the sans face is now free to choose, and Fira Sans stays only because

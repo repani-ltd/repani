@@ -11,10 +11,12 @@ func grid(t *testing.T, spec string, measure int) *Grid {
 	t.Helper()
 	var f Formats
 	fm, _ := apply(t, &f, spec)
-	g, err := fit(fm, measure)
+	spans, err := fit(fm, measure)
 	if err != nil {
 		t.Fatal(err)
 	}
+	g := newGrid(len(spans))
+	g.spans = spans
 	for i, c := range fm.Cols {
 		g.num[i] = c.Align == 'N'
 	}
@@ -34,8 +36,8 @@ func TestFit(t *testing.T) {
 	if _, err := fit(fixed, 10); !errors.Is(err, ErrFit) {
 		t.Errorf("overflow: %v", err)
 	}
-	if g, err := fit(fixed, 11); err != nil || g.spans[1] != (Span{7, 11}) {
-		t.Errorf("exact fit %v, %v", g, err)
+	if spans, err := fit(fixed, 11); err != nil || spans[1] != (Span{7, 11}) {
+		t.Errorf("exact fit %v, %v", spans, err)
 	}
 }
 
@@ -62,7 +64,7 @@ func TestGridNumeric(t *testing.T) {
 		}
 	}
 	n := g.Nums()
-	if len(n) != 1 || n[0] != (Num{Span{0, 12}, 3, true}) {
+	if len(n) != 1 || n[0] != (Num{Span: Span{0, 12}, Frac: 3, Paren: true}) {
 		t.Errorf("Nums = %+v", n)
 	}
 	if n[0].SepIndex() != 8 {

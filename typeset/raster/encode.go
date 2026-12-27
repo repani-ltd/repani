@@ -5,33 +5,33 @@ import (
 	"unicode/utf8"
 )
 
-// Append appends the encoding of each record to b, checking each
-// first; on an error it returns b as it was.
+// Append appends the encoding of each record to b, checking every
+// one first; on an error it returns b as it was.
 func Append(b []byte, recs ...Record) ([]byte, error) {
-	start := len(b)
+	if err := check(recs); err != nil {
+		return b, err
+	}
 	for _, rec := range recs {
-		var err error
-		switch rec := rec.(type) {
-		case Row:
-			if err = rec.Check(); err == nil {
-				b = appendRow(b, rec)
-			}
-		case Count:
-			if err = rec.Check(); err == nil {
-				b = append(b, countKind, byte(rec))
-			}
-		default:
-			err = fmt.Errorf("raster: record of type %T", rec)
-		}
-		if err != nil {
-			return b[:start], err
-		}
+		b = rec.appendTo(b)
 	}
 	return b, nil
 }
 
-// appendRow writes row role k (end fg bg tlen target)×k text.
-func appendRow(b []byte, r Row) []byte {
+// check returns the first record's error, if any has one.
+func check(recs []Record) error {
+	for _, rec := range recs {
+		if err := rec.Check(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// appendTo writes FF N.
+func (c Count) appendTo(b []byte) []byte { return append(b, countKind, byte(c)) }
+
+// appendTo writes row role k (end fg bg tlen target)×k text.
+func (r Row) appendTo(b []byte) []byte {
 	b = append(b, byte(r.Index), byte(r.Role), byte(len(r.Segments)))
 	for _, s := range r.Segments {
 		b = append(b, byte(s.End), byte(s.FG), byte(s.BG), byte(len(s.Target)))
@@ -69,34 +69,22 @@ func decodeRecord(b []byte, off int) (Record, int, error) {
 		return c, d.off, d.err
 	}
 	r := Row{Index: int(kind), Role: Role(d.byte())}
-	k := int(d.byte())
-	if d.err == nil && (k == 0 || k > Width) {
-		return nil, 0, fmt.Errorf("row %d: %d segments, not 1 to %d", r.Index, k, Width)
-	}
-	r.Segments = make([]Segment, k)
+	r.Segments = make([]Segment, d.byte())
 	start := 0
 	for i := range r.Segments {
 		s := &r.Segments[i]
 		s.Start, s.End = start, int(d.byte())
 		s.FG, s.BG = Color(d.byte()), Color(d.byte())
 		s.Target = string(d.bytes(int(d.byte())))
-		if d.err == nil && (s.End <= s.Start || s.End > Width) {
-			return nil, 0, fmt.Errorf("row %d: segment %d ends at column %d after starting at %d", r.Index, i, s.End, s.Start)
-		}
 		start = s.End
 	}
-	if d.err == nil && start != Width {
-		return nil, 0, fmt.Errorf("row %d: segments end at column %d, not %d", r.Index, start, Width)
-	}
-	for i := range r.Segments {
-		s := &r.Segments[i]
-		s.Text = d.text(s.End - s.Start)
-	}
+	text := d.text()
 	if d.err != nil {
 		return nil, 0, d.err
 	}
-	if err := r.Check(); err != nil {
-		return nil, 0, err
+	setText(r.Segments, text)
+	if err := r.check(); err != nil {
+		return nil, 0, fmt.Errorf("row %d: %w", r.Index, err)
 	}
 	return r, d.off, nil
 }
@@ -132,24 +120,17 @@ func (d *decoder) bytes(n int) []byte {
 	return d.b[d.off-n : d.off]
 }
 
-// text reads exactly n code points.
-func (d *decoder) text(n int) string {
+// text reads a row's Width code points. A byte that is not UTF-8
+// counts as one, for the row's check to refuse.
+func (d *decoder) text() string {
 	if d.err != nil {
 		return ""
 	}
 	start := d.off
-	for range n {
-		if d.off >= len(d.b) {
+	for range Width {
+		_, size := utf8.DecodeRune(d.b[d.off:])
+		if size == 0 {
 			d.err = fmt.Errorf("text truncated at byte %d", d.off)
-			return ""
-		}
-		c, size := utf8.DecodeRune(d.b[d.off:])
-		if c == utf8.RuneError && size <= 1 {
-			if !utf8.FullRune(d.b[d.off:]) {
-				d.err = fmt.Errorf("text truncated at byte %d", len(d.b))
-			} else {
-				d.err = fmt.Errorf("text: invalid UTF-8 at byte %d", d.off)
-			}
 			return ""
 		}
 		d.off += size

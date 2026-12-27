@@ -4,9 +4,6 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
-
-	"repani.com/typeset/wrap"
-	"repani.com/typeset/wrap/hyphen"
 )
 
 // The breaker's tests -- hyphenation, ragged and justified wrapping,
@@ -39,13 +36,25 @@ func TestSpecEmbedsLanguageReference(t *testing.T) {
 	}
 }
 
-func TestWrapLinesIsWrapRagged(t *testing.T) {
-	// Pica's names are the shared breaker's: a paragraph breaks the
-	// same through either.
-	const p = "Isolated thunderstorms developing inland during the afternoons"
-	got := strings.Join(wrapText(p, 20, 20), "|")
-	want := strings.Join(wrap.Flatten(wrap.Hyphenated(p, 20, 20, hyphen.Default, wrap.PenaltyProse, wrap.Mono)), "|")
-	if got != want {
-		t.Errorf("wrapParagraph = %q, wrap.Hyphenated = %q", got, want)
+func TestTextLinesOpenNoStructure(t *testing.T) {
+	// The text page is wire markup: no line of prose but a paragraph's
+	// first begins as a dot command, a heading or a rule would, and no
+	// word of it is lost or changed.
+	const para = "The commands .by and .date stand first, .fmt, .pre and .end later; a # or ## heads " +
+		"a section, --- is a rule, and typeset.example.documentation.org or main.go is a name."
+	for width := 34; width <= 100; width++ {
+		lines := wrapText(para, width, width)
+		for i, ln := range lines[1:] {
+			if first, _, _ := strings.Cut(ln, " "); isDotCommand(ln) || strings.Trim(first, "#") == "" || isRule(ln) {
+				t.Errorf("width %d: line %d is %q", width, i+2, ln)
+			}
+		}
+		if got := strings.Join(lines, " "); strings.ReplaceAll(got, " ", "") != strings.ReplaceAll(para, " ", "") {
+			t.Errorf("width %d: %q", width, got)
+		}
+	}
+	// A title that turns over holds them too.
+	if got := foldText("What is meant by .by and by .date", 20); strings.Join(got, "|") != "What is meant by .by|and by .date" {
+		t.Errorf("title %q", got)
 	}
 }

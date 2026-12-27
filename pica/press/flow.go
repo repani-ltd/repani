@@ -4,16 +4,85 @@
 
 package press
 
+import "fmt"
+
 // minKeep is the orphan/widow threshold: a split never leaves fewer
 // than minKeep segments of a block on either side of a column break.
 const minKeep = 2
 
+// paginate flows blocks into columns, ncols to a page, first body lines
+// deep on page one and rest on the pages after it, the last page's
+// balanced.
+func paginate(blocks []fblock, ncols, first, rest int) ([][]sline, error) {
+	// A listing goes down whole, but one that no column holds, with the
+	// headings over it, splits as a paragraph does.
+	over := 0
+	for i := range blocks {
+		b := &blocks[i]
+		if b.keepNext {
+			over += b.height() + b.height()%2 + 2
+			continue
+		}
+		if over+b.height() > 2*first {
+			b.atomic = false
+		}
+		over = 0
+	}
+	capacity := func(col int) int {
+		if col < ncols {
+			return first
+		}
+		return rest
+	}
+	columns := flow(blocks, capacity)
+
+	// flow places what it cannot split whole, so a unit taller than a
+	// column -- a table row, or rows a box runs down -- would run off
+	// the page: an error, never drawn there.
+	if i := overfull(columns, capacity); i >= 0 {
+		return nil, fmt.Errorf("something that cannot split -- a table row, or rows a box runs down -- is taller than a column (%d lines of %d): shorten or split it",
+			(depth(columns[i])+1)/2, capacity(i))
+	}
+
+	// Balance the last page: the least depth of its columns that adds no
+	// page, and that nothing on it is taller than. (One column already
+	// holds everything; there is nothing to balance.)
+	last := (len(columns) - 1) / ncols * ncols
+	for lo, hi := 2*minKeep+2, capacity(last)-1; ncols > 1 && lo <= hi; {
+		mid := (lo + hi) / 2
+		balanced := func(col int) int {
+			if col < last {
+				return capacity(col)
+			}
+			return mid
+		}
+		if c := flow(blocks, balanced); len(c) <= last+ncols && overfull(c, balanced) < 0 {
+			columns, hi = c, mid-1
+		} else {
+			lo = mid + 1
+		}
+	}
+	return columns, nil
+}
+
+// overfull is the first column deeper than its capacity, or -1.
+func overfull(columns [][]sline, capacity func(int) int) int {
+	for i, col := range columns {
+		if depth(col) > 2*capacity(i) {
+			return i
+		}
+	}
+	return -1
+}
+
 // flow distributes blocks into columns of capacity(i) lines each.
 // Splits happen only between segments, leaving at least minKeep
 // segments on both sides; the repeated lead-in (table headers,
-// .pre N) is re-emitted after each split. Atomic blocks move whole
-// unless taller than an entire fresh column. A heading is never
-// left at a column bottom without minKeep segments of what follows.
+// .pre N) is re-emitted after each split. Atomic blocks move whole:
+// one taller than its column is placed there all the same, and is the
+// caller's to refuse. A heading is never left at a column bottom
+// without the start of what follows: all of it, or as much as the
+// split rules let stand there.
 //
 // Capacity is in body lines; internal accounting is in half-line
 // units (a body line is 2, a table note line 1). Every block starts
@@ -23,7 +92,7 @@ const minKeep = 2
 func flow(blocks []fblock, capacity func(int) int) [][]sline {
 	var out [][]sline
 	var cur []sline
-	curH := 0 // height of cur in half-line units
+	curH := 0 // depth of cur in half-line units
 	colIdx := 0
 
 	closeCol := func() {
@@ -32,53 +101,51 @@ func flow(blocks []fblock, capacity func(int) int) [][]sline {
 		curH = 0
 		colIdx++
 	}
-	place := func(b fblock, upto int) {
-		if curH%2 != 0 {
-			cur = append(cur, sline{role: roleHalf})
-			curH++
+	// space is the white over b where the column stands: what snaps it
+	// back to the grid, and its gap.
+	space := func(b fblock) int {
+		if len(cur) == 0 {
+			return 0
 		}
-		if len(cur) > 0 && !b.tight {
+		return curH%2 + b.gap()
+	}
+	place := func(b fblock, upto int) {
+		n := space(b)
+		if n%2 != 0 {
+			cur = append(cur, sline{role: roleHalf})
+		}
+		for range n / 2 {
 			cur = append(cur, sline{})
-			curH += 2
 		}
 		for _, s := range b.segs[:upto] {
 			cur = append(cur, s.lines...)
-			curH += s.height()
 		}
+		curH = depth(cur)
 	}
 
 	for i := 0; i < len(blocks); i++ {
 		b := blocks[i]
 		for {
 			colCap := 2 * capacity(colIdx)
-			sep := 0
-			if len(cur) > 0 && !b.tight {
-				sep = 2
-			}
-			snap := curH % 2
-			avail := colCap - curH - snap - sep
+			avail := colCap - curH - space(b)
 			h := b.height()
 
-			// Keep-with-next: the heading must fit together with the
-			// opening of what it introduces. Keep-next blocks chain —
-			// a section heading directly over a subsection heading
-			// binds through it to the subsection's first content —
-			// so the need walks the run of keepNext blocks whole
-			// (each with its separator) and ends with the first
-			// minKeep segments of the first ordinary block.
-			if b.keepNext && i+1 < len(blocks) && len(cur) > 0 {
-				need := h
-				j := i + 1
+			// Keep-with-next: headings chain -- a section heading
+			// directly over a subsection heading binds through it to
+			// the subsection's first content -- so the check walks the
+			// run of them, down to the first ordinary block.
+			if b.keepNext && len(cur) > 0 {
+				end, j := curH+space(b)+h, i+1
 				for ; j < len(blocks) && blocks[j].keepNext; j++ {
-					need += 2 + blocks[j].height()
+					end += end%2 + blocks[j].gap() + blocks[j].height()
 				}
+				fits := end <= colCap
 				if j < len(blocks) {
-					need += 2
-					for _, s := range blocks[j].segs[:min(minKeep, len(blocks[j].segs))] {
-						need += s.height()
-					}
+					next := blocks[j]
+					room := colCap - end - end%2 - next.gap()
+					fits = next.height() <= room || splitSegs(next, room) > 0
 				}
-				if avail < need {
+				if !fits {
 					closeCol()
 					continue
 				}
@@ -101,7 +168,6 @@ func flow(blocks []fblock, capacity func(int) int) [][]sline {
 			}
 			place(b, k)
 			b = b.rest(k)
-			b.tight = false
 			closeCol()
 			if len(b.segs) == 0 {
 				break
@@ -112,6 +178,34 @@ func flow(blocks []fblock, capacity func(int) int) [][]sline {
 		out = append(out, cur)
 	}
 	return out
+}
+
+// gap is the white over b under another block: a blank line, and over
+// a heading the odd half-line of its own height, which would else fall
+// under it.
+func (b fblock) gap() int {
+	switch {
+	case b.tight:
+		return 0
+	case b.keepNext:
+		return 2 + b.height()%2
+	}
+	return 2
+}
+
+// depth is a column's height in half-line units. Its first line hangs
+// from the top on the baseline every column's does, so it takes a body
+// line whatever its size.
+func depth(lines []sline) int {
+	h := 0
+	for i, ln := range lines {
+		n := roleUnits(ln.role)
+		if i == 0 {
+			n = min(n, 2)
+		}
+		h += n
+	}
+	return h
 }
 
 // fitSegs returns how many leading segments of b fit in avail

@@ -4,8 +4,8 @@ into a typed document and renders it through width-disciplined
 writers: a plain-text writer (Doc.Text) for fixed-width monospace
 pages, an HTML writer (Doc.HTML) for one semantic <article>
 fragment the browser lays out, and -- via the block model --
-richer writers such as the pica PDFs, monospace by default and
-proportional prose with .font sans.
+richer writers such as the pica PDFs, their prose proportional by
+default and monospace with .font mono.
 
 The language inherits troff's principles, not its vocabulary:
 fill mode is the default (the writer owns wrapping, justification,
@@ -16,7 +16,10 @@ always produces the same output.
 
 # The language
 
-A document is UTF-8 text, structured by line:
+A document is UTF-8 text (anything else is an error), structured by
+line. A byte order mark, soft hyphens and zero-width spaces are
+ignored, and a letter and an accent typed apart are read as one
+character (NFC).
 
 	TITLE            the first non-blank line is the title, no prefix
 	                 (only .rem comments may precede it; any other
@@ -28,28 +31,38 @@ A document is UTF-8 text, structured by line:
 	                 troff): structure is never inferred from
 	                 spacing, so aligned content must use .pre
 	# heading        a section heading; "## heading" is a
-	## heading       subsection. Two levels, deliberately and
-	                 permanently ("###" is an error): two served
-	                 man pages for fifty years, and unbounded
-	                 depth is where document structure rots
+	## heading       subsection; a mark with no text is an error.
+	                 Two levels, deliberately and permanently
+	                 ("###" is an error): two served man pages for
+	                 fifty years, and unbounded depth is where
+	                 document structure rots
 	---              a horizontal rule (3+ dashes, nothing else)
 	.fmt [W] SPEC    a table block: rows follow, cells separated by
-	  ^a | b | c     "|"; ends with .end. W (optional) narrows the
-	  a | b | c      table to W runes when smaller than the document
-	.fmt SPEC        width. Further .fmt lines change the format of
-	  d | e          the rows under them -- see the Tables section.
-	.end             Rows may be marked: "^" the header, which
-	                 comes first; "=" a total row; ".." a note row.
-	                 A full format with no rows is an error
-	.pre [N]         a verbatim block: the writer never refills it,
-	  lines...       only truncates overlong lines; ends with .end.
-	.end             N (optional) is the number of leading lines a
+	  ^a | b | c     "|"; ends with .end. SPEC is a letter a
+	  a | b | c      column (L N P), the columns as wide as their
+	.fmt SPEC        cells ask, or a width with each (12L 9N *P).
+	  d | e          W (optional) narrows the table to W runes when
+	.end             smaller than the document width. Further .fmt
+	                 lines change the format of the rows under them
+	                 -- see the Tables section. Rows may be marked:
+	                 "^" the header, which comes first; "=" a total
+	                 row; ".." a note row. A full format with no
+	                 rows is an error
+	.pre [N]         a verbatim block, never refilled; ends with
+	  lines...       .end. A line longer than the page turns over:
+	.end             each piece but the last ends in "⏎", and the
+	                 rest hangs two characters in from the line's
+	                 own indent. Tabs run to stops of eight. N
+	                 (optional) is the number of leading lines a
 	                 column-splitting writer repeats after a split.
 	.link URL [T]    a link reference: the first field is the URL
 	                 (a URL cannot contain a literal space), and
 	                 everything after it is the optional title
 	                 phrase T -- even if it looks like another
-	                 URL. Writers whose medium supports links
+	                 URL. The URL is http, https, mailto, tel or
+	                 geo, or relative to the page: a javascript: or
+	                 data: URL is code, and an error. Writers whose
+	                 medium supports links
 	                 render a real one with T (or the URL) as the
 	                 anchor text
 	.quote           a quotation: the body's non-blank lines fill
@@ -69,6 +82,13 @@ A document is UTF-8 text, structured by line:
 	                 source means the same thing everywhere.
 	                 Consecutive .item lines set tight (no blank
 	                 line between); items do not nest
+	.item N. TEXT    one numbered item, a step of a procedure: the
+	                 number takes the bullet's place, right-aligned
+	                 with those of its list, and turnovers hang
+	                 under TEXT. The author types the number (up to
+	                 three digits, a full stop, a space), since
+	                 prose refers to it; a list may begin at any,
+	                 and one that skips a number is an error
 	.term LABEL      one labelled entry (a glossary term, a
 	  text...        command and what it does, a facility and
 	                 its hours): LABEL is the argument, and the
@@ -113,38 +133,48 @@ column 0. The command word ends at the first space or tab, and
 runs of either separate it from its argument. Line endings may
 be LF or CRLF; the CR is never content, not even inside .pre.
 
-Parse also lays every table out against the document width, so
-a table whose columns cannot fit is a parse error (with its
-line): a document Parse accepts, every writer renders.
+Parse also fits every table to the document width, so a table
+whose columns cannot fit is a parse error (with its line): a
+document Parse accepts, every writer renders.
 
 Every command is part of the typesetting language: Parse types each
 into a Doc block, and each writer decides that block's rendering in
 its own output format. The text writer's target format is the
 quietcasting wire markup, so it serializes Heading as "# text" and
 LinkBlk as a ".link" meta line (which wire clients render as a
-proper link); the pdf writer renders headings bold and links as
-gray anchor text after a "↗" mark, carrying a clickable annotation
-(a titled link adds its URL, scheme stripped, on its own line under
-the title, so a printout keeps the address), and sets a .term
-label in the bold face; the HTML writer
-emits the element that carries the meaning (h2/h3, ul/li, dl/dt/dd,
-table with thead, blockquote, a real <a>) and lets the browser wrap, so
-layout commands and widths are consumed, not rendered. A consumer that
-wants the data rather than a rendering walks Doc.Blocks directly.
-Line breaks are deterministic in every writer, and a text page and
-a mono PDF column share one grid: verbatim blocks, tables and rules
-are the same cells on both. Prose is not: the text page sets it
-ragged and the mono PDF justified, so their breaks differ. Two
-things trade more of the grid away: .font sans trades it for
-proportional prose (line breaks measured, not counted), and the PDF
-writers' size roles trade it for hierarchy and density (a
-heading occupies a taller slot at a larger scale; a table note row
-sets half-size on half the leading, where the text page renders it
-as an ordinary full-size row; a tight item run in which any item
+proper link); the pdf writer renders headings bold and lists them as
+the file's bookmarks, sets the title again, small, at the head of
+every page after the first, renders links as gray anchor text after
+a "↗" mark, carrying a clickable annotation (a titled link adds its
+URL, scheme stripped, on a line of its own under the title, so a
+printout keeps the address), and sets a .term label in the bold
+face; the HTML writer emits the element that carries the meaning
+(h2/h3, ul/li, dl/dt/dd, table with thead, blockquote, a real <a>)
+and lets the browser wrap, so layout commands and widths are
+consumed, not rendered. No writer cuts anything: a title, byline,
+heading, label, attribution or link longer than its line turns over
+between words, with no hyphen, and only the footer, which has one
+line, sets smaller. A consumer that wants the data rather than a
+rendering walks Doc.Blocks directly. Line breaks are deterministic
+in every writer, and a text page and a mono PDF column share one
+grid: prose, set ragged, verbatim blocks, tables and rules are the
+same cells on both. Because the text page is markup, no line of its
+prose but a paragraph's first begins as a dot command, a heading or
+a rule would. Two things trade more of the grid away: the sans face
+trades it for proportional prose (line breaks measured, not
+counted), and the PDF writers' size roles trade it for hierarchy and
+density (a heading occupies a taller slot at a larger scale; a table
+note row sets small on half the leading, where the text page renders
+it as an ordinary full-size row; a tight item run in which any item
 turns over gains half-line gaps between items, where the text page
-stays tight).
-Structural commands (.fmt, .pre, .end) and the layout trailer
-never appear in any output.
+stays tight). Structural commands (.fmt, .pre, .end) and the layout
+trailer never appear in any output.
+
+A word "--" is the typescript's dash. HTML and the sans PDF set it
+as the em dash it stands for, held to the word before it so that no
+line opens with one, in the title, the byline and wherever prose, a
+heading or a label is. The text page and a mono PDF keep it as
+typed, and so do table cells and verbatim lines everywhere.
 
 # Emphasis
 
@@ -194,7 +224,7 @@ has a default, so an attribute-free document is fully determined:
 	.width N    characters per line/column     (default 80, 10-200)
 	.paper P    pdf paper: a4, a5, or letter   (default a4)
 	.cols N     pdf columns per page           (default 1, 1-6)
-	.font F     pdf body face: mono or sans    (default mono)
+	.font F     pdf body face: sans or mono    (default sans)
 	.layout L   pdf layout: flow, report, form (default flow)
 
 Values outside the given ranges are parse errors. pica pdf sets a
@@ -224,25 +254,28 @@ from the layout (a single-column page takes a book margin,
 multi-column pages the newspaper's thin one), and the paper fixes
 the page, so a LARGER .width means SMALLER type (more characters
 across the same fixed measure) and a smaller .width means larger
-type. With .font sans, prose and headings set proportionally with
-measured justification; verbatim blocks and tables keep their
-monospace layout (the text writer ignores .font entirely).
+type. In the sans face prose and headings set proportionally with
+measured justification, while verbatim blocks and tables keep their
+monospace layout; .font mono sets the whole page on the text page's
+grid (the text writer ignores .font entirely).
 
 # Tables
 
 Tables are the table language pica shares with board
 (repani.com/typeset/tbl), less what pica does not set: links, and
-blank and "---" rows. A table block opens with a .fmt
-line and closes with .end. Each .fmt line is a FORMAT: a FULL
-format gives every column a width and defines a grid; a RELATIVE
-format gives none, lists every column of the last full format's
-grid (or none, for that format again), and changes only alignments
-and clips for the rows under it. The block's first format is full.
-A later full format begins a new grid, stacked under the one
-before with no gap -- one block, several grids. A full format's
-column spec is an optional narrowing width, then space-separated
-<width><align>[!] tokens; a relative format's tokens are
-<align>[!]:
+blank and "---" rows. A table block opens with a .fmt line and
+closes with .end. Each .fmt line is a FORMAT, one token a column.
+The block's first is FULL: it defines the grid. Given alignments
+alone, as ".fmt L N P", it fits the columns to their cells: each as
+wide as its widest where the table fits the page, else as wide as
+its longest word and a share of what is left. Given a width on every
+column, as ".fmt 12L 9N *P", it sets them so. A later format with
+widths is full too and begins a new grid, stacked under the one
+before with no gap -- one block, several grids. A later one without
+is RELATIVE: it lists every column of the last full format's grid
+(or none, for that format again), and changes only alignments and
+clips for the rows under it. A full format may open with a narrowing
+width; then come space-separated [width]<align>[!] tokens:
 
 	width   integer rune count, or "*" to auto-fill the remainder
 	        (at most one auto column)
@@ -250,29 +283,33 @@ column spec is an optional narrowing width, then space-separated
 	        joins the one on its left, so cells there fill both,
 	        ^ = continue (relative formats only): the column
 	        continues the box of the row above -- see below,
-	        N = numeric: cells
-	        align on the decimal point and never wrap; accounting
-	        negatives "(1.23)" reserve a trailing paren slot for
-	        the whole column, and non-numeric cells (a header,
-	        "n/a") right-align at the units position. HTML sets
-	        them right: a browser aligns no decimal point.
+	        N = numeric: numbers
+	        align on the decimal point, a full stop, or a comma
+	        in a column where some number can only be read so
+	        (14,5 or 1.500,00) and none only the other way;
+	        accounting negatives "(1.23)" reserve a trailing
+	        paren slot for the whole column. A cell with a digit
+	        in it that is wider than its column is an error, never
+	        cut; words (a header, "n/a") set right at the units
+	        position, and wrap when they are too wide. HTML sets
+	        the column right: a browser aligns no decimal point.
 	        P = prose: the cell holds running prose. In mono
 	        documents and the text page it lays out exactly as L;
 	        in a sans document the PDF writers set the cell in the
 	        body face, ragged, wrapped at the column's measure —
 	        code columns stay mono, prose columns read as prose
 
-Cells WRAP by default: overflow continues on following lines,
-other cells padded blank, and such a multi-line row is an atomic
-unit for column-splitting writers. Append "!" to a token to clip
-that column instead ("5L! 4R!"). Columns are joined by a single
-space. "|" always separates cells (there is no escape for a
-literal one). A row with more cells than its format has cells to
-fill -- columns, less those S joins to their left and ^ continues
--- is an error; a row with fewer is a SHORT ROW, whose last cell
-spans
-every remaining column, up to the next ^ column. A cell may not
-start with "@", the link mark pica does not set.
+Cells WRAP by default: overflow continues on following lines, other
+cells padded blank, and such a multi-line row is an atomic unit for
+column-splitting writers. Append "!" to a token to clip that column
+instead ("5L! 4R!"). Columns are joined by a single space, those of
+a fitted table by two where there is room. "|" always separates
+cells (there is no escape for a literal one). A row with more cells
+than its format has cells to fill -- columns, less those S joins to
+their left and ^ continues -- is an error; a row with fewer is a
+SHORT ROW, whose last cell spans every remaining column, up to the
+next ^ column. A cell may not start with "@", the link mark pica
+does not set.
 
 COLOURS are tbl's codes: a letter for the text (d r g y b m c w:
 default, red, green, yellow, blue, magenta, cyan, white), "/" and
@@ -287,23 +324,23 @@ says (a red REQUIRED, a yellow input).
 
 A ^ column takes no cell: the row's cells fill its other columns,
 and each run of ^ columns continues a box of the data row above,
-which becomes one box down both rows (a box can run down any
-number of rows). The ^ columns must cover whole boxes of the row
-above, every column of the row must end up in a box, and a format
-of ^ columns alone is an error. The text of the cell that began
-the box starts at its top and runs down the rows it covers; when
-it needs more lines than those rows have, the last row it covers
-grows. A note row may continue a box like any row; one that a box
-runs through is set as an ordinary full-size row by the flow and
-report layouts, whose half-size grid would cut the box's text
-apart (the form sets it small beside the box). No rule crosses a
-box: the header's and a total's rules leave out its columns. A row
-continuing a box is atomic with the row above at a column split --
-but for a box of the header, which repeats after a split and may
-part from its continuation. A row, rows a box runs down, and a
-verbatim block are never split, so one taller than a column or
-page is an error in every PDF layout. For example, a label beside two rows, the second split
-into three cells:
+which becomes one box down both rows (a box can run down any number
+of rows). The ^ columns must cover whole boxes of the row above,
+every column of the row must end up in a box, and a format of ^
+columns alone is an error. The text of the cell that began the box
+starts at its top and runs down the rows it covers; when it needs
+more lines than those rows have, the last row it covers grows. A
+note row may continue a box like any row; one that a box runs
+through is set as an ordinary full-size row by the flow and report
+layouts, for smaller type would part it from the box's text (the
+form sets it small beside the box). No rule crosses a box: the
+header's and a total's rules leave out its columns. A row continuing
+a box is atomic with the row above at a column split -- but for a
+box of the header, which repeats after a split and may part from its
+continuation. A row, and rows a box runs down, are never split, so
+one taller than a column or page is an error in every PDF layout.
+For example, a label beside two rows, the second split into three
+cells:
 
 	.fmt 10L 5L 5L *L
 	.fmt L L S S
@@ -313,11 +350,11 @@ into three cells:
 	.end
 
 A row starting with "^" is the HEADER: the table's first row, and
-its labels. The PDF writers set it bold — in the body face under
-.font sans, honoring each cell's alignment — over a separator
-rule drawn as one hairline segment per column (the text page
-keeps mono headers and its dash row, whose dash runs are the same
-segments). A table without one is headerless.
+its labels. The PDF writers set it bold, in the body face,
+honoring each cell's alignment, over a separator rule drawn as one
+hairline segment per column (the text page keeps mono headers and
+its dash row, whose dash runs are the same segments). A table
+without one is headerless.
 
 A row starting with "=" is a TOTAL ROW: formatted like a data row
 (its numbers weigh into N-column metrics) but set bold under a
@@ -325,14 +362,15 @@ rule — a dash row in plain text, a hairline in writers whose
 medium draws real rules.
 
 A row starting with ".." is a NOTE ROW: an annotation attached to
-the row above it, the header included; a note with no row above
-is an error. Half-line writers render note cells at half the body
-size on half the leading, left-aligned in their boxes with twice
-the rune budget; the plain-text writer renders them as ordinary
-full-size rows. A note never separates from its row at a column
-split, and a note row after the header travels with it when a
-table's header repeats. There is no escape for a leading "^", "="
-or "..".
+the row above it, the header included; a note with no row above is
+an error. The flow and report layouts set a note small, on half
+the leading: a sans document in the body face at seven tenths of
+the table's size, each cell aligned as its column is, a mono one
+at half size on the grid, with twice the runes to a line. The text
+page sets it as an ordinary full-size row. A note never separates
+from its row at a column split, and a note row after the header
+travels with it when a table's header repeats. There is no escape
+for a leading "^", "=" or "..".
 
 # Wrapping
 
@@ -340,28 +378,32 @@ Paragraph filling is Knuth-Plass optimal line breaking with
 Knuth-Liang hyphenation (embedded TeX patterns for English and
 Greek). Justification uses a gap-aware cost model that prefers
 hyphenation over wide inter-word gaps. All widths flow through a
-Measurer: the monospace measurer counts one unit per rune and
-distributes slack as whole spaces; proportional writers supply
-font-metric measurers (thousandths of an em) and spread slack
-continuously across the gaps. Under a proportional measurer,
-justified gaps may also shrink up to a third of a space (the hang
-and the shrink allowance are both zero on the monospace grid), and
-a line-final hyphen hangs 70% of its width
-into the right margin so the flush edge stays optically straight.
-A word wider than the measure is hyphenated at the last point that
-fits, and where none fits it is cut at the measure, with no hyphen:
-every line fits, but a single character wider than the measure.
-An explicit hyphen in a compound is a break point after the
-hyphen (after the last of a run), never before it, and never
-leaving fewer than two letters on either side. Words break at
-spaces; a no-break space (U+00A0, also U+2007 and U+202F) is not a
-break point, so "Open sig" stays on one line.
-WrapLines (ragged) and JustifyLines (justified, emphasis-aware)
-are the measured primitives; JustifyText is the monospace
-paragraph flushed to its measure. Each takes the first line's
-measure apart, for a run-in .term label; all document structure
-goes through Parse. Every primitive hyphenates with every embedded
-pattern set.
+Measurer: the monospace measurer counts one unit per rune, and its
+prose sets ragged, for whole spaces are no way to justify;
+proportional writers supply font-metric measurers (thousandths of an
+em) and spread slack continuously across the gaps. Justified gaps
+may also shrink up to a third of a space, and a line-final hyphen
+hangs 70% of its width into the right margin so the flush edge stays
+optically straight. A line whose gaps would open past three spaces
+sets short, at natural spacing. A word wider than the measure is
+hyphenated at the last point that fits, and where none fits it is
+cut at the measure, with no hyphen: every line fits, but a single
+character wider than the measure. Two letters at the least stay
+before a hyphen and three follow it (two in Greek), an apostrophe
+being none. An explicit hyphen in a compound is a break point after
+the hyphen (after the last of a run), never before it, and never
+leaving fewer than two letters on either side. Only words are
+hyphenated. A path, an address, an identifier or anything else with
+a digit, a mark or an inner capital in it is a name: a hyphen added
+inside it would read as its own, so it breaks after a separator of
+its own (/ _ - : = & and their like) or before a full stop, with
+nothing added, and otherwise stays whole. Words break at spaces; a
+no-break space (U+00A0, also U+2007 and U+202F) is not a break
+point, so "Open sig" stays on one line. WrapLines (ragged) and
+JustifyLines (justified, emphasis-aware) are the measured
+primitives. Each takes the first line's measure apart, for a run-in
+.term label; all document structure goes through Parse. Every
+primitive hyphenates with every embedded pattern set.
 
 Widths count runes, not display cells: double-width (CJK) glyphs
 misalign. The package targets scripts where one rune is one

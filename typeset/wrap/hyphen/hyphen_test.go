@@ -106,3 +106,71 @@ func TestHyphenateCompoundShortPrefix(t *testing.T) {
 		}
 	}
 }
+
+// breaks shows a word's places as the breaker would set them: a hyphen
+// where it adds one, a bar where the line ends as it stands.
+func breaks(word string) string {
+	r := []rune(word)
+	var b strings.Builder
+	at := 0
+	for _, p := range Default.Hyphenate(word) {
+		b.WriteString(string(r[at:p]))
+		if unicode.IsLetter(r[p-1]) && unicode.IsLetter(r[p]) {
+			b.WriteString("-")
+		} else {
+			b.WriteString("|")
+		}
+		at = p
+	}
+	return b.String() + string(r[at:])
+}
+
+func TestHyphenateNames(t *testing.T) {
+	// The patterns see words alone. A path, an address or an identifier
+	// takes no hyphen: it breaks at a seam of its own, or not at all.
+	for word, want := range map[string]string{
+		"repani.com/typeset/wrap,":    "repani|.com/|typeset/|wrap,",
+		"wrap.go":                     "wrap|.go",
+		"https://ctan.org/pkg/hyphen": "https://|ctan|.org/|pkg/|hyphen",
+		"server.tls.enabled":          "server|.tls|.enabled",
+		"annual_statement_of":         "annual_|statement_of",
+		"ParagraphJustify":            "ParagraphJustify",
+		"Remaining()":                 "Remaining()",
+		"~/repos":                     "~/repos",
+		".attrib":                     ".attrib",
+		"--no-verify":                 "--no-|verify",
+		"`Layout`":                    "`Layout`",
+		"Decimal128":                  "Decimal128",
+		"0xCC-0xCF,":                  "0xCC-|0xCF,",
+		"2026-09-14T12:30:00Z":        "2026-09-14T12:30:00Z",
+		"2026-12-27":                  "2026-12-27",
+		// Words, whatever stands around them.
+		"(repository,": "(repos-i-tory,",
+		"“layout”":     "“lay-out”",
+		"four-letter":  "four-|let-ter",
+		"34-column":    "34-col-umn",
+		"δεν-θέλω":     "δεν-|θέ-λω",
+	} {
+		if got := breaks(word); got != want {
+			t.Errorf("%s breaks as %s, want %s", word, got, want)
+		}
+	}
+}
+
+func TestHyphenateTail(t *testing.T) {
+	// Liang's patterns are made for three letters after the hyphen;
+	// the Greek set allows two. An apostrophe is no letter, and ends the
+	// word: "colum-n's" left one.
+	for word, want := range map[string]string{
+		"purity":       "pu-rity",
+		"needed":       "needed",
+		"Λεμεσό":       "Λε-με-σό",
+		"column's":     "col-umn's",
+		"dialect’s":    "di-alect’s",
+		"l'imposition": "l'im-po-si-tion",
+	} {
+		if got := breaks(word); got != want {
+			t.Errorf("%s breaks as %s, want %s", word, got, want)
+		}
+	}
+}

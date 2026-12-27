@@ -2,6 +2,7 @@ package tbl
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -166,11 +167,11 @@ storms              |
 }
 
 func TestLayoutNumberTooWide(t *testing.T) {
-	// A number wider than its N box is an error, never a shorter
-	// number; a label that is not a number clips as before.
+	// A cell with a digit in it that is wider than its N box is an
+	// error, never a shorter number, whatever stands beside the digits.
 	var fs Formats
 	fm, _, _ := fs.Apply("5N", 1, 1)
-	for _, s := range []string{"1234567", "(12.5)"} {
+	for _, s := range []string{"1234567", "(12.5)", "£123.45", "CHF 12", "–123.4"} {
 		var tb Table
 		r, _ := ParseRow(s, 1, 1)
 		tb.Add(fm, r)
@@ -178,14 +179,22 @@ func TestLayoutNumberTooWide(t *testing.T) {
 			t.Errorf("%q in 5N: %v", s, err)
 		}
 	}
+	// Words wrap, set right, and so does a header's label, digits and
+	// all: nothing is cut.
+	check(t, build(t, `
+.fmt 6L 10N
+^Item | Price for 2026
+Flare | on request only
+Rope | £1,250.5`, 17), 17, `
+Item    Price for|
+             2026|
+Flare  on request|
+             only|
+Rope     £1,250.5|
+`)
 	var tb Table
-	r, _ := ParseRow("Amount", 1, 1)
-	tb.Add(fm, r)
-	if _, _, err := tb.Layout(5); err != nil {
-		t.Errorf("label: %v", err)
-	}
 	// The error gives the line and column of its cell.
-	r, _ = ParseRow("  1234567", 7, 3)
+	r, _ := ParseRow("  1234567", 7, 3)
 	tb.Add(fm, r)
 	var e *Error
 	if _, _, err := tb.Layout(5); !errors.As(err, &e) || e.Line != 7 || e.Col != 5 {
@@ -198,6 +207,149 @@ func TestLayoutNumberTooWide(t *testing.T) {
 	tw.Add(wide, Row{Kind: Blank})
 	if _, _, err := tw.Layout(40); !errors.As(err, &e) || !errors.Is(err, ErrFit) || e.Line != 4 || e.Col != 6 {
 		t.Errorf("position of the fit error: %v", err)
+	}
+}
+
+func TestLayoutDecimalComma(t *testing.T) {
+	// The numbers of a column decide its point together: a comma when
+	// one of them can only be read so and none only with a full stop.
+	rows := build(t, `
+.fmt 7L 11N
+^Είδος | Ποσό
+Σχοινί | 1.500,00
+Άγκυρα | 14,5
+Βαφή | 100
+= Σύνολο | (1.614,50)`, 19)
+	check(t, rows, 19, `
+Είδος      Ποσό    |
+Σχοινί    1.500,00 |
+Άγκυρα       14,5  |
+Βαφή        100    |
+Σύνολο   (1.614,50)|
+`)
+	for _, c := range []struct {
+		cells []string
+		comma bool
+	}{
+		{[]string{"14,5", "1.500"}, true},
+		{[]string{"1.234,50"}, true},
+		{[]string{"-3,25%", "€7"}, true},
+		{[]string{"1,500", "2,250"}, false}, // thousands, as ever
+		{[]string{"1.500", "2.250"}, false},
+		{[]string{"1,234.50", "1,500"}, false},
+		{[]string{"14,5", "12.5"}, false}, // both marks: the full stop
+	} {
+		var fs Formats
+		fm, _, _ := fs.Apply("12N", 1, 1)
+		var tb Table
+		for _, s := range c.cells {
+			r, _ := ParseRow(s, 1, 1)
+			tb.Add(fm, r)
+		}
+		g, err := tb.Columns(12)
+		if err != nil || g.Nums()[0].Comma != c.comma {
+			t.Errorf("%q: %+v, %v; want a comma %v", c.cells, g.Nums(), err, c.comma)
+		}
+	}
+}
+
+func TestLayoutFitted(t *testing.T) {
+	// A first format without widths takes them from the cells: every
+	// column as wide as its widest, two blanks between them, a bold
+	// header's label a cell wider than it reads.
+	rows := strings.Split(`^Item | Net | Remark
+Paper | 1,250.00 | A4
+Ink and toner | (3.5) | restated
+.. a note of any length weighs nothing | |
+.fmt L S S
+A cell over several columns weighs nothing`, "\n")
+	check(t, build(t, ".fmt L N L\n"+strings.Join(rows, "\n"), 34), 34, `
+Item             Net      Remark  |
+Paper          1,250.00   A4      |
+Ink and toner     (3.5)   restated|
+a note of any                     |
+length weighs                     |
+nothing                           |
+A cell over several columns       |
+weighs nothing                    |
+`)
+
+	var tb Table
+	var f Formats
+	fm, full := apply(t, &f, "L N L")
+	if !full {
+		t.Error("a first format without widths is relative")
+	}
+	for i, line := range rows[:4] {
+		r, err := ParseRow(line, i+1, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tb.Add(fm, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		measure int
+		want    []Span
+	}{
+		{80, []Span{{0, 13}, {15, 24}, {26, 34}}}, // no wider than its cells
+		{32, []Span{{0, 13}, {14, 23}, {24, 32}}}, // one blank before a cell wraps
+		{28, []Span{{0, 7}, {9, 18}, {20, 28}}},   // a word each, the rest to the wider
+		{24, []Span{{0, 5}, {6, 15}, {16, 24}}},
+		{20, []Span{{0, 3}, {4, 13}, {14, 20}}}, // words break, the number does not
+	} {
+		g, err := tb.Columns(tc.measure)
+		if err != nil || !slices.Equal(g.Spans(), tc.want) {
+			t.Errorf("at %d: %v, %v, want %v", tc.measure, g, err, tc.want)
+		}
+	}
+	if _, err := tb.Columns(12); !errors.Is(err, ErrFit) {
+		t.Errorf("a number and two columns in 12: %v", err)
+	}
+
+	// A date stands whole beside a sentence that wraps.
+	check(t, build(t, `
+.fmt L L
+^When | What
+Sat 10 Jan | Wassail at dusk, with lanterns.
+Sun 8 Feb | Grafting for beginners.`, 30), 30, `
+When        What              |
+Sat 10 Jan  Wassail at dusk,  |
+            with lanterns.    |
+Sun 8 Feb   Grafting for      |
+            beginners.        |
+`)
+}
+
+func TestBetween(t *testing.T) {
+	for _, c := range []struct {
+		room              int
+		least, most, want []int
+	}{
+		{60, []int{3, 8}, []int{10, 40}, []int{10, 40}},
+		{30, []int{3, 8}, []int{10, 40}, []int{10, 20}}, // the short one whole
+		{20, []int{3, 8}, []int{10, 40}, []int{4, 16}},  // no longer short: each by its need
+		{30, []int{4, 4, 4}, []int{6, 44, 24}, []int{6, 14, 10}},
+		{10, []int{3, 8}, []int{10, 40}, nil},
+	} {
+		if got := between(c.least, c.most, c.room); !slices.Equal(got, c.want) {
+			t.Errorf("%v to %v in %d: %v, want %v", c.least, c.most, c.room, got, c.want)
+		}
+	}
+}
+
+func TestLongest(t *testing.T) {
+	for s, want := range map[string]int{
+		"":                       0,
+		"two words":              5,
+		"well-known":             5, // after a hyphen of its own
+		"typeset/tbl/SPEC.t now": 8, // at the seams of a path
+		"unbreakable":            11,
+	} {
+		if got := longest(s); got != want {
+			t.Errorf("longest(%q) = %d, want %d", s, got, want)
+		}
 	}
 }
 

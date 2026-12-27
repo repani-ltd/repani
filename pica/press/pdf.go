@@ -22,11 +22,43 @@ const mastRuleGap = 4.0
 // of page one: publishing policy, chosen where the PDF is made, never
 // in the document.
 func PDF(doc *pica.Doc, mark bool) ([]byte, error) {
+	pdoc, err := lay(doc, mark)
+	if err != nil {
+		return nil, err
+	}
+	return pdoc.Bytes(), nil
+}
+
+// Check is the error PDF would return, for a caller that wants no pages:
+// type too small, a table row taller than a column, a character that no
+// embedded face draws.
+func Check(doc *pica.Doc) error {
+	_, err := lay(doc, false)
+	return err
+}
+
+// lay draws every page of doc. A character that no embedded face has
+// would print as a box: an error that names it.
+func lay(doc *pica.Doc, mark bool) (*pdf.Doc, error) {
+	pdoc, err := pages(doc, mark)
+	if err != nil {
+		return nil, err
+	}
+	if m := pdoc.Missing(); len(m) > 0 {
+		return nil, fmt.Errorf("no embedded face has a glyph for %q (%U)", string(m), m)
+	}
+	return pdoc, nil
+}
+
+func pages(doc *pica.Doc, mark bool) (*pdf.Doc, error) {
+	if doc.Trailer.Font == "sans" {
+		doc = doc.Dashed()
+	}
 	switch doc.Trailer.Layout {
 	case "report":
 		return report(doc, mark)
 	case "form":
-		return formPDF(doc, mark)
+		return form(doc, mark)
 	}
 	ncols := doc.Trailer.Cols
 	return paged(doc, presentation{
@@ -41,39 +73,33 @@ func PDF(doc *pica.Doc, mark bool) ([]byte, error) {
 			if s.doc.Rights != "" {
 				num = fmt.Sprintf("%s · page %d", s.doc.Rights, pg+1)
 			}
-			centered(p, s.pageW, s.margin/2-2, s.t.ps*0.9, s.bodyFont, 0.4, num)
+			oneLine(p, s.pageW, s.pageW-2*s.margin, s.margin/2-2, s.t.ps*0.9, s.bodyFont, 0.4, num)
 		},
 	})
 }
 
 // masthead lays out the page-one masthead band: the title sized to
-// fill the measure (the floor of 8 average characters keeps short
-// titles from ballooning), a centered gray dateline when the
-// document has a byline, and a rule under both.
+// fill the measure, a centered gray dateline when the document has a
+// byline, and a rule under both.
 func masthead(s *sheet) (float64, func(p *pdf.Page)) {
 	// The masthead stays centred on the page; with the mark on it
 	// is measured against the width that keeps it clear of the mark
 	// on both sides.
 	usableW := 2 * (s.headerRight() - s.pageW/2)
-	title, ps := s.doc.Title, s.t.ps
-	floor1 := 8 * float64(pdf.AvgAdvance(s.titleFont)) / 1000
-	mastPt := usableW / max(pdf.Width(title, s.titleFont, 1), floor1)
-	mastPt = max(12, min(30, mastPt))
-	byline := s.doc.Byline()
-	mastBottom := s.topY - mastPt*1.35
+	ps, mastPt := s.t.ps, s.titleSize(30, usableW)
+	title := folded(s.doc.Title, s.titleFont, mastPt, usableW)
+	mastBottom := s.topY - mastPt*(1.35+float64(len(title)-1)*titleLead)
 	headerBottom := mastBottom
-	if byline != "" {
-		headerBottom -= ps * 1.5
+	var byline []string
+	if b := s.doc.Byline(); b != "" {
+		byline = folded(b, s.bodyFont, ps, usableW)
+		headerBottom -= ps * (1.5 + float64(len(byline)-1)*titleLead)
 	}
 	ruleY := headerBottom - mastRuleGap
 	colTop := ruleY - mastRuleGap - s.t.lineH*0.6
 	return colTop, func(p *pdf.Page) {
-		p.SetFont(s.titleFont, mastPt)
-		w := pdf.Width(title, s.titleFont, mastPt)
-		p.Text((s.pageW-w)/2, s.topY-mastPt, title)
-		if byline != "" {
-			centered(p, s.pageW, mastBottom-ps, ps, s.bodyFont, 0.4, byline)
-		}
+		centered(p, s.pageW, s.topY-mastPt, mastPt, s.titleFont, 0, title...)
+		centered(p, s.pageW, mastBottom-ps, ps, s.bodyFont, 0.4, byline...)
 		p.StrokeGray(0)
 		p.Line(s.margin, ruleY, s.pageW-s.margin, ruleY, 1.0)
 	}

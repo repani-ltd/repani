@@ -123,7 +123,7 @@ func TestPDFEmphasisSmoke(t *testing.T) {
 	if !bytes.Contains(out, []byte("FiraSans-Italic")) {
 		t.Error("sans render with emphasis does not embed the italic face")
 	}
-	mono, err := pica.Parse("T\n\nsay _two words_ now.\n")
+	mono, err := pica.Parse("T\n\nsay _two words_ now.\n\n.font mono\n")
 	if err != nil {
 		t.Fatal(err)
 	}

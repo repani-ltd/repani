@@ -8,6 +8,9 @@
 package pica
 
 import (
+	"strings"
+	"unicode/utf8"
+
 	"repani.com/typeset/wrap"
 	"repani.com/typeset/wrap/hyphen"
 )
@@ -42,57 +45,96 @@ func JustifyLines(para string, first, width int, m, em Measurer) []Line {
 	return wrap.Justify(emphTokens(para, m, em), first, width, hyphen.Default, m)
 }
 
-// JustifyText justifies ONE paragraph in monospace and flushes every
-// line but the last to its measure (wrap.JustifyMono).
-func JustifyText(para string, first, width int) []string {
-	return wrap.JustifyMono(para, first, width, hyphen.Default)
+// wrapText is the monospace text of WrapLines, for the text page and the
+// mono PDF, which is that page printed.
+func wrapText(para string, first, width int) []string {
+	return released(WrapLines(held(para), first, width, Mono))
 }
 
-// wrapText is the monospace text of WrapLines.
-func wrapText(para string, first, width int) []string {
-	return wrap.Flatten(WrapLines(para, first, width, Mono))
+// foldText sets a line that is no paragraph -- a title, a heading, a
+// label -- on width: as it was typed when it fits, else turned over
+// between words, with no hyphen.
+func foldText(s string, width int) []string {
+	if utf8.RuneCountInString(s) <= width {
+		return []string{s}
+	}
+	return released(wrap.Ragged(held(s), width, Mono))
+}
+
+// A space and a full stop that no line may part from what follows them:
+// noncharacters, kept for a program's own use.
+const (
+	heldSpace = "\ufdd0"
+	heldStop  = "\ufdd1"
+)
+
+// held keeps structure off the start of a line. The text page is wire
+// markup, so a line that began with a dot command, a heading mark or a
+// rule would be one there: such a word is held to the word before it, as
+// pica fmt holds it (canBreak), and a name does not part before a full
+// stop ("example" ".com"), though one wider than the page is still cut
+// where the page ends.
+func held(para string) string {
+	var b strings.Builder
+	prev := ""
+	for i, w := range wrap.Fields(para) {
+		switch {
+		case i == 0:
+		case canBreak(prev, w):
+			b.WriteByte(' ')
+		default:
+			b.WriteString(heldSpace)
+		}
+		for k := range len(w) {
+			if k > 0 && isDotCommand(w[k:]) {
+				b.WriteString(heldStop)
+			} else {
+				b.WriteByte(w[k])
+			}
+		}
+		prev = w
+	}
+	return b.String()
+}
+
+// released is the lines as they print.
+func released(lines []Line) []string {
+	out := wrap.Flatten(lines)
+	r := strings.NewReplacer(heldSpace, " ", heldStop, ".")
+	for i, ln := range out {
+		out[i] = r.Replace(ln)
+	}
+	return out
 }
 
 // emphTokens tokenizes a marked paragraph: emphSegments strips the
-// markers, tokens split at breaking whitespace as wrap.Fields does,
-// and a token any rune of which is emphasized is measured whole
+// markers, words split at breaking whitespace as wrap.Fields does,
+// and a word any rune of which is emphasized is measured whole
 // with em.
 func emphTokens(para string, m, em Measurer) []wrap.Token {
-	segs := emphSegments(para)
-	var clean []rune
-	var flags []bool
-	for _, sg := range segs {
-		for _, r := range sg.Text {
-			clean = append(clean, r)
-			flags = append(flags, sg.Emph)
-		}
-	}
 	var toks []wrap.Token
-	start := -1 // rune index where the current token began
-	tokEmph := false
-	flush := func(end int) {
-		if start < 0 {
-			return
-		}
-		mm := m
-		if tokEmph {
-			mm = em
-		}
-		toks = append(toks, wrap.Token{Text: string(clean[start:end]), M: mm, Emph: tokEmph})
-		start, tokEmph = -1, false
-	}
-	for i, r := range clean {
-		if wrap.IsBreakingSpace(r) {
-			flush(i)
-			continue
-		}
-		if start < 0 {
-			start = i
-		}
-		if flags[i] {
-			tokEmph = true
+	tok := wrap.Token{M: m} // the word being read; it may cross segments
+	for _, sg := range emphSegments(para) {
+		for rest := sg.Text; rest != ""; {
+			end := strings.IndexFunc(rest, wrap.IsBreakingSpace)
+			if end < 0 {
+				end = len(rest)
+			}
+			if tok.Text += rest[:end]; sg.Emph && end > 0 {
+				tok.M, tok.Emph = em, true
+			}
+			if rest = rest[end:]; rest == "" {
+				break
+			}
+			if tok.Text != "" {
+				toks = append(toks, tok)
+			}
+			tok = wrap.Token{M: m}
+			rest = strings.TrimLeftFunc(rest, wrap.IsBreakingSpace)
 		}
 	}
-	flush(len(clean))
+	if tok.Text != "" {
+		toks = append(toks, tok)
+	}
 	return toks
 }

@@ -9,11 +9,13 @@ package press
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
 	"repani.com/pica"
 	"repani.com/pica/pdf"
+	"repani.com/typeset/wrap"
 )
 
 // Writer identity constants (points). These are the press's
@@ -25,6 +27,8 @@ const (
 	lineSpacing     = 1.25 // line height in ems, short measures
 	lineSpacingWide = 1.35 // line height in ems, long measures
 	minPs           = 4.5  // readability floor for the derived body size
+	titleMin        = 18.0 // a title goes no smaller to stay on one line
+	titleLead       = 1.2  // line pitch of a title or byline that turns over, in ems
 )
 
 // pageMargin derives the margin from the declared column count, the
@@ -99,6 +103,14 @@ func (s *sheet) headerRight() float64 {
 	return r
 }
 
+// titleSize is the size the title sets at: the largest up to most that
+// holds it on one line of w points, but no smaller than a section
+// heading, or titleMin where that is less; a longer title turns over.
+func (s *sheet) titleSize(most, w float64) float64 {
+	least := min(titleMin, s.t.ps*roleScale(roleDisplay))
+	return max(least, min(most, w/pdf.Width(s.doc.Title, s.titleFont, 1)))
+}
+
 // presentation is what distinguishes the default presentation from the report
 // under the paged driver.
 type presentation struct {
@@ -118,7 +130,7 @@ type presentation struct {
 // the header, later pages run margin to margin, every page carries
 // the footer. flow always returns at least one column, so at least
 // one page is emitted.
-func paged(doc *pica.Doc, pres presentation) ([]byte, error) {
+func paged(doc *pica.Doc, pres presentation) (*pdf.Doc, error) {
 	ncols := pres.ncols
 	size := paperSize(doc.Trailer.Paper)
 	pageW, pageH := size.Dimensions()
@@ -146,49 +158,16 @@ func paged(doc *pica.Doc, pres presentation) ([]byte, error) {
 	linesFirst := int((colTopFirst - colBottom) / t.lineH)
 	linesRest := int((colTopRest - colBottom) / t.lineH)
 	if linesFirst < 2*minKeep+2 {
-		return nil, fmt.Errorf("page too small for %s at %.1fpt", pres.what, t.ps)
+		return nil, fmt.Errorf("page too small for %s at %.1fpt under the title", pres.what, t.ps)
 	}
 
 	blocks, err := compose(doc, t)
 	if err != nil {
 		return nil, err
 	}
-	capacity := func(col int) int {
-		if col < ncols {
-			return linesFirst
-		}
-		return linesRest
-	}
-	columns := flow(blocks, capacity)
-
-	// Balance a single underfull multi-column page: the smallest
-	// uniform capacity that still fits ncols columns. (One column
-	// already holds everything; there is nothing to balance.)
-	if ncols > 1 && len(columns) <= ncols {
-		lo, hi, best := 2*minKeep+2, linesFirst, linesFirst
-		for lo <= hi {
-			mid := (lo + hi) / 2
-			if c := flow(blocks, func(int) int { return mid }); len(c) <= ncols {
-				best, hi = mid, mid-1
-			} else {
-				lo = mid + 1
-			}
-		}
-		capacity = func(int) int { return best }
-		columns = flow(blocks, capacity)
-	}
-
-	// flow places a unit it cannot split whole, so one taller than a
-	// column -- a table row, rows a box runs down, a verbatim block --
-	// would run off the page: an error, never drawn there.
-	for i, col := range columns {
-		units := 0
-		for _, ln := range col {
-			units += roleUnits(ln.role)
-		}
-		if units > 2*capacity(i) {
-			return nil, fmt.Errorf("something that cannot split -- a table row, rows a box runs down, or a verbatim block -- is taller than a column (%d lines of %d): shorten or split it", (units+1)/2, capacity(i))
-		}
+	columns, err := paginate(blocks, ncols, linesFirst, linesRest)
+	if err != nil {
+		return nil, err
 	}
 
 	pdoc := newDoc(doc, size, pres.mark)
@@ -202,6 +181,8 @@ func paged(doc *pica.Doc, pres presentation) ([]byte, error) {
 			if pres.mark {
 				drawMark(&p, s.pageW-s.margin, s.topY)
 			}
+		} else {
+			running(&p, doc.Title, pageW, pageH, margin, t.ps, s.bodyFont)
 		}
 
 		deepest := 0 // column depth in half-line units
@@ -210,11 +191,7 @@ func paged(doc *pica.Doc, pres presentation) ([]byte, error) {
 			if idx >= len(columns) {
 				break
 			}
-			units := 0
-			for _, ln := range columns[idx] {
-				units += roleUnits(ln.role)
-			}
-			deepest = max(deepest, units)
+			deepest = max(deepest, depth(columns[idx]))
 			x := margin + float64(c)*(colW+sheetGutter)
 			drawColumn(&p, columns[idx], x, colTop, colW, t)
 		}
@@ -232,7 +209,7 @@ func paged(doc *pica.Doc, pres presentation) ([]byte, error) {
 		pres.footer(s, &p, pg, total)
 		pdoc.Add(&p)
 	}
-	return pdoc.Bytes(), nil
+	return pdoc, nil
 }
 
 // newDoc is the PDF every layout writes into: the document's title,
@@ -253,13 +230,40 @@ func newDoc(doc *pica.Doc, size pdf.PageSize, mark bool) *pdf.Doc {
 	return pdoc
 }
 
-// centered draws text centred on a page pageW wide at baseline y, in
-// face f at size pt and the given gray level (black restored after).
-func centered(p *pdf.Page, pageW, y, pt float64, f pdf.Font, gray float64, text string) {
+// folded sets a title or a byline on a measure of w points in face f at
+// size pt: as it was typed when it fits, else turned over between words.
+func folded(text string, f pdf.Font, pt, w float64) []string {
+	m, units := pdf.Measure(f), int(math.Round(w*1000/pt))
+	if m.Width(text) <= units {
+		return []string{text}
+	}
+	return wrap.Flatten(wrap.Ragged(text, units, m))
+}
+
+// centered draws lines centred on a page pageW wide, the first at
+// baseline y and each titleLead ems under the one before, in face f at
+// size pt and the given gray level (black restored after).
+func centered(p *pdf.Page, pageW, y, pt float64, f pdf.Font, gray float64, lines ...string) {
 	p.SetFont(f, pt)
 	p.Gray(gray)
-	p.Text((pageW-pdf.Width(text, f, pt))/2, y, text)
+	for i, ln := range lines {
+		p.Text((pageW-pdf.Width(ln, f, pt))/2, y-float64(i)*pt*titleLead, ln)
+	}
 	p.Gray(0)
+}
+
+// oneLine draws the one line of the top or the bottom margin, smaller
+// when a long title or rights notice would run past the type area's w
+// points.
+func oneLine(p *pdf.Page, pageW, w, y, pt float64, f pdf.Font, gray float64, text string) {
+	pt *= min(1, w/pdf.Width(text, f, pt))
+	centered(p, pageW, y, pt, f, gray, text)
+}
+
+// running draws the document's title, small and gray, at the head of a
+// page after the first, so that a loose sheet says whose it is.
+func running(p *pdf.Page, title string, pageW, pageH, margin, ps float64, f pdf.Font) {
+	oneLine(p, pageW, pageW-2*margin, pageH-margin*0.55, min(ps*0.8, margin/5), f, 0.5, title)
 }
 
 // pageOf is the footer of page pg (0-based) of total: "Page N of M",

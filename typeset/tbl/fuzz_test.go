@@ -22,6 +22,7 @@ func checkErr(t *testing.T, what, s string, err error) {
 func FuzzApply(f *testing.F) {
 	for _, s := range []string{"5L 13L 7L *L", "w/b 30 31L 8R", "c", "", "L L S Lg", "*N! 2C/r", "5S", "0L", "5L!r", "r//b", "^ L ^ L", "L ^ S L", "5^", "L ^r L L"} {
 		f.Add("6L 6L 6L 6L", s)
+		f.Add("L N P C", s)
 	}
 	f.Fuzz(func(t *testing.T, full, spec string) {
 		var fs Formats
@@ -35,8 +36,9 @@ func FuzzApply(f *testing.F) {
 		}
 		auto := 0
 		for i, c := range fm.Cols {
-			if !c.Auto && c.Width < 1 {
-				t.Fatalf("Apply(%q): column %d width %d", spec, i, c.Width)
+			// A fitted format names no width at all, any other each.
+			if (c.Auto || c.Width > 0) == fm.fitted() {
+				t.Fatalf("Apply(%q) after %q: column %d width %d", spec, full, i, c.Width)
 			}
 			if c.Auto {
 				auto++
@@ -87,6 +89,7 @@ func FuzzContinue(f *testing.F) {
 	f.Add("9L 4L 5L *L 3C", "Investor | Fund name | Y", "^ L L L ^", "RM# | N/A | 1953", 40)
 	f.Add("10L 3L *P", "Laws | REQ | a long comment that wraps down the rows beside it", "L L ^", ".. Sponsors | REQ", 30)
 	f.Add("6L *L", "a | b", "^ ^", "c", 20)
+	f.Add("L L P", "a label | b | a comment that wraps", "^ L S", "c | d", 20)
 	f.Fuzz(func(t *testing.T, full, first, rel, second string, measure int) {
 		if measure < 1 || measure > 200 {
 			return
@@ -96,8 +99,10 @@ func FuzzContinue(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if _, err := fit(fm, measure); err != nil {
-			return
+		if !fm.fitted() {
+			if _, err := fit(fm, measure); err != nil {
+				return
+			}
 		}
 		fm2, isFull, err := fs.Apply(rel, 2, 1)
 		if err != nil || isFull {
@@ -118,7 +123,7 @@ func FuzzContinue(f *testing.F) {
 			}
 		}
 		_, rows, err := tb.Layout(measure)
-		if errors.Is(err, ErrNumber) {
+		if errors.Is(err, ErrNumber) || fm.fitted() && errors.Is(err, ErrFit) {
 			return
 		}
 		if err != nil {
@@ -152,6 +157,7 @@ func FuzzLayout(f *testing.F) {
 	f.Add("6L 8N", "Tue | (3.25)", 15)
 	f.Add("w/b 20 *L 5R", "narrow", 40)
 	f.Add("8N 4L", "12.25", 13)
+	f.Add("L N P!", "typeset/tbl/SPEC.t | (1.500,25) | words that wrap", 24)
 	f.Fuzz(func(t *testing.T, spec, line string, measure int) {
 		if measure < 1 || measure > 200 {
 			return
@@ -161,8 +167,10 @@ func FuzzLayout(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if _, err := fit(fm, measure); err != nil {
-			return
+		if !fm.fitted() {
+			if _, err := fit(fm, measure); err != nil {
+				return
+			}
 		}
 		r, err := ParseRow(line, 1, 1)
 		if err != nil {
@@ -173,7 +181,7 @@ func FuzzLayout(f *testing.F) {
 			return
 		}
 		_, rows, err := tb.Layout(measure)
-		if errors.Is(err, ErrNumber) {
+		if errors.Is(err, ErrNumber) || fm.fitted() && errors.Is(err, ErrFit) {
 			return
 		}
 		if err != nil {

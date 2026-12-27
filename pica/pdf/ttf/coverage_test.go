@@ -40,7 +40,7 @@ func TestGlyphCoverage(t *testing.T) {
 		for _, r := range ranges {
 			have := 0
 			for _, c := range r.runes {
-				if _, ok := f.CharToGID[int(c)]; ok {
+				if f.CharToGID[c] != 0 {
 					have++
 				}
 			}

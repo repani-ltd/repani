@@ -68,35 +68,29 @@ func lookupSubtables(g []byte, lo int, want, ext uint16) []int {
 
 // applyTnum rewrites charToGID in place. Like GPOS parsing, a
 // malformed table degrades to no substitution.
-func applyTnum(g []byte, charToGID map[int]uint16) {
+func applyTnum(g []byte, charToGID []uint16, numGlyphs int) {
 	defer func() { _ = recover() }()
-	// Original glyph → tabular variant; the first lookup that covers
-	// a glyph wins, as in shaping order.
-	subst := map[uint16]uint16{}
+	// Original glyph → tabular variant, 0 for none; the first lookup
+	// that covers a glyph wins, as in shaping order.
+	subst := make([]uint16, numGlyphs)
 	for _, lo := range featureLookups(g, "tnum") {
 		for _, so := range lookupSubtables(g, lo, 1, 7) {
-			cov := parseCoverage(g, so+int(readU16(g, so+2)))
-			switch readU16(g, so) {
-			case 1:
-				delta := int(readI16(g, so+4))
-				for gid := range cov {
-					if _, seen := subst[gid]; !seen {
-						subst[gid] = uint16((int(gid) + delta) & 0xFFFF)
-					}
+			for gid, ci := range parseCoverage(g, so+int(readU16(g, so+2)), numGlyphs) {
+				if ci == 0 || subst[gid] != 0 {
+					continue
 				}
-			case 2:
-				n := int(readU16(g, so+4))
-				for gid, ci := range cov {
-					if _, seen := subst[gid]; !seen && ci < n {
-						subst[gid] = readU16(g, so+6+ci*2)
-					}
+				switch readU16(g, so) {
+				case 1:
+					subst[gid] = uint16(gid + int(readI16(g, so+4)))
+				case 2:
+					subst[gid] = readU16(g, so+6+int(ci-1)*2)
 				}
 			}
 		}
 	}
 
 	for ch, gid := range charToGID {
-		if ng, ok := subst[gid]; ok {
+		if ng := subst[gid]; ng != 0 {
 			charToGID[ch] = ng
 		}
 	}

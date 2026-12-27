@@ -87,7 +87,7 @@ func TestComposeTermSans(t *testing.T) {
 func TestPDFTermSmoke(t *testing.T) {
 	// Both presentations draw a document of terms without error.
 	src := "T\n\n.term FUEL\n06:00-14:00, _south_ quay\n.term A LABEL THAT IS TOO LONG\nstands alone\n\n.width 34\n"
-	for _, trailer := range []string{"", ".font sans\n"} {
+	for _, trailer := range []string{"", ".font mono\n"} {
 		doc, err := pica.Parse(src + trailer)
 		if err != nil {
 			t.Fatal(err)

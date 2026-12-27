@@ -20,20 +20,22 @@ var emWidth = pdf.EmWidth(pdf.Regular)
 // table content in a sans one, drawn at the size where .width runes
 // fill the column.
 func drawColumn(p *pdf.Page, lines []sline, x, top, colW float64, t typo) {
+	// Every column's first baseline is one, whatever the line's size, so
+	// that the lines of all of them meet.
 	y := top - t.ps
-	if len(lines) > 0 {
-		// A column that opens with an oversize line needs its first
-		// baseline set for the larger glyphs.
-		if s := roleScale(lines[0].role); s > 1 {
-			y = top - t.ps*s
-		}
-	}
 	for i, ln := range lines {
 		// Leading precedes a line: each baseline sits its own slot
 		// below the previous one — half a line for a note, one and a
 		// half or two for the heading roles.
 		if i > 0 {
 			y -= t.lineH * float64(roleUnits(ln.role)) / 2
+		}
+		if ln.head != "" {
+			level := 1
+			if ln.role == roleHeading {
+				level = 2
+			}
+			p.Bookmark(level, x, y+t.lineH*float64(roleUnits(ln.role))/2, ln.head)
 		}
 		switch {
 		case ln.style == styleRule:
@@ -76,8 +78,6 @@ func drawColumn(p *pdf.Page, lines []sline, x, top, colW float64, t typo) {
 			}
 			if ln.href != "" {
 				p.Gray(0)
-			}
-			if ln.href != "" {
 				w := lineWidthPt(ln, font, ps)
 				p.Link(xw, y-ps*0.25, xw+w, y+ps, ln.href)
 			}
@@ -123,8 +123,6 @@ func drawColumn(p *pdf.Page, lines []sline, x, top, colW float64, t typo) {
 			}
 			if ln.href != "" {
 				p.Gray(0)
-			}
-			if ln.href != "" {
 				w := pdf.Width(ln.text, font, ps)
 				p.Link(x, y-ps*0.25, x+w, y+ps, ln.href)
 			}
@@ -140,12 +138,12 @@ func drawColumn(p *pdf.Page, lines []sline, x, top, colW float64, t typo) {
 				}
 				p.SetFont(sf, ps)
 				for _, sp := range ln.nums {
-					sx := x + float64(sp.sep)*adv
-					if sp.intPart != "" {
-						p.Text(sx-pdf.Width(sp.intPart, sf, ps), y, sp.intPart)
+					sx := x + float64(sp.Sep)*adv
+					if sp.Int != "" {
+						p.Text(sx-pdf.Width(sp.Int, sf, ps), y, sp.Int)
 					}
-					if sp.tail != "" {
-						p.Text(sx, y, sp.tail)
+					if sp.Tail != "" {
+						p.Text(sx, y, sp.Tail)
 					}
 				}
 				// Prose cells and header labels: measured sans lines

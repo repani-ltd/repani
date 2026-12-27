@@ -123,6 +123,28 @@ func TestFormOutlineAfterParagraph(t *testing.T) {
 	}
 }
 
+// The boxes of a fitted table, set two cells apart on a page without
+// rules, share the rule between them in a form.
+func TestFormFittedTable(t *testing.T) {
+	doc, err := pica.Parse("T\n\n.fmt L N P\n^Item | Net | Remark\nInk | 1.50 | restated\n.end\n\n.width 60\n.layout form\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := PDF(doc, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	upright := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(\S+) \S+ m (\S+) \S+ l S`).FindAllStringSubmatch(string(inflate(t, out)), -1) {
+		if m[1] == m[2] {
+			upright[m[1]] = true
+		}
+	}
+	if len(upright) != 4 {
+		t.Errorf("three columns stand between %d rules: %v", len(upright), upright)
+	}
+}
+
 func TestFormTooNarrow(t *testing.T) {
 	doc, err := pica.Parse("T\n\nBody.\n\n.width 200\n.paper a5\n.layout form\n")
 	if err != nil {
@@ -133,19 +155,73 @@ func TestFormTooNarrow(t *testing.T) {
 	}
 }
 
-// inflate returns every zlib stream of a PDF, decompressed and joined:
-// the page content a test reads operators from.
-func inflate(t *testing.T, pdf []byte) []byte {
+// TestFormKeepsTogether: wherever the page ends, a heading stays with
+// the first row under its table's header, a listing in one piece, and
+// two lines of a paragraph on either side.
+func TestFormKeepsTogether(t *testing.T) {
+	const listing = 12
+	for n := range 60 {
+		src := "T\n\n" + strings.Repeat("filler\n\n", n) +
+			"## " + seq("he", 1) + "\n\n.fmt 10L 10L\n^" + seq("hr", 1) + " | b\n" + seq("ro", 1) + " | d\n.end\n\n" +
+			".pre\n" + strings.ReplaceAll(seq("li", listing), " ", "\n") + "\n.end\n\n" +
+			seq("pa", 24) + "\n\n.width 60\n.layout form\n.font mono\n"
+		doc, err := pica.Parse(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := PDF(doc, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		on := map[string]int{} // the page each word is on
+		var para [2]int        // the paragraph's lines on its first page and the next
+		for _, r := range drawn(t, out) {
+			for _, w := range strings.Fields(r.text) {
+				on[w] = r.page
+			}
+			if strings.HasPrefix(r.text, "pa") {
+				para[r.page-on["pa01"]]++
+			}
+		}
+		for _, w := range []string{"he01", "hr01", "ro01", "li01", "li12", "pa24"} {
+			if _, ok := on[w]; !ok {
+				t.Fatalf("%d fillers: %q is on no page", n, w)
+			}
+		}
+		if on["he01"] != on["hr01"] || on["hr01"] != on["ro01"] {
+			t.Errorf("%d fillers: heading on page %d, header row on %d, row on %d", n, on["he01"], on["hr01"], on["ro01"])
+		}
+		if on["li01"] != on["li12"] {
+			t.Errorf("%d fillers: the listing runs from page %d to %d", n, on["li01"], on["li12"])
+		}
+		if para[0] == 1 || para[1] == 1 {
+			t.Errorf("%d fillers: the paragraph splits %v", n, para)
+		}
+	}
+}
+
+// contents returns the content stream of every page of a PDF, in order.
+func contents(t *testing.T, pdf []byte) []string {
 	t.Helper()
-	var out bytes.Buffer
+	var out []string
 	for _, m := range regexp.MustCompile(`(?s)stream\r?\n(.*?)endstream`).FindAllSubmatch(pdf, -1) {
 		r, err := zlib.NewReader(bytes.NewReader(m[1]))
 		if err != nil {
 			continue // not a zlib stream (a font program, say)
 		}
-		if _, err := io.Copy(&out, r); err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
+		b, err := io.ReadAll(r)
+		if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
 			t.Fatal(err)
 		}
+		if bytes.Contains(b, []byte("BT\n")) {
+			out = append(out, string(b))
+		}
 	}
-	return out.Bytes()
+	return out
+}
+
+// inflate is every page's content joined, for a test that reads its
+// operators.
+func inflate(t *testing.T, pdf []byte) []byte {
+	return []byte(strings.Join(contents(t, pdf), ""))
 }

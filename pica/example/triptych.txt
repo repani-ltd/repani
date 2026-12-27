@@ -1,5 +1,6 @@
 The Pica Triptych
-by the pica engine -- 24 July 20
+by the pica engine -- 24
+July 2026
 
 # Three columns, one argument
 
@@ -20,23 +21,24 @@ line breaker, and long enough
 to show that the stress does
 not tear the cloth.
 
-Everything you are reading came
-from one plain text file. The
-prose is unmarked, the structure
-is a handful of dot commands,
-and the geometry is declared in
-three lines at the tail of the
-source. Even the dateline under
-the masthead is two commands,
-.by and .date, and beside
-them in the source sits a .rem
-comment that has never appeared
-on any page. The same file
-produces the same PDF, byte for
-byte, every time it is rendered.
-Nothing on this page was nudged
-by hand, and nothing could be:
-there is no markup for nudging.
+Everything you are reading
+came from one plain text file.
+The prose is unmarked, the
+structure is a handful of dot
+commands, and the geometry is
+declared in three lines at the
+tail of the source. Even the
+dateline under the masthead is
+two commands, .by and .date,
+and beside them in the source
+sits a .rem comment that has
+never appeared on any page.
+The same file produces the same
+PDF, byte for byte, every time
+it is rendered. Nothing on this
+page was nudged by hand, and
+nothing could be: there is no
+markup for nudging.
 
 # The line, measured
 
@@ -152,9 +154,9 @@ measure   the width of a line of
 slack     the difference between
           a line's natural
           and set width
-gap       the space between
-          two words on a justi-
-          fied line
+gap       the space between two
+          words on a justified
+          line
 shrink    setting gaps below
           their natural width
           to fit a line
@@ -312,22 +314,23 @@ negative in parentheses hangs
 its closing paren in a reserved
 slot so the digits above and
 below stay in rank. A row
-opening with two dots hangs a
-half-size note under the row
-before it, set at half the
-leading with twice the character
-budget. And a row opening with
-an equals sign closes the table
-in bold beneath a rule. The
-heading over this very paragraph
-is a fourth trick: a subsection,
-marked with a doubled hash and
-set at its own scale between the
-section heads and the body.
+opening with two dots hangs
+a small note under the row
+before it, set in the face of
+this prose on half the leading,
+in line with its column. And
+a row opening with an equals
+sign closes the table in bold
+beneath a rule. The heading over
+this very paragraph is a fourth
+trick: a subsection, marked with
+a doubled hash and set at its
+own scale between the section
+heads and the body.
 
 Run                     Cost
-             eur per plate im-
-             pression
+             eur per plate
+             impression
 ------------ -------------------
 morning                1,240.00
 weekend                2,180.50
@@ -335,8 +338,8 @@ color forme
 included
 special                 (312.25)
 credit:
-plate re-
-turned
+plate
+returned
 ------------ -------------------
 Total                  3,108.25
 
@@ -392,18 +395,17 @@ run of one-liners packs tight.
 
 None of these refusals are
 suggestions to the author.
-They are properties of the
-flow function, and the flow is
-pure: the same blocks poured
-into the same capacities give
-the same columns, every run.
-That purity is what makes the
-final trick affordable. When
-the document ends before its
-last page is full, the engine
-re-runs the whole flow at
-smaller and smaller column
-capacities until the last page's
+They are properties of the flow
+function, and the flow is pure:
+the same blocks poured into the
+same capacities give the same
+columns, every run. That purity
+is what makes the final trick
+affordable. When the document
+ends before its last page is
+full, the engine runs the whole
+flow again with a shallower
+last page, until that page's
 columns carry nearly equal
 weight. The page you finish
 on should look composed, not
@@ -452,9 +454,9 @@ quotation with its attribution,
 a subsection at its own scale,
 a priced table that aligns on
 the decimal point and closes
-bold over a rule, half-size
-notes, a bulleted list, and
-one comment that never printed
+bold over a rule, small notes,
+a bulleted list, and one
+comment that never printed
 have joined the vocabulary
 since the first impression.
 The line breaks were chosen by

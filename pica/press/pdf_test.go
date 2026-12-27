@@ -91,7 +91,7 @@ func TestPDF_NewBlocks(t *testing.T) {
 		".quote\n" + strings.Repeat("The quick brown fox jumps over the lazy dog. ", 3) + "\n.attrib Aesop\n.end\n\n" +
 		".item first item that runs long enough to wrap onto another line for sure\n.item second item\n\n" +
 		strings.Repeat("Plain prose follows the list and fills the columns evenly. ", 4) + "\n"
-	for _, trailer := range []string{"\n.width 40\n.cols 2\n", "\n.width 40\n.cols 2\n.font sans\n"} {
+	for _, trailer := range []string{"\n.width 40\n.cols 2\n", "\n.width 40\n.cols 2\n.font mono\n"} {
 		doc, err := pica.Parse("The Daily Fable" + body + trailer)
 		if err != nil {
 			t.Fatal(err)

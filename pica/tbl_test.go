@@ -242,7 +242,7 @@ func TestTable_ProseColumn(t *testing.T) {
 
 	// Measured path: the formatted rows reserve the cell blank at the
 	// measured height.
-	tl, err := tb.LayoutMeasured(20, Mono, nil, 1)
+	tl, err := tb.LayoutMeasured(20, Mono, nil, 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,12 +265,32 @@ func TestTable_ProseColumn(t *testing.T) {
 
 func TestTable_ClippedProseIsOneLine(t *testing.T) {
 	// "!" holds for a measured P cell as for a mono one: one line.
-	tl, err := table(t, "3L 8P!", "a | one two three four five").LayoutMeasured(12, Mono, nil, 1)
+	tl, err := table(t, "3L 8P!", "a | one two three four five").LayoutMeasured(12, Mono, nil, 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(tl.Rows[0].Lines) != 1 || len(tl.Rows[0].Prose[0].Lines) != 1 {
 		t.Errorf("rows %q, measured lines %d", tl.Rows[0].Lines, len(tl.Rows[0].Prose[0].Lines))
+	}
+}
+
+func TestTable_MeasuredNotes(t *testing.T) {
+	// Each cell of a note row measured in its box at the note's own size
+	// -- here one unit and a half a rune -- under its row, aligned as its
+	// column is; empty cells are none.
+	tl, err := table(t, "10P 8N", "Alpha | 1.5", ".. | restated twice", ".. seen by the auditor |").LayoutMeasured(19, Mono, nil, 2, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := tl.Rows[0]
+	if len(r.Notes) != 0 || len(r.NoteCells) != 2 || len(r.NoteCells[0]) != 1 || len(r.NoteCells[1]) != 1 {
+		t.Fatalf("notes %q, cells %+v", r.Notes, r.NoteCells)
+	}
+	if c := r.NoteCells[0][0]; c.Align != 'N' || c.Box != (Span{Start: 11, End: 19}) || len(c.Lines) != 1 {
+		t.Errorf("right note %+v", c)
+	}
+	if c := r.NoteCells[1][0]; c.Align != 'P' || c.Box != (Span{Start: 0, End: 10}) || len(c.Lines) != 1 {
+		t.Errorf("left note %+v", c)
 	}
 }
 
@@ -290,7 +310,7 @@ func TestTable_LayoutMeasuredHeader(t *testing.T) {
 		if tc.mHead != nil {
 			runeUnits = tc.mHead.Width("x")
 		}
-		tl, err := tb.LayoutMeasured(12, Mono, tc.mHead, runeUnits)
+		tl, err := tb.LayoutMeasured(12, Mono, tc.mHead, runeUnits, runeUnits)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
@@ -318,8 +338,7 @@ func TestTable_LayoutMeasuredHeader(t *testing.T) {
 
 func TestTable_InvalidSpec(t *testing.T) {
 	for _, spec := range []string{"", "3X", "abc", "3L *L *R", "4L/q"} {
-		var fs tableFormats
-		if _, err := fs.apply(spec, 1, 1); err == nil {
+		if _, _, err := new(tbl.Formats).Apply(spec, 1, 1); err == nil {
 			t.Errorf("spec %q accepted", spec)
 		}
 	}
@@ -448,12 +467,31 @@ Major    REQ founded the
 	}
 }
 
+func TestFittedTable(t *testing.T) {
+	// A block whose first format gives no widths takes them from its
+	// cells, at whatever .width the document has; what cannot fit is
+	// Parse's to refuse, with its line.
+	const src = "T\n\n.fmt L N P\n^Item | Net | Remark\nInk | 1,250.00 | restated after the audit\n.fmt L S S\nover all three\n.end\n\n.width "
+	for width, want := range map[string]string{
+		"60": "T\n\nItem     Net     Remark\n-----  --------  ------------------------\nInk    1,250.00  restated after the audit\nover all three\n",
+		"30": "T\n\nItem     Net     Remark\n-----  --------  -------------\nInk    1,250.00  restated\n                 after the\n                 audit\nover all three\n",
+	} {
+		if got := mustParse(t, src+width+"\n").Text(); got != want {
+			t.Errorf(".width %s:\n%s\nwant\n%s", width, got, want)
+		}
+	}
+	var e *tbl.Error
+	if _, err := Parse(src + "10\n"); !errors.Is(err, tbl.ErrFit) || !errors.As(err, &e) || e.Line != 3 {
+		t.Errorf(".width 10: %v", err)
+	}
+}
+
 func TestFmtBlockErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name, src string
 		want      error
 	}{
-		{"relative first", "T\n\n.fmt L L\na | b\n.end\n", ErrTableRelative},
+		{"relative first", "T\n\n.fmt\na | b\n.end\n", tbl.ErrNoFull},
 		{"empty grid mid-block", "T\n\n.fmt 4L\na\n.fmt 4L 4L\n.fmt 4L\nb\n.end\n", ErrTableEmpty},
 		{"empty grid at the end", "T\n\n.fmt 4L\na\n.fmt 4L 4L\n.end\n", ErrTableEmpty},
 		{"caret with no row above", "T\n\n.fmt 4L 4L\n.fmt ^ L\na\n.end\n", tbl.ErrContinue},

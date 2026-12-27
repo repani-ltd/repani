@@ -8,6 +8,7 @@ import (
 	"compress/zlib"
 	_ "embed"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -83,31 +84,32 @@ const (
 // fontOrder defines a deterministic iteration order for all fonts.
 var fontOrder = []Font{Regular, Bold, Sans, SansBold, SansItalic}
 
-// fontRegistry holds the parsed fonts, populated at init from the
-// embedded TTF files.
-var fontRegistry = map[Font]*ttf.TTFont{}
+// fontRegistry holds the embedded fonts, each parsed on first use: a
+// program that sets no PDF parses none, and a mono page never parses
+// the sans faces and their kerning.
+var fontRegistry = map[Font]func() *ttf.TTFont{
+	Regular:    face(rawMonoRegular),
+	Bold:       face(rawMonoBold),
+	Sans:       face(rawFiraSansRegular),
+	SansBold:   face(rawFiraSansBold),
+	SansItalic: face(rawFiraSansItalic),
+}
 
-func init() {
-	for _, e := range []struct {
-		raw  []byte
-		font Font
-	}{
-		{rawMonoRegular, Regular},
-		{rawMonoBold, Bold},
-		{rawFiraSansRegular, Sans},
-		{rawFiraSansBold, SansBold},
-		{rawFiraSansItalic, SansItalic},
-	} {
-		f, err := ttf.Parse(e.raw)
+func face(raw []byte) func() *ttf.TTFont {
+	return sync.OnceValue(func() *ttf.TTFont {
+		f, err := ttf.Parse(raw)
 		if err != nil {
 			panic("pdf: parse embedded font: " + err.Error())
 		}
-		fontRegistry[e.font] = f
-	}
+		if !f.Has(0x202F) { // the narrow no-break space sets as the no-break space
+			f.CharToGID[0x202F] = f.CharToGID[0xA0]
+		}
+		return f
+	})
 }
 
 // fontByID returns the parsed font for the given Font tag.
-func fontByID(f Font) *ttf.TTFont { return fontRegistry[f] }
+func fontByID(f Font) *ttf.TTFont { return fontRegistry[f]() }
 
 // Doc accumulates pages and builds the final PDF.
 type Doc struct {
@@ -118,9 +120,11 @@ type Doc struct {
 	Created  time.Time // CreationDate; the zero value omits it
 	PageSize PageSize
 
-	pages []pageData
-	used  map[Font]map[rune]bool
-	forms []form
+	pages   []pageData
+	used    map[Font]map[rune]bool
+	missing []rune
+	forms   []form
+	marks   []bookmark
 }
 
 // form is a reusable vector drawing: a Form XObject shared by every
@@ -147,10 +151,22 @@ type pageData struct {
 	annots  []linkAnnot
 }
 
+// Missing returns the runes the document draws that no face has a glyph
+// for, in order: each would print as the same empty box.
+func (d *Doc) Missing() []rune {
+	slices.Sort(d.missing)
+	return slices.Compact(d.missing)
+}
+
 // Add appends a finished page to the document, absorbing its
 // rune-usage bookkeeping for font subsetting.
 func (d *Doc) Add(p *Page) {
 	d.pages = append(d.pages, pageData{content: p.buf.String(), annots: p.annots})
+	d.missing = append(d.missing, p.missing...)
+	for _, m := range p.marks {
+		m.page = len(d.pages) - 1
+		d.marks = append(d.marks, m)
+	}
 	if d.used == nil {
 		d.used = make(map[Font]map[rune]bool)
 	}
@@ -231,8 +247,12 @@ func (d *Doc) Bytes() []byte {
 	if len(kids) > 0 {
 		openAction = kids[0]
 	}
+	outlineID := 0
+	if len(d.marks) > 0 {
+		outlineID = b.outline(d.marks, kids)
+	}
 	b.set(pagesID, pdfPages(pagesID, len(d.pages), kids, mbox))
-	b.set(catalogID, pdfCatalog(catalogID, openAction, pagesID))
+	b.set(catalogID, pdfCatalog(catalogID, openAction, outlineID, pagesID))
 
 	xrefPos := b.buf.Len()
 	var docID [16]byte
@@ -309,9 +329,64 @@ func (o *obj) stream(body []byte) []byte {
 	return o.buf.Bytes()
 }
 
-func pdfCatalog(id, openActionRef, pagesRef int) []byte {
+// outline writes the document's bookmarks, a section's subsections
+// folded under it, and returns their root's ID. kids are the pages' IDs.
+func (b *builder) outline(marks []bookmark, kids []int) int {
+	// Node 0 is the root and node i the mark i-1; links are nodes, 0 for
+	// none, and count the nodes right under one.
+	type node struct{ parent, prev, next, first, last, count int }
+	nodes := make([]node, len(marks)+1)
+	section := 0
+	for i := 1; i < len(nodes); i++ {
+		n := &nodes[i]
+		if marks[i-1].level == 1 {
+			section = i
+		} else {
+			n.parent = section
+		}
+		up := &nodes[n.parent]
+		if n.prev = up.last; n.prev == 0 {
+			up.first = i
+		} else {
+			nodes[n.prev].next = i
+		}
+		up.last = i
+		up.count++
+	}
+	root := b.next()
+	for i, n := range nodes {
+		o := newObj(root + i)
+		link := func(key string, to int) {
+			if to != 0 {
+				o.field(key, fmt.Sprintf("%d 0 R", root+to))
+			}
+		}
+		if i == 0 {
+			o.field("Count", strconv.Itoa(n.count))
+		} else {
+			if n.count > 0 {
+				o.field("Count", strconv.Itoa(-n.count)) // folded
+			}
+			m := marks[i-1]
+			o.field("Dest", fmt.Sprintf("[ %d 0 R /XYZ %s %s null ]", kids[m.page], ff(m.x), ff(m.y)))
+			o.field("Parent", fmt.Sprintf("%d 0 R", root+n.parent))
+			o.field("Title", textString(m.text))
+		}
+		link("First", n.first)
+		link("Last", n.last)
+		link("Next", n.next)
+		link("Prev", n.prev)
+		b.add(o.bytes())
+	}
+	return root
+}
+
+func pdfCatalog(id, openActionRef, outlineRef, pagesRef int) []byte {
 	o := newObj(id)
 	o.field("OpenAction", fmt.Sprintf("[ %d 0 R /FitH null ]", openActionRef))
+	if outlineRef != 0 {
+		o.field("Outlines", fmt.Sprintf("%d 0 R", outlineRef))
+	}
 	o.field("Pages", fmt.Sprintf("%d 0 R", pagesRef))
 	o.field("Type", "/Catalog")
 	return o.bytes()
@@ -593,26 +668,22 @@ func pdfCIDToGIDMap(id int, data []byte) []byte {
 	return newObj(id).stream(data)
 }
 
-// zlibCompress compresses data at BestSpeed (content streams and
-// font subsets are small; the PDF is built once per document). One
-// writer is reused across calls: allocating a deflater per stream
-// costs more than the streams. Panics on error: writes to an
-// in-memory buffer cannot fail except through a programming bug.
-var (
-	zlibMu sync.Mutex
-	zlibW  *zlib.Writer
-)
+// zlibWriters are reused: allocating a deflater per stream costs more
+// than the streams.
+var zlibWriters = sync.Pool{New: func() any {
+	w, _ := zlib.NewWriterLevel(nil, zlib.BestSpeed)
+	return w
+}}
 
+// zlibCompress compresses data at BestSpeed (content streams and
+// font subsets are small; the PDF is built once per document). Panics
+// on error: writes to an in-memory buffer cannot fail except through a
+// programming bug.
 func zlibCompress(data []byte) []byte {
-	zlibMu.Lock()
-	defer zlibMu.Unlock()
 	var b bytes.Buffer
-	if zlibW == nil {
-		zlibW, _ = zlib.NewWriterLevel(&b, zlib.BestSpeed)
-	} else {
-		zlibW.Reset(&b)
-	}
-	w := zlibW
+	w := zlibWriters.Get().(*zlib.Writer)
+	defer zlibWriters.Put(w)
+	w.Reset(&b)
 	if _, err := w.Write(data); err != nil {
 		panic("pdf: zlib write: " + err.Error())
 	}

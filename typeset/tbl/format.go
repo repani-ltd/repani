@@ -9,7 +9,7 @@ import (
 
 // Column is one column of a resolved format.
 type Column struct {
-	Width int  // in code points; 0 for the auto column until fitted
+	Width int  // in code points; 0 for the auto column, and for every column of a fitted format
 	Auto  bool // the * column, which takes what the others leave
 	Align byte // L, R, C, N, P, S or ^
 	Clip  bool // "!": clip instead of wrapping
@@ -18,8 +18,10 @@ type Column struct {
 
 // Format is a resolved format: what every row under it is laid out
 // by. A relative format resolves to its full format with its changes
-// applied, so a Format never refers to another. Line and Col are where
-// its spec was written, for the error when its columns do not fit.
+// applied, so a Format never refers to another. A full format that
+// names no widths is fitted: its columns take theirs from the table's
+// cells. Line and Col are where its spec was written, for the error
+// when its columns do not fit.
 type Format struct {
 	Row       Code // the row code
 	Narrow    int  // the narrowing width, 0 for none
@@ -32,6 +34,9 @@ func (f Format) clone() Format {
 	f.Cols = append([]Column(nil), f.Cols...)
 	return f
 }
+
+// fitted reports whether f's columns take their widths from the cells.
+func (f Format) fitted() bool { return f.Cols[0].Width == 0 && !f.Cols[0].Auto }
 
 // Formats keeps the last full format and resolves each format line
 // against it. The zero Formats has none.
@@ -155,7 +160,7 @@ func (f *Formats) apply(spec string, col int) (Format, bool, error) {
 			}
 		case '^':
 			switch {
-			case c.hasWidth:
+			case c.hasWidth || f.full == nil:
 				return Format{}, false, errAt(0, c.col, ErrContinue, "^ continues the box above, so it belongs in a relative format")
 			case c.code.HasFG || c.code.HasBG || c.clip:
 				return Format{}, false, errAt(0, c.col, ErrContinue, "^ takes the style of the box it continues, so it carries no code or !")
@@ -163,7 +168,9 @@ func (f *Formats) apply(spec string, col int) (Format, bool, error) {
 		}
 	}
 
-	if len(cols) > 0 && widths == len(cols) {
+	// Widths on every column make a full format, and so do columns
+	// without any when there is no full format to be relative to.
+	if len(cols) > 0 && (widths == len(cols) || f.full == nil) {
 		fm := Format{Row: row, Narrow: narrow}
 		auto := false
 		for _, c := range cols {
@@ -182,7 +189,7 @@ func (f *Formats) apply(spec string, col int) (Format, bool, error) {
 
 	switch {
 	case f.full == nil:
-		return Format{}, false, errAt(0, col, ErrNoFull, "a format without widths is relative to a full format, and none came before")
+		return Format{}, false, errAt(0, col, ErrNoFull, "a format without columns is the last full format again, and none came before")
 	case narrow != 0:
 		return Format{}, false, errAt(0, narrowCol, ErrNarrowRelative, "the narrowing belongs to the full format")
 	case len(cols) != 0 && len(cols) != len(f.full.Cols):

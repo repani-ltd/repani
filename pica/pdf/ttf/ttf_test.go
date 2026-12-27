@@ -56,7 +56,7 @@ func TestParseMono(t *testing.T) {
 		if r == ' ' {
 			continue
 		}
-		if w := f.CIDWidths[int(r)]; w != 600 {
+		if w := f.Advance(r); w != 600 {
 			t.Errorf("width of %q = %d, want 600", r, w)
 		}
 	}
@@ -81,16 +81,16 @@ func TestTabularFigures(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Parse(%s): %v", name, err)
 		}
-		w0 := f.CIDWidths['0']
+		w0 := f.Advance('0')
 		if w0 == 0 {
 			t.Fatalf("%s: no width for '0'", name)
 		}
 		for r := '1'; r <= '9'; r++ {
-			if w := f.CIDWidths[int(r)]; w != w0 {
+			if w := f.Advance(r); w != w0 {
 				t.Errorf("%s: width('%c') = %d, want %d", name, r, w, w0)
 			}
 		}
-		if w := f.CIDWidths[0x2007]; w != w0 {
+		if w := f.Advance(0x2007); w != w0 {
 			t.Errorf("%s: figure space = %d, want digit width %d", name, w, w0)
 		}
 		widths[name] = w0

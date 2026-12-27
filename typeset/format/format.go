@@ -1,6 +1,6 @@
 // Package format writes values as text the way the house writes
-// them: a number rounded or to a fixed number of places, a string
-// cut or padded to a measure in runes, a time as HH:MM, a date as
+// them: a number rounded, to a fixed number of places or as an amount
+// of money, a string cut or padded to a measure in runes, a time as HH:MM, a date as
 // "Mon 02", a duration in its largest whole unit. It serves every
 // writer that puts values on a page -- a pica desk, a raster
 // vocabulary, a report -- and knows none of their languages: a
@@ -24,6 +24,23 @@ func Round(v float64) string { return strconv.FormatInt(int64(math.Round(v)), 10
 
 // Decimal formats v with n places: 25.726 → "25.7" for n 1.
 func Decimal(v float64, n int) string { return strconv.FormatFloat(v, 'f', n, 64) }
+
+// Amount formats v as a statement sets money: n places, thousands
+// grouped, a negative in parentheses: -2340.1 → "(2,340.10)" for n 2.
+func Amount(v float64, n int) string {
+	s := Decimal(math.Abs(v), n)
+	whole := strings.IndexByte(s, '.')
+	if whole < 0 {
+		whole = len(s)
+	}
+	for i := whole - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	if v < 0 && strings.Trim(s, "0.,") != "" { // -0.001 is 0.00
+		s = "(" + s + ")"
+	}
+	return s
+}
 
 // Trunc cuts s to n runes; n below zero is zero.
 func Trunc(s string, n int) string {

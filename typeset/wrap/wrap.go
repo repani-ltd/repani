@@ -34,12 +34,12 @@ import (
 	"unicode/utf8"
 )
 
-// Hyphenator finds where a word may be hyphenated: ascending rune
-// indices into word, each strictly inside it, at which a line may
-// end with the word's prefix and a hyphen. A point just after an
-// explicit hyphen ("four-|line") reuses that hyphen instead of
-// adding one. hyphen.Default is the implementation; a nil
-// Hyphenator hyphenates nothing.
+// Hyphenator finds where a line may end inside a word: ascending rune
+// indices into word, each strictly inside it. A point between two
+// letters ends the line with the word's prefix and a hyphen; one after
+// a mark of the word's own ("four-|line", "typeset/|wrap") or before one
+// ends it with the prefix as it stands. hyphen.Default is the
+// implementation; a nil Hyphenator breaks no word that fits a line.
 type Hyphenator interface {
 	Hyphenate(word string) []int
 }
@@ -149,7 +149,7 @@ const (
 // directly; Flatten gives monospace text.
 func Ragged(para string, width int, m Measurer) []Line {
 	checkWidth(width, width)
-	return ragged(m, 0).breakLines(words(Tokens(para, m), nil, width, width), width, width)
+	return ragged(m, 0).breakLines(words(Tokens(para, m), nil, width, width, m), width, width)
 }
 
 // Hyphenated wraps ONE paragraph ragged-right, ending a line inside
@@ -162,7 +162,7 @@ func Ragged(para string, width int, m Measurer) []Line {
 // place. Both measures must be positive.
 func Hyphenated(para string, first, width int, h Hyphenator, penalty float64, m Measurer) []Line {
 	checkWidth(first, width)
-	return ragged(m, penalty).breakLines(words(Tokens(para, m), h, first, width), first, width)
+	return ragged(m, penalty).breakLines(words(Tokens(para, m), h, first, width, m), first, width)
 }
 
 // Cell wraps a table cell's text to width runes in monospace,
@@ -190,12 +190,13 @@ func Cell(s string, width int, h Hyphenator) []string {
 // measurer m's.
 func Justify(toks []Token, first, width int, h Hyphenator, m Measurer) []Line {
 	checkWidth(first, width)
-	return justified(m).breakLines(words(toks, h, first, width), first, width)
+	return justified(m).breakLines(words(toks, h, first, width, m), first, width)
 }
 
 // JustifyMono justifies ONE paragraph in monospace -- Justify under
-// Mono -- and flushes every line but the last to its measure with
-// whole spaces (Gaps): the first line to first, the rest to width.
+// Mono -- and flushes its lines to their measure with whole spaces,
+// the first to first and the rest to width: all but the last and a
+// line too loose to fill (Gaps).
 func JustifyMono(para string, first, width int, h Hyphenator) []string {
 	lines := Justify(Tokens(para, Mono), first, width, h, Mono)
 	out := make([]string, len(lines))
@@ -215,16 +216,18 @@ func JustifyMono(para string, first, width int, h Hyphenator) []string {
 	return out
 }
 
-// Gaps returns the advances between a line's words set to width
-// under m: natural spaces on a paragraph's last line (last) and on a
-// line already at its measure; otherwise the slack spread evenly,
-// leftmost gaps taking the remainder, so the line fills the measure
-// exactly -- in integers, keeping a renderer deterministic. Negative
-// slack (a proportional line within the breaker's shrink allowance)
-// compresses the gaps the same way. A justified line ending in "-"
-// targets width plus the hyphen's hang, as the breaker does, so the
-// hyphen protrudes into the margin and the flush edge stays
-// optically straight.
+// Gaps returns the advances between a line's words set to width under
+// m. The slack is spread evenly, leftmost gaps taking the remainder, so
+// the line fills the measure exactly -- in integers, keeping a renderer
+// deterministic. Negative slack (a proportional line within the
+// breaker's shrink allowance) compresses the gaps the same way. A
+// justified line ending in "-" targets width plus the hyphen's hang, as
+// the breaker does, so the hyphen protrudes into the margin and the
+// flush edge stays optically straight.
+//
+// Spaces stay natural on a paragraph's last line (last), and on a line
+// so loose that they would open past three: it sets short, for a short
+// line reads and a gaping one does not.
 func Gaps(ln Line, width int, m Measurer, last bool) []int {
 	k := len(ln.Words) - 1
 	if k <= 0 {
@@ -239,7 +242,7 @@ func Gaps(ln Line, width int, m Measurer, last bool) []int {
 	if !last && strings.HasSuffix(ln.Words[k], "-") {
 		slack += hyphenHang(m)
 	}
-	if last || slack == 0 {
+	if last || slack == 0 || slack > 2*sp*k {
 		return gaps
 	}
 	sign := 1
@@ -298,35 +301,40 @@ type word struct {
 	text   string
 	width  int
 	points []int
-	prefix []int // the first len(prefix) of points
+	prefix []prefix // of the first len(prefix) points
 	m      Measurer
 	limit  int
 	emph   bool
 }
 
+// prefix is a line end inside a word: its width, and whether it ends in
+// a hyphen, which hangs.
+type prefix struct {
+	width int
+	hangs bool
+}
+
 // words measures tokens for a paragraph whose lines set on first and
-// width, hyphenating at h's points.
-func words(toks []Token, h Hyphenator, first, width int) []word {
+// width, hyphenating at h's points -- unless they all fit on the first
+// line, where no word can break: a table's cells, a heading, a label.
+func words(toks []Token, h Hyphenator, first, width int, m Measurer) []word {
 	// The widest prefix worth measuring: twice the wider measure,
 	// beyond any hyphen hang and justified shrink.
 	limit := 2 * max(first, width)
 	ws := make([]word, len(toks))
+	total := 0
 	for i, t := range toks {
-		ws[i] = newWord(t.Text, t.M, h, limit)
-		ws[i].emph = t.Emph
+		ws[i] = word{text: t.Text, width: t.M.Width(t.Text), m: t.M, limit: limit, emph: t.Emph}
+		total += ws[i].width + m.Space()
+	}
+	if h == nil || total-m.Space() <= first {
+		return ws
+	}
+	for i := range ws {
+		ws[i].points = h.Hyphenate(ws[i].text)
+		ws[i].measurePrefixes()
 	}
 	return ws
-}
-
-// newWord measures one word under m, with its hyphenation points
-// from h (none when nil) and the widths the breakers compare.
-func newWord(text string, m Measurer, h Hyphenator, limit int) word {
-	w := word{text: text, m: m, limit: limit}
-	if h != nil {
-		w.points = h.Hyphenate(text)
-	}
-	w.measure()
-	return w
 }
 
 // from is w's suffix from rune cut on, set on a line of its own after
@@ -341,34 +349,36 @@ func (w word) from(cut int) word {
 			s.points = append(s.points, p-cut)
 		}
 	}
-	s.measure()
+	s.width = s.m.Width(s.text)
+	s.measurePrefixes()
 	return s
 }
 
-// measure sets w's width and the widths of its hyphenated prefixes.
-func (w *word) measure() {
-	w.width, w.prefix = w.m.Width(w.text), nil
+// measurePrefixes measures w's hyphenated prefixes.
+func (w *word) measurePrefixes() {
 	if len(w.points) == 0 {
 		return
 	}
 	r := []rune(w.text)
 	for _, p := range w.points {
-		pw := w.m.Width(hyphened(r, p))
+		end := hyphened(r, p)
+		pw := w.m.Width(end)
 		if pw > w.limit {
 			break // prefixes only grow: no later one fits a line
 		}
-		w.prefix = append(w.prefix, pw)
+		w.prefix = append(w.prefix, prefix{pw, strings.HasSuffix(end, "-")})
 	}
 }
 
-// hyphened is the line end a break at rune cut of r sets: the prefix
-// and the hyphen the break adds -- none after an explicit hyphen
-// ("four-line"), which the break reuses instead of doubling.
+// hyphened is the line end a break at rune cut of r sets: the prefix,
+// and a hyphen when the break falls between two letters. After a hyphen
+// of the word's own, or at a seam of a path or an address, it adds
+// nothing.
 func hyphened(r []rune, cut int) string {
-	if r[cut-1] == '-' {
-		return string(r[:cut])
+	if unicode.IsLetter(r[cut-1]) && unicode.IsLetter(r[cut]) {
+		return string(r[:cut]) + "-"
 	}
-	return string(r[:cut]) + "-"
+	return string(r[:cut])
 }
 
 // split breaks w, wider than its line, into the pieces that each fill
@@ -396,7 +406,11 @@ func (w word) split(lw, width, hang int) (pieces []string, rest int) {
 		}
 		piece, cut := "", 0
 		for k := pi; k < len(w.points) && w.points[k]-o <= reach; k++ {
-			if p := hyphened(r[o:], w.points[k]-o); w.m.Width(p) <= lw+hang {
+			p, fit := hyphened(r[o:], w.points[k]-o), lw
+			if strings.HasSuffix(p, "-") {
+				fit += hang
+			}
+			if w.m.Width(p) <= fit {
 				piece, cut = p, w.points[k]
 			}
 		}
@@ -462,6 +476,7 @@ func ragged(m Measurer, penalty float64) *model {
 	return &model{
 		sp:      sp,
 		penalty: penalty,
+		final:   finalHyphenPenalty,
 		line:    func(slack, _ int) float64 { s := float64(slack); return s * s / spsp },
 		last: func(slack, width int) float64 {
 			if slack > width/2 {
@@ -581,10 +596,11 @@ func (md *model) breakLines(words []word, first, width int) []Line {
 	hyph := make([]int, n)
 	md.dp(words, 0, n, first, width, cost, next, hyph)
 	// rest puts the suffix of words[k] from rune cut in its place and
-	// recomputes the break at k.
+	// recomputes the break at k. The suffix never starts the paragraph,
+	// not even word 0's: it sets on width.
 	rest := func(k, cut int) {
 		words[k] = words[k].from(cut)
-		md.dp(words, k, k+1, first, width, cost, next, hyph)
+		md.dp(words, k, k+1, width, width, cost, next, hyph)
 	}
 
 	var lines []Line
@@ -593,9 +609,7 @@ func (md *model) breakLines(words []word, first, width int) []Line {
 		if hp == overlong {
 			// words[i] alone is wider than its line. Each piece that
 			// fills a line becomes one; what is left fits and takes
-			// the word's place. (Under a run-in, a remainder at word
-			// 0 is set on the first line's measure again: narrower,
-			// still fits.)
+			// the word's place.
 			lw := width
 			if len(lines) == 0 {
 				lw = first
@@ -631,7 +645,7 @@ func (md *model) breakLines(words []word, first, width int) []Line {
 			// The line ends inside words[j], at point hp: set its
 			// prefix, and the suffix takes the word's place.
 			w := words[j]
-			add(hyphened([]rune(w.text), w.points[hp]), w.prefix[hp], w.emph)
+			add(hyphened([]rune(w.text), w.points[hp]), w.prefix[hp].width, w.emph)
 			rest(j, w.points[hp])
 		}
 		ln.Width = natural - md.sp
@@ -739,17 +753,19 @@ func (md *model) dp(words []word, start, end, first, measure int, cost []float64
 
 // hyphen finds the cheapest of w's points to end a line at: used is
 // the line's width before w (its gap excluded), or -1 when w starts
-// the line, and words the line's word count with w. The prefix ends
-// in "-", which hangs; the line may shrink by its allowance. It
+// the line, and words the line's word count with w. A prefix ending
+// in "-" hangs; the line may shrink by its allowance. It
 // returns the cost -- the line's, the penalty and tail, the cost of
 // what follows -- and the point's index, or ok false when no prefix
 // fits. Under the ragged model the cheapest is the rightmost that
 // fits; under the justified one the gap cost need not fall as the
 // prefix grows, so every point is tried.
 func (md *model) hyphen(w word, used, width, words int, tail float64) (cost float64, point int, ok bool) {
-	target := width + md.hang
 	for pi := len(w.prefix) - 1; pi >= 0; pi-- {
-		total := w.prefix[pi]
+		total, target := w.prefix[pi].width, width
+		if w.prefix[pi].hangs {
+			target += md.hang
+		}
 		if used >= 0 {
 			total += used + md.sp
 		}

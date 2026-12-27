@@ -13,9 +13,9 @@ files.
 Coverage relevant to this package: Latin, Greek, and Cyrillic, and
 every glyph of the raster repertoire in the mono faces. JuliaMono
 advances are a uniform 0.6 em (true monospace across scripts), the
-same face raster's HTML page embeds; Fira Sans is the proportional
-face used by ".font sans" documents, its Italic reachable only
-through the _..._ emphasis span. JuliaMono replaced Fira Mono on
+same face raster's HTML page embeds, and draw what Fira Sans has no
+glyph for; Fira Sans is the proportional face, the default, its
+Italic reachable only through the _..._ emphasis span. JuliaMono replaced Fira Mono on
 2026-09-05 (pica/DESIGN.t section 15): Fira Mono lacks eleven
 repertoire glyphs and no proportional JuliaMono exists, so the pair
 is a mix, tables and code in one face, prose in the other.

@@ -9,6 +9,7 @@ package hyphen
 
 import (
 	_ "embed"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -20,12 +21,21 @@ var patternsEN string
 //go:embed patterns/el.txt
 var patternsEL string
 
-// Patterns is a set of hyphenation patterns, compiled on first use.
+// Patterns is a set of hyphenation patterns, compiled on first use
+// into a trie; its node 0 is the root, and so no node's child.
 type Patterns struct {
 	sets     []string
 	once     sync.Once
-	patterns map[string][]int
-	maxLen   int // longest pattern key in runes; bounds the lookup window
+	trie     []node
+	patterns []string // as written, digits and all; patterns[0] is ""
+}
+
+// node is one rune of a pattern: the first of the runes that may follow
+// it, the next of the runes that may stand in its place, and the pattern
+// that ends here -- each an index, 0 for none.
+type node struct {
+	r                    rune
+	child, next, pattern int32
 }
 
 // Default merges every embedded pattern set. The embedded scripts
@@ -37,55 +47,60 @@ type Patterns struct {
 var Default = &Patterns{sets: []string{patternsEN, patternsEL}}
 
 func (h *Patterns) compile() {
-	h.patterns = make(map[string][]int)
+	h.trie, h.patterns = make([]node, 1, 9042), make([]string, 1, 5512) // the embedded sets' size
 	for _, set := range h.sets {
-		h.loadPatterns(set)
+		for line := range strings.Lines(set) {
+			line = strings.TrimSpace(line)
+			if line != "" && line[0] != '%' && line[0] != '#' {
+				h.add(line)
+			}
+		}
 	}
 }
 
-func (h *Patterns) loadPatterns(text string) {
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "%") || strings.HasPrefix(line, "#") {
+func (h *Patterns) add(pattern string) {
+	at := int32(0)
+	for _, r := range pattern {
+		if r >= '0' && r <= '9' {
 			continue
 		}
-		h.addPattern(line)
-	}
-}
-
-func (h *Patterns) addPattern(pattern string) {
-	var key []rune
-	var levels []int
-
-	runes := []rune(pattern)
-	levels = append(levels, 0)
-
-	for i := 0; i < len(runes); i++ {
-		r := runes[i]
-		if r >= '0' && r <= '9' {
-			levels[len(levels)-1] = int(r - '0')
-		} else {
-			key = append(key, unicode.ToLower(r))
-			levels = append(levels, 0)
+		link := &h.trie[at].child
+		for *link != 0 && h.trie[*link].r != r {
+			link = &h.trie[*link].next
+		}
+		at = *link
+		if at == 0 {
+			at = int32(len(h.trie))
+			*link = at
+			h.trie = append(h.trie, node{r: r})
 		}
 	}
-
-	h.patterns[string(key)] = levels
-	h.maxLen = max(h.maxLen, len(key))
+	h.trie[at].pattern = int32(len(h.patterns))
+	h.patterns = append(h.patterns, pattern)
 }
 
-// Hyphenate returns valid hyphenation points for a word as rune
-// indices into the (case-preserved) original word. The returned
-// indices are NOT byte offsets -- callers that slice the original
-// string must convert through []rune first. Attached punctuation
-// ("judgment.", "(who") is ignored: patterns and the fragment-
-// length guards apply to the letter core only, so a break never
-// strands punctuation with fewer than 2 letters. Returns nil for
-// cores shorter than 5 runes (no break is ever placed in the
-// first or last 2 characters). It is safe for concurrent use.
+// Hyphenate returns the places where a line may end inside word, as
+// ascending rune indices into it -- NOT byte offsets: a caller that
+// slices the string converts it through []rune first. The breaker sets
+// a hyphen at a place between two letters and adds nothing at any other
+// (wrap.Hyphenator).
+//
+// A word of a language breaks where its patterns say, two letters at
+// the least before the hyphen and three after it, as TeX has it for
+// Liang's patterns (\righthyphenmin) -- two in Greek -- and after a
+// hyphen of its own ("four-line"), never before one. An apostrophe is no
+// letter: "column's" breaks as "column" does. Punctuation attached to a
+// word ("judgment.", "(who") is ignored: patterns and guards apply to
+// its letters. Fewer than five of them never break.
+//
+// A path, an address, an identifier or a number is no word (isWord): a
+// hyphen added inside it would read as part of it. It breaks only at a
+// seam of its own (seams).
+//
+// It is safe for concurrent use.
 func (h *Patterns) Hyphenate(word string) []int {
 	h.once.Do(h.compile)
-	all := []rune(strings.ToLower(word))
+	all := []rune(word)
 	start, stop := 0, len(all)
 	for start < stop && !unicode.IsLetter(all[start]) {
 		start++
@@ -97,83 +112,102 @@ func (h *Patterns) Hyphenate(word string) []int {
 	if len(runes) < 5 {
 		return nil
 	}
-
-	// The dotted work string as UTF-8 with rune-start byte offsets,
-	// so every candidate substring is a slice, not an allocation.
-	work := "." + string(runes) + "."
-	var offBuf, lvBuf [40]int // stack space for ordinary words
-	off := offBuf[:0]
-	for i := range work {
-		off = append(off, i)
-	}
-	off = append(off, len(work))
-	nw := len(off) - 1 // runes in work
-
-	levels := lvBuf[:0]
-	for range nw + 1 {
-		levels = append(levels, 0)
+	if !isWord(all, start, stop) {
+		return seams(all)
 	}
 
-	for i := 0; i < nw; i++ {
-		for j := i + 1; j <= min(nw, i+h.maxLen); j++ {
-			if pat, ok := h.patterns[work[off[i]:off[j]]]; ok {
-				for k, v := range pat {
-					if i+k < len(levels) && v > levels[i+k] {
-						levels[i+k] = v
-					}
+	// levels[k] is the greatest digit a pattern gives the place before
+	// rune k of the dotted word. An apostrophe ends a word, as its dots do.
+	dotted := []rune("." + apostrophes.Replace(strings.ToLower(string(runes))) + ".")
+	levels := make([]byte, len(dotted)+1)
+	for i := range dotted {
+		at := int32(0)
+		for _, r := range dotted[i:] {
+			at = h.trie[at].child
+			for at != 0 && h.trie[at].r != r {
+				at = h.trie[at].next
+			}
+			if at == 0 {
+				break
+			}
+			k := i
+			for _, d := range h.patterns[h.trie[at].pattern] {
+				if d >= '0' && d <= '9' {
+					levels[k] = max(levels[k], byte(d-'0'))
+				} else {
+					k++
 				}
 			}
 		}
 	}
 
+	tail := 3
+	if unicode.Is(unicode.Greek, runes[len(runes)-1]) {
+		tail = 2
+	}
 	var points []int
-	for i := 3; i < len(levels)-2; i++ {
-		if levels[i]%2 == 1 {
-			pos := i - 1
-			if pos > 1 && pos < len(runes)-1 {
-				points = append(points, start+pos)
+	for p := 2; p <= len(runes)-2; p++ {
+		switch {
+		case runes[p-1] == '-':
+			// After the last of a run of hyphens ("--"), never inside
+			// it: a hyphen would head the next line.
+			if runes[p] != '-' && p > 2 {
+				points = append(points, start+p)
 			}
+		case levels[p+1]%2 == 1 && p+tail <= len(runes) && !slices.ContainsFunc(runes[p-2:p+tail], notLetter):
+			points = append(points, start+p)
 		}
 	}
-
-	// Explicit hyphens in compounds ("four-line") are break points
-	// in their own right: always break AFTER the hyphen (the line
-	// reuses it -- see word.hyphenParts), never before it, which
-	// would strand a "-" at the head of the next line.
-	out := points[:0]
-	for _, p := range points {
-		if all[p] == '-' || all[p-1] == '-' {
-			continue // re-added below in order
-		}
-		out = append(out, p)
-	}
-	points = out
-	// pos is the index after the hyphen; the prefix before the
-	// hyphen must keep the 2-letter guard, as must the suffix.
-	for pos := 3; pos < len(runes)-1; pos++ {
-		// After a run of hyphens ("--"), break only after the
-		// last one: a break inside the run would head the next
-		// line with "-".
-		if runes[pos-1] == '-' && runes[pos] != '-' {
-			points = insertPoint(points, start+pos)
-		}
-	}
-
 	return points
 }
 
-// insertPoint inserts p into the sorted points slice, ignoring
-// duplicates.
-func insertPoint(points []int, p int) []int {
-	i := 0
-	for i < len(points) && points[i] < p {
-		i++
+var apostrophes = strings.NewReplacer("'", ".", "’", ".")
+
+func notLetter(r rune) bool { return !unicode.IsLetter(r) }
+
+// isWord reports whether the token all, its letters running from start
+// to stop, is what the patterns know: letters joined by hyphens or an
+// apostrophe, in ordinary punctuation. A capital after a small letter,
+// anything else among the letters, a digit against them or a mark of
+// code beside them makes it a name: main.go, JuliaMono, sha256,
+// Reserve(), ~/repos, .layout, --short.
+func isWord(all []rune, start, stop int) bool {
+	for i, r := range all {
+		switch {
+		case i >= start && i < stop:
+			if !unicode.IsLetter(r) && r != '-' && r != '\'' && r != '’' ||
+				i > start && unicode.IsUpper(r) && unicode.IsLower(all[i-1]) {
+				return false
+			}
+		case strings.ContainsRune("/\\_~@#$&=+*`{}<>", r),
+			unicode.IsDigit(r) && (i == start-1 || i == stop),
+			i < start && (r == '.' || r == '-' && i == 0),
+			i >= stop && r == '(':
+			return false
+		}
 	}
-	if i < len(points) && points[i] == p {
-		return points
+	return true
+}
+
+// seams are the places where a name may break as it stands, as TeX's
+// \url breaks an address: after a separator, the last of a run, or
+// before a full stop between letters, three runes at the least on
+// either side. A mark between two digits is part of a number: a date, a
+// time and a fraction never break.
+func seams(all []rune) []int {
+	const separators = "/\\_:=&?@|+-–—→"
+	var points []int
+	for p := 3; p <= len(all)-3; p++ {
+		before, after := all[p-1], all[p]
+		switch {
+		case after == '.':
+			if unicode.IsLetter(before) && unicode.IsLetter(all[p+1]) {
+				points = append(points, p)
+			}
+		case unicode.IsDigit(all[p-2]) && unicode.IsDigit(after):
+		case strings.ContainsRune(separators, before) && !strings.ContainsRune(separators, after):
+			points = append(points, p)
+		}
 	}
-	points = append(points, 0)
-	copy(points[i+1:], points[i:])
-	points[i] = p
 	return points
 }

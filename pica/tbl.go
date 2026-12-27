@@ -3,14 +3,13 @@
 // language pica shares with board, repani.com/typeset/tbl (its
 // SPEC.t), and so is the monospace layout. This file adds what tbl
 // leaves to its host: which rows pica accepts, the header and its
-// rule, half-size note rows, total rows under a rule, prose cells
+// rule, small note rows, total rows under a rule, prose cells
 // measured in a proportional face, numbers a writer sets itself, and
 // the layout the writers read.
 package pica
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
 	"repani.com/typeset/tbl"
@@ -21,11 +20,10 @@ import (
 // The refusals that are pica's own; the language's errors are tbl's.
 // Both come as a *tbl.Error, at the line and column at fault.
 var (
-	ErrTableRelative = errors.New("pica: a table's first .fmt gives every column a width")
-	ErrTableLink     = errors.New("pica: tables set no links")
-	ErrTableHeader   = errors.New("pica: the header row (^) is the table's first row")
-	ErrTableRow      = errors.New("pica: a blank line or a --- rule is not a pica table row")
-	ErrTableEmpty    = errors.New("pica: a full .fmt with no rows under it")
+	ErrTableLink   = errors.New("pica: tables set no links")
+	ErrTableHeader = errors.New("pica: the header row (^) is the table's first row")
+	ErrTableRow    = errors.New("pica: a blank line or a --- rule is not a pica table row")
+	ErrTableEmpty  = errors.New("pica: a full .fmt with no rows under it")
 )
 
 // Table is one grid of a parsed .fmt block: the rows from a full
@@ -34,28 +32,6 @@ var (
 // several full formats is several Tables, the later ones Tight.
 type Table struct {
 	tt tbl.Table // the rows, each with its format
-}
-
-// tableFormats reads a .fmt block's formats. Every refusal comes as a
-// *tbl.Error at the line and column at fault.
-type tableFormats struct {
-	fs  tbl.Formats
-	cur tbl.Format
-}
-
-// apply reads one spec, starting at line line, column col, and
-// reports whether it is full -- the start of a new grid. The first
-// spec of a block must be full.
-func (f *tableFormats) apply(spec string, line, col int) (bool, error) {
-	fm, full, err := f.fs.Apply(spec, line, col)
-	if errors.Is(err, tbl.ErrNoFull) {
-		return false, &tbl.Error{Line: line, Col: col, Err: fmt.Errorf("%w: %q", ErrTableRelative, spec)}
-	}
-	if err != nil {
-		return false, err
-	}
-	f.cur = fm
-	return full, nil
 }
 
 // Narrow is the width the spec narrows the table to, or 0.
@@ -86,13 +62,12 @@ func (t *Table) add(fm tbl.Format, r tbl.Row) error {
 const separator = '-'
 
 // TableLayout is a table laid out at a concrete width: its header
-// (nil when the table is headerless), its rows in order, and every
-// column's span. A column-splitting writer treats each row with its
-// notes as atomic and repeats the header after a split.
+// (nil when the table is headerless) and its rows in order. A
+// column-splitting writer treats each row with its notes as atomic and
+// repeats the header after a split.
 type TableLayout struct {
 	Header *TableRow
 	Rows   []TableRow
-	Cols   []Span
 }
 
 // TableRow is one laid row with the notes under it.
@@ -107,9 +82,11 @@ type TableLayout struct {
 // rune is half a body rune, so the lines budget twice the runes and
 // their offsets are twice the body's. Half-line writers draw them at
 // half the body size on half the leading; Lines() renders notes as
-// ordinary full-size rows instead. A note row that a box runs down
-// through (^) is no note here but an ordinary row: its lines and the
-// box's are one text, which the half-size grid would cut apart.
+// ordinary full-size rows instead. LayoutMeasured measures them into
+// NoteCells, the cells of each note row, in their place. A note row
+// that a box runs down through (^) is no note here but an ordinary
+// row: its lines and the box's are one text, which smaller type would
+// cut apart.
 //
 // Rule is the rule the row carries -- the header's under it, a total
 // row's over it -- one segment per column, leaving out the columns of
@@ -121,6 +98,8 @@ type TableRow struct {
 	Nums  []NumCell
 	Notes []string
 	Rule  []Span
+
+	NoteCells [][]ProseCell
 	// Cont marks a row that continues a box of the row above (a ^
 	// column): a splitting writer keeps it with that row.
 	Cont bool
@@ -137,8 +116,8 @@ type ProseCell struct {
 }
 
 // NumCell is a number in a single N box: its box, the grid column its
-// decimal point occupies, and the number split there (tbl's
-// SplitNumeric: the integer part, the tail from the point on).
+// decimal point occupies, and the number split there (tbl.Num.Split:
+// the integer part, the tail from the point on).
 type NumCell struct {
 	Box       Span
 	Sep       int
@@ -203,7 +182,7 @@ func ruleOver(spans []Span, boxes []tbl.RowBox, keep func(tbl.RowBox) bool) []Sp
 // exceed the width or an auto-span column has no room. P columns
 // render as L: the mono grid is the layout.
 func (t *Table) Layout(width int) (*TableLayout, error) {
-	return t.layout(width, nil, nil, 0)
+	return t.layout(width, nil, nil, 0, 0)
 }
 
 // LayoutMeasured is Layout with prose cells measured: each P box's
@@ -213,19 +192,21 @@ func (t *Table) Layout(width int) (*TableLayout, error) {
 // each P box blank at the measured height; the measured lines land
 // in TableRow.Prose for positioned drawing. When mHead is non-nil,
 // every header cell is measured the same way under it (the header
-// row is the table's labels, set in the body face). Everything else
-// -- grid, splits, notes, numbers -- is exactly Layout.
-func (t *Table) LayoutMeasured(width int, m, mHead Measurer, runeUnits int) (*TableLayout, error) {
-	return t.layout(width, m, mHead, runeUnits)
+// row is the table's labels, set in the body face). A note's cells are
+// measured under m too, broken as prose is, at the size they set in:
+// noteUnits is the mono advance in em-thousandths of that. Everything
+// else -- grid, splits, numbers -- is exactly Layout.
+func (t *Table) LayoutMeasured(width int, m, mHead Measurer, runeUnits, noteUnits int) (*TableLayout, error) {
+	return t.layout(width, m, mHead, runeUnits, noteUnits)
 }
 
-func (t *Table) layout(width int, m, mHead Measurer, runeUnits int) (*TableLayout, error) {
+func (t *Table) layout(width int, m, mHead Measurer, runeUnits, noteUnits int) (*TableLayout, error) {
 	grid, laid, err := t.tt.Layout(width)
 	if err != nil {
 		return nil, err
 	}
 	spans := grid.Spans()
-	tl := &TableLayout{Cols: spans}
+	tl := &TableLayout{}
 	nums := map[int]tbl.Num{}
 	for _, n := range grid.Nums() {
 		nums[n.Start] = n
@@ -263,13 +244,23 @@ func (t *Table) layout(width int, m, mHead Measurer, runeUnits int) (*TableLayou
 			if len(tl.Rows) > 0 {
 				r = &tl.Rows[len(tl.Rows)-1]
 			}
+			r.notes = append(r.notes, flatLines(lines)...)
 			var mine []tbl.Placed
 			var texts []string
+			var cells []ProseCell
 			for at, b := range boxes {
-				mine, texts = append(mine, lines[0][at]), append(texts, text(b))
+				p, s := lines[0][at], text(b)
+				if mine, texts = append(mine, p), append(texts, s); m != nil && s != "" {
+					w := (p.End - p.Start) * noteUnits
+					cells = append(cells, ProseCell{Box: Span{Start: p.Start, End: p.End},
+						Align: t.tt.Format(i).Cols[b.First].Align, Lines: WrapLines(s, w, w, m)})
+				}
 			}
-			r.Notes = append(r.Notes, halfNote(mine, texts)...)
-			r.notes = append(r.notes, flatLines(lines)...)
+			if m != nil {
+				r.NoteCells = append(r.NoteCells, cells)
+			} else {
+				r.Notes = append(r.Notes, halfNote(mine, texts)...)
+			}
 			continue
 		case row.Role == tbl.Header:
 			// The header row is the table's labels: measured, every
@@ -299,7 +290,7 @@ func (t *Table) layout(width int, m, mHead Measurer, runeUnits int) (*TableLayou
 			if b.Cont || !b.Single() || !isNum || b.Align != 'N' {
 				continue
 			}
-			if whole, tail, ok := tbl.SplitNumeric(text(b)); ok {
+			if whole, tail, ok := n.Split(text(b)); ok {
 				r.Nums = append(r.Nums, NumCell{Box: n.Span, Sep: n.SepIndex(), Int: whole, Tail: tail})
 			}
 		}
@@ -381,15 +372,10 @@ func (t *Table) Cells() []CellRow {
 	return rows
 }
 
-// Columns fits the table's columns to width: each column's span on
-// the grid, for a writer that places the cells itself.
-func (t *Table) Columns(width int) ([]Span, error) {
-	grid, err := t.tt.Columns(width)
-	if err != nil {
-		return nil, err
-	}
-	return grid.Spans(), nil
-}
+// Columns fits the table's columns to width: the grid -- every column's
+// span and the N columns' geometry -- for a writer that places the
+// cells itself.
+func (t *Table) Columns(width int) (*tbl.Grid, error) { return t.tt.Columns(width) }
 
 // reserveBoxes blanks the reserved boxes of a laid row on every line
 // and sets the row's height to what the rest of its boxes need or
@@ -464,7 +450,7 @@ func halfNote(boxes []tbl.Placed, cells []string) []string {
 	stacks := make([][]string, len(boxes))
 	height := 1
 	for k, p := range boxes {
-		stacks[k] = wrapCell(cells[k], 2*(p.End-p.Start))
+		stacks[k] = wrap.Cell(cells[k], 2*(p.End-p.Start), hyphen.Default)
 		height = max(height, len(stacks[k]))
 	}
 	out := make([]string, height)
@@ -491,7 +477,3 @@ func CellLines(s string, measure int, m Measurer, clip bool) []Line {
 	}
 	return lines
 }
-
-// wrapCell wraps a cell's text to width: wrap.Cell, the breaker the
-// table language shares.
-func wrapCell(s string, width int) []string { return wrap.Cell(s, width, hyphen.Default) }

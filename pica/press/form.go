@@ -1,23 +1,20 @@
 // The form layout (.layout form, DESIGN.t §24 and §25): a document of tables
 // set as a ruled form. Every box is ruled, each .fmt block gets a
 // heavier outline, rows are as tall as their measured text, and the
-// page is the narrow-margined sheet a form wants. It shares fonts,
-// measurers and the breaker with the flowing presentations, and
-// nothing of their line-unit flow: a form's rows are measured in
-// points.
+// page is the narrow-margined sheet a form wants. Its rows are measured
+// in points, not the flowing layouts' line units, so it flows on its
+// own; the prose between the tables is composed as theirs is.
 
 package press
 
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"repani.com/pica"
 	"repani.com/pica/pdf"
 	"repani.com/typeset/tbl"
 	"repani.com/typeset/wrap"
-	"repani.com/typeset/wrap/hyphen"
 )
 
 // Form geometry, in points or ems of the body size: the press's
@@ -56,13 +53,14 @@ func (s *formSheet) x(c int) float64 { return formMargin + s.cw/2 + float64(c)*s
 type item struct {
 	h      float64
 	gap    float64 // space above it, dropped at the top of a page
+	keep   bool    // it stays on the page of the item after it
 	block  int     // the .fmt block, or -1
 	line   int     // the block's source line (table rows)
 	x0, x1 float64 // its outline's left and right edges (table rows)
 	draw   func(p *pdf.Page, y float64)
 }
 
-func formPDF(doc *pica.Doc, mark bool) ([]byte, error) {
+func form(doc *pica.Doc, mark bool) (*pdf.Doc, error) {
 	size := paperSize(doc.Trailer.Paper)
 	pageW, pageH := size.Dimensions()
 	// The grid is .width cells plus the half cell each side that
@@ -86,37 +84,51 @@ func formPDF(doc *pica.Doc, mark bool) ([]byte, error) {
 	}
 
 	// Pages: items in order, a new page when the next does not fit
-	// above the footer. The title sits on page one. An item is never
+	// above the footer, or it and those it keeps with, if page one
+	// holds as many. The title sits on page one. An item is never
 	// split, so one taller than a page -- rows a box runs down, or one
 	// long cell -- is an error, never drawn off the page.
 	top := pageH - formMargin
 	bottom := formMargin
-	titlePt := ps * formTitle
-	first := top - titlePt
-	if b := doc.Byline(); b != "" {
-		first -= ps * formByline
-	}
-	first -= ps * formGap
+	first, drawTitle := s.title(top, mark)
 	var pages [][]placed
 	y, cur := first, []placed(nil)
-	for _, it := range items {
-		gap := it.gap
+	fits := func(gap, h float64) bool {
 		if len(cur) == 0 {
 			gap = 0
 		}
-		// A new page when the item does not fit -- even before anything
-		// is on page one, under the title, if it fits a page of its own.
-		if y-gap-it.h < bottom && (len(cur) > 0 || (len(pages) == 0 && top-it.h >= bottom)) {
-			pages = append(pages, cur)
-			cur, y, gap = nil, top, 0
+		return y-gap-h >= bottom
+	}
+	turn := func() {
+		pages = append(pages, cur)
+		cur, y = nil, top
+	}
+	for i := 0; i < len(items); {
+		end, run := i+1, items[i].h
+		for ; end < len(items) && items[end-1].keep; end++ {
+			run += items[end].gap + items[end].h
 		}
-		if y-gap-it.h < bottom {
-			return nil, fmt.Errorf("the table at line %d has a row, or rows a box runs down, taller than a page (%.0fpt of %.0fpt): shorten or split it",
-				it.line, it.h, y-bottom)
+		if !fits(items[i].gap, run) && first-run >= bottom {
+			turn()
 		}
-		y -= gap
-		cur = append(cur, placed{it, y})
-		y -= it.h
+		for ; i < end; i++ {
+			it := items[i]
+			// A new page when the item does not fit -- even before
+			// anything is on page one, under the title, if it fits a
+			// page of its own.
+			if !fits(it.gap, it.h) && (len(cur) > 0 || (len(pages) == 0 && top-it.h >= bottom)) {
+				turn()
+			}
+			if !fits(it.gap, it.h) {
+				return nil, fmt.Errorf("the table at line %d has a row, or rows a box runs down, taller than a page (%.0fpt of %.0fpt): shorten or split it",
+					it.line, it.h, y-bottom)
+			}
+			if len(cur) > 0 {
+				y -= it.gap
+			}
+			cur = append(cur, placed{it, y})
+			y -= it.h
+		}
 	}
 	pages = append(pages, cur)
 
@@ -124,19 +136,21 @@ func formPDF(doc *pica.Doc, mark bool) ([]byte, error) {
 	for pg, items := range pages {
 		var p pdf.Page
 		if pg == 0 {
-			s.title(&p, top, titlePt)
+			drawTitle(&p)
 			if mark {
 				drawMark(&p, pageW-formMargin, top)
 			}
+		} else {
+			running(&p, doc.Title, pageW, pageH, formMargin, ps, s.body)
 		}
 		for _, pl := range items {
 			pl.draw(&p, pl.y)
 		}
 		s.frames(&p, items)
-		centered(&p, pageW, formMargin/2, ps*0.8, s.body, 0.5, pageOf(doc, pg, len(pages)))
+		oneLine(&p, pageW, pageW-2*formMargin, formMargin/2, ps*0.8, s.body, 0.5, pageOf(doc, pg, len(pages)))
 		pdoc.Add(&p)
 	}
-	return pdoc.Bytes(), nil
+	return pdoc, nil
 }
 
 type placed struct {
@@ -169,102 +183,89 @@ func (s *formSheet) frames(p *pdf.Page, items []placed) {
 	}
 }
 
-// title draws the title centred in bold, and the byline under it.
-func (s *formSheet) title(p *pdf.Page, top, pt float64) {
-	centered(p, s.pageW, top-pt, pt, s.bold, 0, s.doc.Title)
+// title lays out the title, centred in bold, and the byline under it,
+// each turned over when it is longer than the page is wide between the
+// margins, or between the mark and as much on the other side. It
+// returns where the form starts under them, and the call that draws
+// them.
+func (s *formSheet) title(top float64, mark bool) (float64, func(p *pdf.Page)) {
+	measure := s.pageW - 2*formMargin
+	if mark {
+		measure -= 2 * (markWidth() + markGap)
+	}
+	pt, bylinePt := s.ps*formTitle, s.ps*0.9
+	title := folded(s.doc.Title, s.bold, pt, measure)
+	y := top - pt*(1+float64(len(title)-1)*titleLead)
+	bylineY := y - s.ps*formByline
+	var byline []string
 	if b := s.doc.Byline(); b != "" {
-		centered(p, s.pageW, top-pt-s.ps*formByline, s.ps*0.9, s.body, 0.4, b)
+		byline = folded(b, s.body, bylinePt, measure)
+		y = bylineY - float64(len(byline)-1)*bylinePt*titleLead
+	}
+	return y - s.ps*formGap, func(p *pdf.Page) {
+		centered(p, s.pageW, top-pt, pt, s.bold, 0, title...)
+		centered(p, s.pageW, bylineY, bylinePt, s.body, 0.4, byline...)
 	}
 }
 
 // compose turns the blocks into items: each table row, or rows a box
-// runs down, one item; each line of prose one item.
+// runs down, one item; everything else set as the flowing layouts set
+// it (compose), across the grid at the cells' size, each unsplittable
+// run of its lines one item. What flow keeps together a page does: a
+// heading and what follows it, a listing whole, two lines of a
+// paragraph -- and a table's header row and the row under it.
 func (s *formSheet) compose() ([]item, error) {
+	colW := float64(s.doc.Trailer.Width) * s.cw
+	t := typo{sans: s.body == pdf.Sans, ps: s.ps, psMono: s.ps, lineH: s.lead, units: int(colW * 1000 / s.ps)}
 	var out []item
 	gap := s.ps * formGap
 	block := -1
-	for _, b := range s.doc.Blocks {
-		// A later grid of a .fmt block stacks under the one before, in
-		// one outline; any other table begins a block of its own.
-		g := gap
+	for i := 0; i < len(s.doc.Blocks); {
+		b := s.doc.Blocks[i]
 		if b.Kind == pica.TableBlk {
+			// A later grid of a .fmt block stacks under the one before,
+			// in one outline; any other table begins a block of its own.
+			g := gap
 			if b.More {
 				g = 0
 			} else {
 				block++
 			}
-		}
-		start := len(out)
-		switch b.Kind {
-		case pica.TableBlk:
 			rows, err := s.table(b.Table, block, b.Line)
 			if err != nil {
 				return nil, err
 			}
+			rows[0].gap = g
 			out = append(out, rows...)
-		case pica.HeadingBlk:
-			out = append(out, s.lines(b.Text, s.bold, s.mbold, "")...)
-		case pica.ParaBlk, pica.QuoteBlk, pica.TermBlk:
-			text := b.Text
-			if b.Kind == pica.TermBlk {
-				text = b.Label + "  " + text
-			}
-			out = append(out, s.lines(text, s.body, s.mb, "")...)
-		case pica.ItemBlk:
-			out = append(out, s.lines(b.Text, s.body, s.mb, "• ")...)
-		case pica.LinkBlk:
-			text := b.Text
-			if b.Label != "" {
-				text = b.Label + " (" + b.Text + ")"
-			}
-			out = append(out, s.lines(text, s.body, s.mb, "")...)
-		case pica.PreBlk:
-			for _, ln := range b.Lines {
-				out = append(out, s.text(ln, pdf.Regular))
-			}
-		case pica.RuleBlk:
-			x0, x1 := formMargin, s.pageW-formMargin
-			out = append(out, item{h: s.lead, block: -1, draw: func(p *pdf.Page, y float64) {
-				p.StrokeGray(0)
-				p.Line(x0, y-s.lead/2, x1, y-s.lead/2, formRule)
-			}})
+			i++
+			continue
 		}
-		if len(out) > start {
-			out[start].gap = g
+		prose := *s.doc
+		start := i
+		for i < len(s.doc.Blocks) && s.doc.Blocks[i].Kind != pica.TableBlk {
+			i++
+		}
+		prose.Blocks = s.doc.Blocks[start:i]
+		blocks, err := compose(&prose, t)
+		if err != nil {
+			return nil, err
+		}
+		for _, fb := range blocks {
+			last := len(fb.segs) - 1
+			for k, sg := range fb.segs {
+				it := item{h: float64(sg.height()) * s.lead / 2, block: -1, line: b.Line,
+					keep: fb.keepNext || k < last && (fb.atomic || k == 0 || k == last-1)}
+				if k == 0 && !fb.tight {
+					it.gap = gap
+				}
+				// A slot taller than a body line is air over the line.
+				air := float64(roleUnits(sg.lines[0].role)-2) * s.lead / 2
+				it.draw = func(p *pdf.Page, y float64) { drawColumn(p, sg.lines, s.x(0), y-max(0, air), colW, t) }
+				out = append(out, it)
+			}
 		}
 	}
 	return out, nil
-}
-
-// lines wraps prose ragged across the grid, each line an item; lead
-// starts the first line and hangs the rest.
-func (s *formSheet) lines(text string, f pdf.Font, m pdf.Measurer, lead string) []item {
-	units := int(float64(s.doc.Trailer.Width) * s.cw * 1000 / s.ps)
-	ind := m.Width(lead)
-	var out []item
-	for i, ln := range wrap.Hyphenated(text, units-ind, units-ind, hyphen.Default, wrap.PenaltyProse, m) {
-		t := strings.Join(ln.Words, " ")
-		if i == 0 {
-			t = lead + t
-		}
-		x := s.x(0)
-		if i > 0 {
-			x += float64(ind) * s.ps / 1000
-		}
-		out = append(out, item{h: s.lead, block: -1, draw: func(p *pdf.Page, y float64) {
-			p.SetFont(f, s.ps)
-			p.Text(x, s.baseline(y, 0, 0, 1), t)
-		}})
-	}
-	return out
-}
-
-// text is one unwrapped line in face f.
-func (s *formSheet) text(t string, f pdf.Font) item {
-	return item{h: s.lead, block: -1, draw: func(p *pdf.Page, y float64) {
-		p.SetFont(f, s.ps*0.9)
-		p.Text(s.x(0), s.baseline(y, 0, 0, 1), t)
-	}}
 }
 
 // baseline is the baseline of line i of text set at sc times the body
@@ -291,11 +292,16 @@ type cell struct {
 // box runs down joined into one; line is the block's source line, for
 // the error when such rows are taller than a page.
 func (s *formSheet) table(t *pica.Table, block, line int) ([]item, error) {
-	spans, err := t.Columns(s.doc.Trailer.Width)
+	grid, err := t.Columns(s.doc.Trailer.Width)
 	if err != nil {
 		return nil, err
 	}
-	rows := t.Cells()
+	spans, rows := grid.Spans(), t.Cells()
+	// Boxes share the rule between them, which stands in a gap of one
+	// cell: a wider gap, a fitted table's, goes to the box on its left.
+	for i := range spans[1:] {
+		spans[i].End = spans[i+1].Start - 1
+	}
 	cells := make([][]cell, len(rows))
 	for i, r := range rows {
 		for _, b := range r.Cells {
@@ -345,7 +351,7 @@ func (s *formSheet) table(t *pica.Table, block, line int) ([]item, error) {
 			hp[c.Top+c.Rows-1] += need
 		}
 	}
-	point := s.points(cells)
+	nums := s.numCols(grid.Nums(), cells)
 
 	var out []item
 	for i := 0; i < len(rows); {
@@ -360,7 +366,7 @@ func (s *formSheet) table(t *pica.Table, block, line int) ([]item, error) {
 		height := down(first, last-first+1)
 		x0 := s.x(cells[first][0].start) - s.cw/2
 		x1 := s.x(cells[first][len(cells[first])-1].end) + s.cw/2
-		out = append(out, item{h: height, block: block, line: line, x0: x0, x1: x1, draw: func(p *pdf.Page, y float64) {
+		out = append(out, item{h: height, keep: rows[last].Header, block: block, line: line, x0: x0, x1: x1, draw: func(p *pdf.Page, y float64) {
 			// Fills first, under every rule and letter: a box with a
 			// background colour takes its tint, a header row's box
 			// without one the header gray, each over its whole height
@@ -385,7 +391,7 @@ func (s *formSheet) table(t *pica.Table, block, line int) ([]item, error) {
 			p.Gray(0)
 			top = y
 			for k := first; k <= last; k++ {
-				s.drawRow(p, cells[k], top, hp[k], pad, rows[k].Note, point)
+				s.drawRow(p, cells[k], top, hp[k], pad, rows[k].Note, nums)
 				// The bottom of every box that ends on this row.
 				p.StrokeGray(formGray)
 				for _, c := range cells[k] {
@@ -401,23 +407,34 @@ func (s *formSheet) table(t *pica.Table, block, line int) ([]item, error) {
 	return out, nil
 }
 
-// points is, per single N column (by its first format column), the
-// width of the widest fraction its numbers set in the body face, the
-// point onwards: what tbl's decimal metrics are on the mono grid,
-// measured. A number sets with its point that far from the box's
-// right edge; text that is no number sets right at the units position.
-func (s *formSheet) points(cells [][]cell) map[int]float64 {
-	out := map[int]float64{}
+// numCol is an N column as the form sets it: tbl's geometry, and the
+// width in points of the widest fraction its numbers set in the body
+// face, the point onwards -- what tbl's metrics are on the mono grid,
+// measured.
+type numCol struct {
+	tbl.Num
+	frac float64
+}
+
+// numCols measures a table's N columns over the cells that stand in one
+// alone, keyed by the grid column each starts at. A number sets with
+// its point frac from the box's right edge; text that is no number sets
+// right at the units position.
+func (s *formSheet) numCols(nums []tbl.Num, cells [][]cell) map[int]numCol {
+	out := map[int]numCol{}
+	for _, n := range nums {
+		out[n.Start] = numCol{Num: n}
+	}
 	for _, row := range cells {
 		for _, c := range row {
 			if c.Cont || c.Align != 'N' || !c.Single() {
 				continue
 			}
-			w := 0.0
-			if _, tail, ok := tbl.SplitNumeric(c.Text); ok {
-				w = pdf.Width(tail, s.face(c), s.ps*c.sc)
+			n := out[c.start]
+			if _, tail, ok := n.Split(c.Text); ok {
+				n.frac = max(n.frac, pdf.Width(tail, s.face(c), s.ps*c.sc))
+				out[c.start] = n
 			}
-			out[c.First] = max(out[c.First], w)
 		}
 	}
 	return out
@@ -434,7 +451,7 @@ func (s *formSheet) face(c cell) pdf.Font {
 // drawRow draws one row's text and its boxes' top and side rules; a
 // continuing box draws no top and no text, since the row that began
 // it set all of its lines from the box's top.
-func (s *formSheet) drawRow(p *pdf.Page, cells []cell, top, height, pad float64, note bool, point map[int]float64) {
+func (s *formSheet) drawRow(p *pdf.Page, cells []cell, top, height, pad float64, note bool, nums map[int]numCol) {
 	p.StrokeGray(formGray)
 	for _, c := range cells {
 		l, r := s.x(c.start)-s.cw/2, s.x(c.end)+s.cw/2
@@ -461,14 +478,16 @@ func (s *formSheet) drawRow(p *pdf.Page, cells []cell, top, height, pad float64,
 			x := s.x(c.start)
 			switch tw := pdf.Width(t, f, pt); c.Align {
 			case 'N':
-				if c.Single() {
-					// On the point: the integer part ends where the
-					// column's widest fraction begins.
-					whole := t
-					if in, tail, ok := tbl.SplitNumeric(t); ok && tail != "" {
+				if c.Single() && len(c.lines) == 1 {
+					// On the point: the integer part, or a word, ends
+					// where the column's widest fraction begins, as
+					// far as the box has room. Words that wrap set
+					// right.
+					n, whole := nums[c.start], t
+					if in, tail, ok := n.Split(t); ok && tail != "" {
 						whole = in
 					}
-					x += w - point[c.First] - pdf.Width(whole, f, pt)
+					x += max(0, w-n.frac-pdf.Width(whole, f, pt))
 					break
 				}
 				x += w - tw
@@ -484,20 +503,19 @@ func (s *formSheet) drawRow(p *pdf.Page, cells []cell, top, height, pad float64,
 }
 
 // cellLines breaks a cell's text at its box's width in the face and
-// size it sets in, with pica's cell breaker: one line for a clip or N
-// box.
+// size it sets in, with pica's cell breaker: one line for a clip box,
+// and for a number in an N box, which never breaks.
 func (s *formSheet) cellLines(c cell) []string {
+	if c.Text == "" {
+		return nil
+	}
+	if _, _, num := tbl.SplitNumeric(c.Text); num && c.Align == 'N' {
+		return []string{c.Text}
+	}
 	m := s.mb
 	if c.bold {
 		m = s.mbold
 	}
-	if c.Text == "" {
-		return nil
-	}
 	units := int(float64(c.end-c.start) * s.cw * 1000 / (s.ps * c.sc))
-	var out []string
-	for _, ln := range pica.CellLines(c.Text, units, m, c.Clip || c.Align == 'N') {
-		out = append(out, strings.Join(ln.Words, " "))
-	}
-	return out
+	return wrap.Flatten(pica.CellLines(c.Text, units, m, c.Clip))
 }

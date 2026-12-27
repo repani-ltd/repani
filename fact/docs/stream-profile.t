@@ -227,7 +227,7 @@ the enforcement. Reading requires no tool at all.
 Tested against the discussion of 2026-08-17 and rejected (do not re-litigate
 without new evidence):
 
-.fmt 26L 14L *L
+.fmt P P P
 ^Proposal | Verdict | Reason
 Unresolved id operator on disk (ev:@.) | Rejected | Inter-line dependence — the original sin; sugar is CLI input only, disk is always resolved
 Event type as marker kind (put:e41) | Rejected | Sorts by type before id; destroys append-is-canonical

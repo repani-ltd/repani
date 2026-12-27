@@ -157,7 +157,7 @@ func TestAstralMeasuredAsDrawn(t *testing.T) {
 	var p Page
 	p.SetFont(Regular, 10)
 	p.Text(72, 700, "\U0001F600")
-	if s := string(p.content()); !strings.Contains(s, "<FFFD>") {
+	if s := p.buf.String(); !strings.Contains(s, "<FFFD>") {
 		t.Errorf("astral rune not drawn as U+FFFD:\n%s", s)
 	}
 }
@@ -218,7 +218,7 @@ func TestCompressedStreamInflates(t *testing.T) {
 	}
 	var got []byte
 	for _, s := range streams(t, out) {
-		if bytes.Equal(s, p.content()) {
+		if string(s) == p.buf.String() {
 			got = s
 		}
 	}
@@ -305,7 +305,7 @@ func TestKernedTJOutput(t *testing.T) {
 	var p Page
 	p.SetFont(Sans, 10)
 	p.Text(72, 700, "AVID")
-	s := string(p.content())
+	s := p.buf.String()
 	if !strings.Contains(s, "<0041> 45 <005600490044>") {
 		t.Errorf("Text did not emit the AV kern adjustment:\n%s", s)
 	}
@@ -314,7 +314,7 @@ func TestKernedTJOutput(t *testing.T) {
 	var p2 Page
 	p2.SetFont(Sans, 10)
 	p2.Words(72, 700, []string{"AV", "id"}, []int{300})
-	s2 := string(p2.content())
+	s2 := p2.buf.String()
 	if !strings.Contains(s2, "<0041> 45 <0056>") {
 		t.Errorf("Words did not kern inside a word:\n%s", s2)
 	}
@@ -325,7 +325,7 @@ func TestKernedTJOutput(t *testing.T) {
 	var p3 Page
 	p3.SetFont(Regular, 10)
 	p3.Text(72, 700, "AVID")
-	if s3 := string(p3.content()); !strings.Contains(s3, "[ <0041005600490044> ] TJ") {
+	if s3 := p3.buf.String(); !strings.Contains(s3, "[ <0041005600490044> ] TJ") {
 		t.Errorf("mono Text should be one unsplit run:\n%s", s3)
 	}
 }
@@ -334,7 +334,7 @@ func TestWordsTJ(t *testing.T) {
 	var p Page
 	p.SetFont(Sans, 10)
 	p.Words(72, 700, []string{"Hi", "yo"}, []int{300})
-	s := string(p.content())
+	s := p.buf.String()
 	if !strings.Contains(s, "] TJ") {
 		t.Errorf("Words did not emit a TJ array:\n%s", s)
 	}
@@ -345,7 +345,7 @@ func TestWordsTJ(t *testing.T) {
 	var p2 Page
 	p2.SetFont(Sans, 10)
 	p2.Words(72, 700, []string{"solo"}, nil)
-	if s2 := string(p2.content()); !strings.Contains(s2, "TJ") {
+	if s2 := p2.buf.String(); !strings.Contains(s2, "TJ") {
 		t.Errorf("single-word Words did not draw:\n%s", s2)
 	}
 }
@@ -423,5 +423,76 @@ func TestFormXObject(t *testing.T) {
 	d2.Add(&q)
 	if strings.Contains(string(d2.Bytes()), "/XObject") {
 		t.Error("XObject dictionary emitted with no forms")
+	}
+}
+
+func TestStandInFace(t *testing.T) {
+	// What Fira lacks is drawn in JuliaMono at its own advance, and
+	// measured so; the line goes on in Fira.
+	const s = "To┌┐, a"
+	sans, mono := Measure(Sans), Measure(Regular)
+	if got, want := sans.Width(s), sans.Width("To")+2*mono.Space()+sans.Width(", a"); got != want {
+		t.Errorf("width %d, want %d", got, want)
+	}
+	var p Page
+	p.SetFont(Sans, 10)
+	p.Text(10, 10, s)
+	content := p.buf.String()
+	if i, j := strings.Index(content, "/R 10 Tf"), strings.LastIndex(content, "/S 10 Tf"); i < 0 || j < i {
+		t.Errorf("no turn to the mono face and back:\n%s", content)
+	}
+	if !p.used[Regular]['┌'] || p.used[Sans]['┌'] {
+		t.Errorf("the rune is recorded in the wrong face: %v", p.used)
+	}
+	// What no face has is named, itself and not its replacement.
+	p.Text(10, 10, "a smile 😀 and a \u4e2d")
+	var d Doc
+	d.Add(&p)
+	if got := string(d.Missing()); got != "中😀" {
+		t.Errorf("Missing = %q", got)
+	}
+	// No embedded face draws the narrow no-break space; it sets as the
+	// no-break space.
+	for _, f := range fontOrder {
+		if m := Measure(f); m.Width("\u202f") != m.Width("\u00a0") || !fontByID(f).Has(0x202F) {
+			t.Errorf("%s: U+202F is %d wide", f, m.Width("\u202f"))
+		}
+	}
+}
+
+func TestOutline(t *testing.T) {
+	// Marks become the outline: a subsection folded under its section,
+	// one before any section at the top, each pointing at its page and
+	// place; a document without marks has none.
+	var a, b Page
+	a.Bookmark(2, 40, 700, "before")
+	a.Bookmark(1, 40, 600, "One")
+	a.Bookmark(2, 40, 500, "One (a)")
+	b.Bookmark(2, 300, 400, "Ένα")
+	b.Bookmark(1, 300, 300, "Two")
+	var d Doc
+	d.Add(&a)
+	d.Add(&b)
+	out := string(d.Bytes())
+	root, err := strconv.Atoi(regexp.MustCompile(`/Outlines (\d+) 0 R`).FindStringSubmatch(out)[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages := regexp.MustCompile(`/Kids \[ (\d+) 0 R (\d+) 0 R \]`).FindStringSubmatch(out)
+	ref := func(n int) string { return strconv.Itoa(root+n) + " 0 R\n" }
+	for i, want := range []string{
+		"/Count 3\n/First " + ref(1) + "/Last " + ref(5),
+		"/Dest [ " + pages[1] + " 0 R /XYZ 40 700 null ]\n/Parent " + ref(0) + "/Title (before)\n/Next " + ref(2),
+		"/Count -2\n/Dest [ " + pages[1] + " 0 R /XYZ 40 600 null ]\n/Parent " + ref(0) + "/Title (One)\n/First " + ref(3) + "/Last " + ref(4) + "/Next " + ref(5) + "/Prev " + ref(1),
+		"/Dest [ " + pages[1] + " 0 R /XYZ 40 500 null ]\n/Parent " + ref(2) + "/Title (One \\(a\\))\n/Next " + ref(4),
+		"/Dest [ " + pages[2] + " 0 R /XYZ 300 400 null ]\n/Parent " + ref(2) + "/Title <FEFF038803BD03B1>\n/Prev " + ref(3),
+		"/Dest [ " + pages[2] + " 0 R /XYZ 300 300 null ]\n/Parent " + ref(0) + "/Title (Two)\n/Prev " + ref(2),
+	} {
+		if obj := "\n" + strconv.Itoa(root+i) + " 0 obj\n<<\n" + want + ">>\nendobj\n"; !strings.Contains(out, obj) {
+			t.Errorf("node %d is not%s", i, obj)
+		}
+	}
+	if strings.Contains(string(buildTwoPageDoc(t)), "/Outlines") {
+		t.Error("an outline of nothing")
 	}
 }

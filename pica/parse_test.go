@@ -2,6 +2,8 @@ package pica
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -93,7 +95,7 @@ Mon | 31
 func TestParse_LayoutTrailer(t *testing.T) {
 	src := "T\n\nbody\n\n.width 32\n\n.paper a5\n.cols 2\n"
 	d := mustParse(t, src)
-	if d.Trailer != (Trailer{Width: 32, Paper: "a5", Cols: 2, Font: "mono", Layout: "flow"}) {
+	if d.Trailer != (Trailer{Width: 32, Paper: "a5", Cols: 2, Font: "sans", Layout: "flow"}) {
 		t.Errorf("Layout = %+v", d.Trailer)
 	}
 	if d := mustParse(t, "T\n\nbody\n\n.layout form\n"); d.Trailer.Layout != "form" {
@@ -122,8 +124,8 @@ func TestParse_LayoutTrailer(t *testing.T) {
 		}
 	}
 
-	if d := mustParse(t, "T\n\nbody\n\n.font sans\n"); d.Trailer.Font != "sans" {
-		t.Errorf("Layout.Font = %q, want sans", d.Trailer.Font)
+	if d := mustParse(t, "T\n\nbody\n\n.font mono\n"); d.Trailer.Font != "mono" {
+		t.Errorf("Layout.Font = %q, want mono", d.Trailer.Font)
 	}
 }
 
@@ -550,7 +552,7 @@ func TestParse_ErrorPrecision(t *testing.T) {
 		want      error
 		msg       string
 	}{
-		{"width without spec", "T\n\n.fmt 3\na | b\n.end\n", ErrTableRelative, "every column a width"},
+		{"width without spec", "T\n\n.fmt 3\na | b\n.end\n", tbl.ErrNoFull, "none came before"},
 		{".end in trailer", "T\n\nBody.\n\n.width 40\n.end\n", ErrStrayEnd, ".end"},
 		{"empty table", "T\n\n.fmt 4L\n.end\n", ErrTableEmpty, "no rows under it"},
 		{"third heading level", "T\n\n### deep\n", ErrBadAttr, "two levels"},
@@ -597,22 +599,50 @@ func TestText_TableNotesAndTotalsOrder(t *testing.T) {
 	}
 }
 
-func TestAttribLine(t *testing.T) {
-	// The attribution right-aligns to the quote's right margin and
-	// truncates to the quote measure (width - 2*QuoteIndent).
+func TestAttribLines(t *testing.T) {
+	// The attribution right-aligns to the quote's right margin on the
+	// quote's measure (width - 2*QuoteIndent), turned over when it is
+	// longer.
 	tests := []struct {
 		attrib string
 		width  int
 		want   string
 	}{
 		{"Aesop", 20, "          -- Aesop"},
-		{"Somebody Very Long-Winded", 16, "  -- Somebody "},
+		{"Somebody Very Long-Winded", 16, "   -- Somebody|          Very|   Long-Winded"},
 		{"", 10, "     -- "},
 	}
 	for _, tc := range tests {
-		if got := attribLine(tc.attrib, tc.width); got != tc.want {
-			t.Errorf("AttribLine(%q, %d) = %q, want %q", tc.attrib, tc.width, got, tc.want)
+		if got := strings.Join(attribLines(tc.attrib, tc.width), "|"); got != tc.want {
+			t.Errorf("attribLines(%q, %d) = %q, want %q", tc.attrib, tc.width, got, tc.want)
 		}
+	}
+}
+
+func TestTurnLines(t *testing.T) {
+	// A verbatim line longer than the page turns at a space, or where
+	// it is full; the rest hangs under it, two cells in from its own
+	// indent.
+	got := strings.Join(TurnLines([]string{
+		"fits exactly 16.",
+		"LCRA 100550Z 29012KT 9999",
+		"  if err := f(); err != nil {",
+		"0123456789abcdefghijklmnop",
+		"",
+	}, 16), "\n")
+	want := strings.Join([]string{
+		"fits exactly 16.",
+		"LCRA 100550Z ⏎",
+		"  29012KT 9999",
+		"  if err := ⏎",
+		"    f(); err ⏎",
+		"    != nil {",
+		"0123456789abcde⏎",
+		"  fghijklmnop",
+		"",
+	}, "\n")
+	if got != want {
+		t.Errorf("TurnLines =\n%s\nwant\n%s", got, want)
 	}
 }
 
@@ -686,5 +716,109 @@ func TestEmptyPreSeparatesNothing(t *testing.T) {
 	}
 	if len(doc.Blocks) != 1 || doc.Blocks[0].Tight {
 		t.Fatalf("blocks=%+v", doc.Blocks)
+	}
+}
+
+func TestSourceText(t *testing.T) {
+	// A byte order mark is the editor's; a letter and its accent typed
+	// apart are one rune, so widths and hyphenation count one.
+	// Soft hyphens and zero-width spaces, pasted with text, are none.
+	d := mustParse(t, "\ufeff.rem a comment\nΘεσσαλονι\u0301κη\n\nGe\u00adne\u0300\u200bve\n")
+	if d.Title != "Θεσσαλονίκη" || d.Blocks[0].Text != "Genève" {
+		t.Errorf("title %q, prose %q", d.Title, d.Blocks[0].Text)
+	}
+	if _, err := Parse("T\n\nfine\nnot \xff fine\n"); !errors.Is(err, ErrNotUTF8) || !strings.Contains(err.Error(), "line 4") {
+		t.Errorf("invalid UTF-8: %v", err)
+	}
+}
+
+func TestPreTabs(t *testing.T) {
+	// A tab in a listing runs to the next stop of eight; elsewhere it
+	// is a space between words.
+	d := mustParse(t, "T\n\n.pre\n\tif err != nil {\n\t\treturn\nab\tc\n.end\n\na\tb\n")
+	want := []string{"        if err != nil {", "                return", "ab      c"}
+	if got := d.Blocks[0].Lines; !slices.Equal(got, want) {
+		t.Errorf("lines %q, want %q", got, want)
+	}
+	if out := d.Text(); strings.Contains(out, "\t") {
+		t.Errorf("a tab reached the page: %q", out)
+	}
+}
+
+func TestHeadingMarks(t *testing.T) {
+	// The mark ends at a space or a tab, as a command word does.
+	d := mustParse(t, "T\n\n#\tOne\n##  Two\n#hash is prose\n")
+	if b := d.Blocks; b[0].Text != "One" || b[1].Text != "Two" || b[1].Level != 2 || b[2].Kind != ParaBlk {
+		t.Errorf("blocks %+v", b)
+	}
+	// A mark alone is an error: pica fmt would join it to the line
+	// beneath and make a heading of a paragraph.
+	for _, src := range []string{"T\n\n#\ntext\n", "T\n\n## \n", "T\n\n###\n"} {
+		if _, err := Parse(src); !errors.Is(err, ErrBadAttr) {
+			t.Errorf("%q: %v", src, err)
+		}
+	}
+}
+
+func TestLinkSchemes(t *testing.T) {
+	for _, u := range []string{"https://a.example/x:y", "HTTP://a.example", "mailto:a@b.example", "tel:+35722000000", "geo:34.7,33.0", "notes.html", "/a/b?c=d:e", "#top", "2026/a:b"} {
+		mustParse(t, "T\n\n.link "+u+" Title\n")
+	}
+	// A URL that is code is refused, not carried into the HTML.
+	for _, u := range []string{"javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,x", "vbscript:x", "file:///etc/passwd"} {
+		if _, err := Parse("T\n\n.link " + u + " Title\n"); !errors.Is(err, ErrBadAttr) {
+			t.Errorf("%s: %v", u, err)
+		}
+	}
+}
+
+func TestNumberedItems(t *testing.T) {
+	// A number an item opens with takes the bullet's place, and the text
+	// hangs under itself; the numbers of a list line up.
+	var ten strings.Builder
+	for n := 1; n <= 10; n++ {
+		fmt.Fprintf(&ten, ".item %d. x\n", n)
+	}
+	src := "T\n\n.item 1. first\n.item 2. second, on\ntwo source lines\n\nbreak\n\n" + ten.String() + "\n.width 20\n"
+	d := mustParse(t, src)
+	want := "T\n\n1. first\n2. second, on two\n   source lines\n\nbreak\n\n 1. x\n 2. x\n 3. x\n 4. x\n 5. x\n 6. x\n 7. x\n 8. x\n 9. x\n10. x\n"
+	if got := d.Text(); got != want {
+		t.Errorf("text\n%s\nwant\n%s", got, want)
+	}
+	if h := d.HTML(); !strings.Contains(h, "<ol>\n<li value=\"1\">first</li>\n<li value=\"2\">second, on two source lines</li>\n</ol>\n<p>") ||
+		!strings.Contains(h, `<li value="9">x</li>`) {
+		t.Errorf("html\n%s", h)
+	}
+	if out, err := Format(src); err != nil || !strings.Contains(out, ".item 2. second, on two source lines\n") {
+		t.Errorf("fmt: %v\n%s", err, out)
+	}
+
+	marks := func(src string) string {
+		var out []string
+		for _, b := range mustParse(t, "T\n\n"+src).Blocks {
+			out = append(out, b.Mark())
+		}
+		return strings.Join(out, "|")
+	}
+	for src, want := range map[string]string{
+		// A list begins where its first number says, blank lines and all.
+		".item 9. a\n\n.item 10. b\n":                        " 9.|10.",
+		".item 1. a\n.item 2. b\n\n.item 1. c\n.item 2. d\n": "1.|2.|1.|2.", // two lists
+		".item 1. a\n.item b\n.item 1. c\n":                  "1.|•|1.",
+		".item 2026. A year\n.item 1.5 metres\n.item 3.\n":   "•|•|•",
+		".item 0. a\n.item 1. b\n":                           "0.|1.",
+	} {
+		if got := marks(src); got != want {
+			t.Errorf("%q: marks %q, want %q", src, got, want)
+		}
+	}
+	for src, want := range map[string]string{
+		".item 1. a\n.item 3. b\n":   "item 3 follows item 1 (line 4)",
+		".item 1. a\n\n.item 3. b\n": "item 3 follows item 1 (line 5)",
+		".item 2. a\n.item 1. b\n":   "item 1 follows item 2 (line 4)",
+	} {
+		if _, err := Parse("T\n\n" + src); !errors.Is(err, ErrBadAttr) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v, want %q", src, err, want)
+		}
 	}
 }

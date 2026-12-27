@@ -5,9 +5,6 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"golang.org/x/text/unicode/norm"
-	"golang.org/x/text/width"
 )
 
 // Width is the number of columns in every row.
@@ -25,6 +22,8 @@ const MaxTarget = 255
 
 // Color is an index into the palette of eight. Default is the
 // theme's text colour as a foreground and its page as a background.
+// A row may hold a value outside the palette, for a later one to
+// give a meaning; a renderer draws what Drawn returns.
 type Color uint8
 
 const (
@@ -50,6 +49,12 @@ func (c Color) String() string {
 	return fmt.Sprintf("Color(%d)", uint8(c))
 }
 
+// Drawn returns the colour a renderer draws for c: its low three bits,
+// which are c itself within the palette. The bits above are for styles
+// to come, so a later bold red is still red here. It is safe as an
+// index into a theme's eight, where c is not.
+func (c Color) Drawn() Color { return c % numColors }
+
 // Segment is a stretch of a row, columns Start to End (exclusive), in
 // one foreground and one background, and a link to Target unless
 // Target is "". Text is its End - Start code points. A link is
@@ -71,12 +76,13 @@ func (s Segment) IsLink() bool { return s.Target != "" }
 type Role uint8
 
 const (
-	None   Role = iota
-	Header      // the labels of the rows below
-	Total       // a row that sums the rows above
+	None    Role = iota
+	Header       // the labels of the rows below, to the next Header or Heading
+	Total        // a row that sums the rows above
+	Heading      // the title of a section, the rows to the next Heading
 )
 
-var roleNames = [...]string{"none", "header", "total"}
+var roleNames = [...]string{"none", "header", "total", "heading"}
 
 func (r Role) String() string {
 	if int(r) < len(roleNames) {
@@ -87,7 +93,10 @@ func (r Role) String() string {
 
 // Record is one record of a raster: a Row or a Count.
 type Record interface {
-	isRecord()
+	// Check reports whether the record is valid and canonical.
+	Check() error
+	appendTo(b []byte) []byte
+	applyTo(p *Page)
 }
 
 // Row is a row record: row Index of the page, its Role, and its
@@ -102,26 +111,39 @@ type Row struct {
 // rows from it on and growing a shorter page with blank rows.
 type Count int
 
-func (Row) isRecord()   {}
-func (Count) isRecord() {}
+// blank is the one segment of a blank row: forty spaces in the
+// default colours, with no link.
+var blank = Segment{End: Width, Text: strings.Repeat(" ", Width)}
 
-// blankText is the text of a blank row.
-var blankText = strings.Repeat(" ", Width)
-
-// Blank returns the blank row at index: forty spaces in the default
-// colours, with no link.
+// Blank returns the blank row at index.
 func Blank(index int) Row {
-	return Row{Index: index, Segments: []Segment{{End: Width, Text: blankText}}}
+	return Row{Index: index, Segments: []Segment{blank}}
 }
 
 // IsBlank reports whether r is blank. A row of spaces on another
 // background, carrying a link or a role, is content.
 func (r Row) IsBlank() bool {
-	if r.Role != None || len(r.Segments) != 1 {
-		return false
+	return r.Role == None && len(r.Segments) == 1 && r.Segments[0] == blank
+}
+
+// Tap returns the link a tap on column col reaches: the one there,
+// or, on a row with a single link, that one wherever the tap lands,
+// a link of three columns being narrower than a thumb.
+func (r Row) Tap(col int) (link Segment, ok bool) {
+	links := 0
+	for _, s := range r.Segments {
+		if !s.IsLink() {
+			continue
+		}
+		if s.Start <= col && col < s.End {
+			return s, true
+		}
+		link, links = s, links+1
 	}
-	s := r.Segments[0]
-	return s.FG == Default && s.BG == Default && !s.IsLink() && s.Text == blankText
+	if links != 1 {
+		return Segment{}, false
+	}
+	return link, true
 }
 
 // Text returns the row's Width code points.
@@ -145,7 +167,10 @@ func (c Count) Check() error {
 // segments cover the row in order; a segment with no visible glyph
 // is in the default foreground; two plain segments that meet on one
 // background differ in foreground, each holds a glyph, and the later
-// starts on one; two links that meet differ in target.
+// starts on one; two links that meet differ in target. Of the text it
+// asks only what needs no Unicode table: forty code points of UTF-8,
+// no control character among them. That each takes one column, in NFC,
+// is for Columns and a Draft to see to, where the text is written.
 func (r Row) Check() error {
 	if r.Index < 0 || r.Index > MaxRow {
 		return fmt.Errorf("raster: row %d outside 0 to %d", r.Index, MaxRow)
@@ -165,18 +190,12 @@ func (r Row) check() error {
 		if s.Start != col || s.End <= s.Start || s.End > Width {
 			return fmt.Errorf("segment %d: columns %d to %d do not continue from %d within the row", i, s.Start, s.End, col)
 		}
-		n, err := checkText(s.Text, s.Start)
+		n, err := checkText(s.Text)
 		if err != nil {
-			return fmt.Errorf("segment %d: text: %w", i, err)
+			return fmt.Errorf("segment %d: text: column %d: %w", i, s.Start+n, err)
 		}
 		if n != s.End-s.Start {
 			return fmt.Errorf("segment %d: %d code points of text for %d columns", i, n, s.End-s.Start)
-		}
-		if err := checkColor(s.FG); err != nil {
-			return fmt.Errorf("segment %d: foreground: %w", i, err)
-		}
-		if err := checkColor(s.BG); err != nil {
-			return fmt.Errorf("segment %d: background: %w", i, err)
 		}
 		if s.IsLink() {
 			if _, err := CheckTarget(s.Target); err != nil {
@@ -195,9 +214,6 @@ func (r Row) check() error {
 	}
 	if col != Width {
 		return fmt.Errorf("segments end at column %d, not %d", col, Width)
-	}
-	if text := r.Text(); !norm.NFC.IsNormalString(text) {
-		return fmt.Errorf("text not in NFC")
 	}
 	return nil
 }
@@ -226,52 +242,38 @@ func checkMeet(a, b Segment) error {
 
 // hasGlyph reports whether s holds anything but U+0020.
 func hasGlyph(s string) bool {
-	return strings.Trim(s, " ") != ""
+	return strings.TrimLeft(s, " ") != ""
 }
 
-func checkColor(c Color) error {
-	if c >= numColors {
-		return fmt.Errorf("colour %d is reserved", uint8(c))
-	}
-	return nil
-}
-
-// checkText returns the number of code points in s, text starting at
-// column start, if each is valid UTF-8 taking one column. Errors name
-// the row's column.
-func checkText(s string, start int) (int, error) {
-	n := 0
+// checkText returns the number of code points in s if each is valid
+// UTF-8 and not a control character, a set Unicode has fixed for
+// good; on an error, the number before the one at fault.
+func checkText(s string) (n int, err error) {
 	for i, c := range s {
 		if c == utf8.RuneError {
 			if _, size := utf8.DecodeRuneInString(s[i:]); size == 1 {
-				return 0, fmt.Errorf("column %d: invalid UTF-8", start+n)
+				return n, fmt.Errorf("invalid UTF-8")
 			}
 		}
-		if err := checkColumn(c); err != nil {
-			return 0, fmt.Errorf("column %d: %w", start+n, err)
+		if unicode.IsControl(c) {
+			return n, fmt.Errorf("control character %U", c)
 		}
 		n++
 	}
 	return n, nil
 }
 
-// checkColumn reports whether c takes exactly one column: no controls,
-// no combining or zero-width code points, no line or paragraph
-// separators, nothing East Asian wide or fullwidth.
-func checkColumn(c rune) error {
-	switch {
-	case unicode.Is(unicode.Cc, c):
-		return fmt.Errorf("control character %U", c)
-	case unicode.In(c, unicode.Mn, unicode.Me, unicode.Cf):
-		return fmt.Errorf("combining or zero-width code point %U", c)
-	case unicode.In(c, unicode.Zl, unicode.Zp):
-		return fmt.Errorf("line or paragraph separator %U", c)
+// setText gives each segment its columns' part of text, the row's
+// code points in order. The parts share text's one string.
+func setText(segs []Segment, text string) {
+	for i := range segs {
+		n := 0
+		for range segs[i].End - segs[i].Start {
+			_, size := utf8.DecodeRuneInString(text[n:])
+			n += size
+		}
+		segs[i].Text, text = text[:n], text[n:]
 	}
-	switch width.LookupRune(c).Kind() {
-	case width.EastAsianWide, width.EastAsianFullwidth:
-		return fmt.Errorf("wide code point %U", c)
-	}
-	return nil
 }
 
 // CheckTarget reports whether t is a link target: 1 to MaxTarget
@@ -307,15 +309,6 @@ func isHex(c byte) bool {
 // isURIChar reports whether c is in RFC 3986's unreserved or
 // reserved sets.
 func isURIChar(c byte) bool {
-	switch {
-	case 'a' <= c && c <= 'z', 'A' <= c && c <= 'Z', '0' <= c && c <= '9':
-		return true
-	}
-	switch c {
-	case '-', '.', '_', '~', // unreserved
-		':', '/', '?', '#', '[', ']', '@', // gen-delims
-		'!', '$', '&', '\'', '(', ')', '*', '+', ',', ';', '=': // sub-delims
-		return true
-	}
-	return false
+	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' ||
+		strings.IndexByte("-._~:/?#[]@!$&'()*+,;=", c) >= 0
 }

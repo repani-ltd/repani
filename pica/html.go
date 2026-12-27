@@ -18,51 +18,53 @@ import (
 
 // HTML renders the document as an <article> fragment: <h1> title,
 // byline and <footer> rights from the metadata; <p>, <h2>/<h3>,
-// <hr>, <ul> (consecutive .item blocks form one list), <dl> with
-// <dt>/<dd> (consecutive .term blocks form one list), <pre>,
+// <hr>, <ul> (consecutive .item blocks form one list), <ol> (the
+// numbered ones, each <li> with its value), <dl> with <dt>/<dd>
+// (consecutive .term blocks form one list), <pre>,
 // <blockquote> with attribution, <p class="link"><a>, and <table>
 // with thead unless headerless, per-column alignment, total and
 // note rows. Layout commands have no HTML meaning and are consumed;
 // a fixed table width becomes max-width in ch.
 func (d *Doc) HTML() string {
+	d = d.Dashed()
 	var w strings.Builder
 	w.WriteString("<article>\n")
 	w.WriteString("<h1>" + esc(d.Title) + "</h1>\n")
 	if bl := d.Byline(); bl != "" {
 		w.WriteString(`<p class="byline">` + esc(bl) + "</p>\n")
 	}
-	// Consecutive items form one <ul>, consecutive terms one <dl>;
-	// open names the list element currently open, if any.
+	// Consecutive items form one <ul>, or numbered one <ol>, and
+	// consecutive terms one <dl>; open names the list element currently
+	// open, if any.
 	open := ""
-	closeList := func() {
+	list := func(tag string) {
+		if tag == open {
+			return
+		}
 		if open != "" {
 			w.WriteString("</" + open + ">\n")
-			open = ""
+		}
+		if open = tag; open != "" {
+			w.WriteString("<" + open + ">\n")
 		}
 	}
 	for _, b := range d.Blocks {
-		switch b.Kind {
-		case ItemBlk:
-			if open != "ul" {
-				closeList()
-				w.WriteString("<ul>\n")
-				open = "ul"
-			}
+		switch {
+		case b.Kind == ItemBlk && b.Label != "":
+			list("ol")
+			w.WriteString(`<li value="` + strings.Trim(b.Label, " .") + `">` + emphHTML(b.Text) + "</li>\n")
+		case b.Kind == ItemBlk:
+			list("ul")
 			w.WriteString("<li>" + emphHTML(b.Text) + "</li>\n")
-			continue
-		case TermBlk:
-			if open != "dl" {
-				closeList()
-				w.WriteString("<dl>\n")
-				open = "dl"
-			}
+		case b.Kind == TermBlk:
+			list("dl")
 			w.WriteString("<dt>" + esc(b.Label) + "</dt>\n<dd>" + emphHTML(b.Text) + "</dd>\n")
-			continue
+		default:
+			list("")
+			htmlBlock(&w, b)
 		}
-		closeList()
-		htmlBlock(&w, b)
 	}
-	closeList()
+	list("")
 	if d.Rights != "" {
 		w.WriteString("<footer>" + esc(d.Rights) + "</footer>\n")
 	}

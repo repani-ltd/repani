@@ -11,8 +11,8 @@ import (
 
 	"repani.com/pica"
 	"repani.com/pica/pdf"
-	"repani.com/typeset/format"
 	"repani.com/typeset/wrap"
+	"repani.com/typeset/wrap/hyphen"
 )
 
 // ── Styled lines and flow blocks ────────────────────────────────────
@@ -25,7 +25,7 @@ const (
 	styleRule       // drawn as a hairline, occupies one line slot
 )
 
-// linkMark leads every link's title line: the external-link arrow,
+// linkMark leads every link's first line: the external-link arrow,
 // present in both the mono and the sans face. Underline is not
 // available as the mark; the mono PDF draws emphasis with it.
 const linkMark = "↗ "
@@ -48,8 +48,13 @@ type sline struct {
 	// ruleSegs: styleRule drawn as one hairline per column interval
 	// (table rules); empty draws the full column width.
 	ruleSegs []pica.Span
-	nums     []numSpan
-	prose    []proseSpan
+	// nums: the numbers of a sans document's table, set in the sans face
+	// with tabular figures over their blanked boxes, each anchored on its
+	// column's point on the mono grid -- the integer part ending there,
+	// the fraction starting there -- so that the points line up whatever
+	// the widths of the figures.
+	nums  []pica.NumCell
+	prose []proseSpan
 	// Emphasis (doc.go, Emphasis). emph: proportional lines,
 	// parallel to words, true for words drawn in the italic face.
 	// uline: monospace prose lines, the rune intervals of the
@@ -64,6 +69,9 @@ type sline struct {
 	// words start at indent, which the composer sets past the
 	// lead; a lead with no words is a label standing alone.
 	lead string
+	// head: a heading's whole text, on its first line, for the PDF's
+	// bookmarks.
+	head string
 }
 
 // proseSpan is one measured line of a table cell set in the body
@@ -85,20 +93,23 @@ type proseSpan struct {
 type sizeRole uint8
 
 const (
-	roleBody    sizeRole = iota // 2 units, 1x — prose, table rows
-	roleHalf                    // 1 unit, 0.5x — table note lines
-	roleHeading                 // 3 units, 1.2x — "##" subsections
-	roleDisplay                 // 4 units, 1.5x — "#" sections
+	roleBody        sizeRole = iota // 2 units, 1x — prose, table rows
+	roleHalf                        // 1 unit, 0.5x — table notes on the mono grid, and spacers
+	roleNote                        // 1 unit, 0.7x — table notes in the body face
+	roleHeading                     // 4 units, 1.2x — "##" subsections
+	roleHeadingTurn                 // 2 units, 1.2x — their turnover lines
+	roleDisplay                     // 4 units, 1.5x — "#" sections
+	roleDisplayTurn                 // 3 units, 1.5x — their turnover lines
 )
 
 // roleUnits is the slot height in half-line units.
 func roleUnits(r sizeRole) int {
 	switch r {
-	case roleHalf:
+	case roleHalf, roleNote:
 		return 1
-	case roleHeading:
+	case roleDisplayTurn:
 		return 3
-	case roleDisplay:
+	case roleHeading, roleDisplay:
 		return 4
 	}
 	return 2
@@ -109,24 +120,14 @@ func roleScale(r sizeRole) float64 {
 	switch r {
 	case roleHalf:
 		return 0.5
-	case roleHeading:
+	case roleNote:
+		return 0.7
+	case roleHeading, roleHeadingTurn:
 		return 1.2
-	case roleDisplay:
+	case roleDisplay, roleDisplayTurn:
 		return 1.5
 	}
 	return 1
-}
-
-// numSpan is one numeric table cell re-rendered in the sans face
-// with tabular figures (sans documents only): the mono line keeps
-// the cell blanked, and the number draws anchored at the column's
-// decimal position on the mono grid — integer part ending there,
-// fraction tail starting there — so alignment across rows is exact
-// by construction whatever the sans glyph widths are.
-type numSpan struct {
-	sep     int // rune index of the column's decimal cell
-	intPart string
-	tail    string
 }
 
 // typo is the writer's resolved typography for one document: body
@@ -183,13 +184,6 @@ func leadingFor(width int) float64 {
 	return lineSpacingWide
 }
 
-// spread returns the inter-word advances for one composed line in
-// thousandths of an em: wrap.Gaps, which spreads a justified line's
-// slack as the breaker measured it.
-func spread(ln pica.Line, units int, m pdf.Measurer, last bool) []int {
-	return wrap.Gaps(ln, units, m, last)
-}
-
 // seg is an atomic run of lines: a paragraph line, a table row (all
 // its wrapped lines plus its note lines), a whole .pre block, ...
 type seg struct {
@@ -227,11 +221,11 @@ func (b fblock) height() int {
 }
 
 // compose renders the document's blocks into flow blocks at the
-// document width. This is where writer identity applies: justified
-// paragraphs, bold headings without their marker, gray links.
-// Proportional (sans) documents compose prose as measured word
-// lines; verbatim blocks and tables keep monospace layout in both
-// modes.
+// document width. This is where writer identity applies: bold
+// headings without their marker, gray links. Proportional (sans)
+// documents compose prose as measured word lines, justified; a
+// monospace one takes the text page's, ragged. Verbatim blocks and
+// tables keep monospace layout in both modes.
 func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 	width := doc.Trailer.Width
 	var out []fblock
@@ -265,10 +259,10 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 				measure := t.units - 2*qi
 				fb.segs = sansProse(blk.Text, measure, measure, qi, qi)
 				if blk.Attrib != "" {
-					ln := wrap.LineOf(wrap.Fields("-- "+blk.Attrib), m)
-					sl := sline{words: ln.Words, gaps: spread(ln, measure, m, true),
-						indent: qi + max(0, measure-ln.Width)}
-					fb.segs = append(fb.segs, seg{lines: []sline{sl}})
+					for _, ln := range wrap.Ragged("— "+blk.Attrib, measure, m) {
+						sl := sline{words: ln.Words, gaps: wrap.Gaps(ln, measure, m, true), indent: qi + measure - ln.Width}
+						fb.segs = append(fb.segs, seg{lines: []sline{sl}})
+					}
 				}
 			} else {
 				fb.segs = monoBlock(blk, width)
@@ -279,30 +273,29 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 			// at the heading role: larger glyphs on taller slots of
 			// the same half-line grid, so the hierarchy reads without
 			// flow learning anything new. The wrap measure shrinks by
-			// the glyph scale (bigger ems, same physical column); a
-			// heading longer than its measure wraps in both modes.
-			role := roleDisplay
+			// the glyph scale (bigger ems, same physical column). A
+			// heading longer than its measure turns over between words,
+			// its later lines set closer than its first.
+			role, turn, num, den := roleDisplay, roleDisplayTurn, 2, 3
 			if blk.Level == 2 {
-				role = roleHeading
+				role, turn, num, den = roleHeading, roleHeadingTurn, 5, 6
 			}
-			shrink := func(measure int) int {
-				if role == roleHeading {
-					return measure * 5 / 6
-				}
-				return measure * 2 / 3
-			}
+			measure, m := width, pica.Mono
 			if t.sans {
-				measure, m := shrink(t.units), pdf.Measure(pdf.SansBold)
-				for _, ln := range pica.WrapLines(blk.Text, measure, measure, m) {
-					sl := sline{words: ln.Words, gaps: spread(ln, measure, m, true), style: styleBold, role: role}
-					fb.segs = append(fb.segs, seg{lines: []sline{sl}})
-				}
-			} else {
-				for _, ln := range pica.WrapLines(blk.Text, shrink(width), shrink(width), pica.Mono) {
-					sl := sline{text: strings.Join(ln.Words, " "), style: styleBold, role: role}
-					fb.segs = append(fb.segs, seg{lines: []sline{sl}})
-				}
+				measure, m = t.units, pdf.Measure(pdf.SansBold)
 			}
+			measure = measure * num / den
+			for _, ln := range wrap.Ragged(blk.Text, measure, m) {
+				sl := sline{style: styleBold, role: role}
+				if t.sans {
+					sl.words, sl.gaps = ln.Words, wrap.Gaps(ln, measure, m, true)
+				} else {
+					sl.text = strings.Join(ln.Words, " ")
+				}
+				fb.segs = append(fb.segs, seg{lines: []sline{sl}})
+				role = turn
+			}
+			fb.segs[0].lines[0].head = blk.Text
 			fb.keepNext = true // flow guards the no-next-block case
 			fb.atomic = true
 
@@ -311,35 +304,7 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 			fb.atomic = true
 
 		case pica.LinkBlk:
-			// The marker says "link" on paper, where gray alone reads
-			// as muted text; a titled link adds its URL, scheme
-			// stripped, on a line of its own under the title, so a
-			// printout keeps the address.
-			url, label := blk.Text, blk.Label
-			if label == "" {
-				label = url
-			}
-			label = linkMark + label
-			var addr string
-			if blk.Label != "" {
-				addr = strings.TrimPrefix(strings.TrimPrefix(url, "https://"), "http://")
-			}
-			var lines []sline
-			if t.sans {
-				m := pdf.Measure(pdf.Sans)
-				lines = append(lines, sline{words: []string{truncMeasured(label, t.units, m)}, href: url})
-				if addr != "" {
-					in := m.Width(linkMark)
-					lines = append(lines, sline{words: []string{truncMeasured(addr, t.units-in, m)}, indent: in, href: url})
-				}
-			} else {
-				lines = append(lines, sline{text: format.Trunc(label, width), href: url})
-				if addr != "" {
-					in := utf8.RuneCountInString(linkMark)
-					lines = append(lines, sline{text: strings.Repeat(" ", in) + format.Trunc(addr, width-in), href: url})
-				}
-			}
-			fb.segs = []seg{{lines: lines}}
+			fb.segs = []seg{{lines: linkLines(blk, t, width)}}
 			fb.atomic = true
 
 		case pica.TableBlk:
@@ -351,7 +316,7 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 			var err error
 			if t.sans {
 				tl, err = blk.Table.LayoutMeasured(width,
-					pdf.Measure(pdf.Sans), pdf.Measure(pdf.SansBold), runeUnits)
+					pdf.Measure(pdf.Sans), pdf.Measure(pdf.SansBold), runeUnits, noteUnits)
 			} else {
 				tl, err = blk.Table.Layout(width)
 			}
@@ -373,8 +338,8 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 				for i := range lines {
 					lines[i].style = styleBold
 				}
-				attachProse(lines, h.Prose, pdf.Measure(pdf.SansBold))
-				lines = append(lines, halfSlines(h.Notes)...)
+				attachProse(lines, h.Prose, pdf.Measure(pdf.SansBold), runeUnits)
+				lines = append(lines, noteSlines(h)...)
 				lines = append(lines, rule(h.Rule))
 				fb.segs = append(fb.segs, seg{lines: lines})
 				fb.repeat = 1
@@ -385,15 +350,15 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 			// table's vertical rhythm stays even. Variable heights
 			// are right only when notes wrap. Total rows sit under
 			// their rule and stay unpadded.
-			hasNote, fits := false, true
-			for _, r := range tl.Rows {
-				hasNote = hasNote || len(r.Notes) > 0
-				fits = fits && len(r.Notes) <= 1
+			notes := make([][]sline, len(tl.Rows))
+			most := 0
+			for i := range tl.Rows {
+				notes[i] = noteSlines(&tl.Rows[i])
+				most = max(most, len(notes[i]))
 			}
-			even := hasNote && fits
 			for ri, row := range tl.Rows {
 				rowLines := toSlines(row.Lines)
-				attachProse(rowLines, row.Prose, pdf.Measure(pdf.Sans))
+				attachProse(rowLines, row.Prose, pdf.Measure(pdf.Sans), runeUnits)
 				if t.sans {
 					// Numbers leave the mono grid and set in the sans
 					// face with tabular figures, anchored on the point.
@@ -407,11 +372,11 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 					lines = append(lines, rule(row.Rule))
 				}
 				lines = append(lines, rowLines...)
-				lines = append(lines, halfSlines(row.Notes)...)
+				lines = append(lines, notes[ri]...)
 				// The pad never opens inside a box that runs on into
 				// the next row: its text is one column of lines.
 				runsOn := ri+1 < len(tl.Rows) && tl.Rows[ri+1].Cont
-				if even && len(row.Notes) == 0 && !row.Total && !runsOn {
+				if most == 1 && len(notes[ri]) == 0 && !row.Total && !runsOn {
 					lines = append(lines, sline{role: roleHalf})
 				}
 				// A row continuing a box of the row above (^) is one
@@ -428,22 +393,15 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 			}
 
 		case pica.PreBlk:
-			lines := make([]sline, len(blk.Lines))
-			for j, ln := range blk.Lines {
-				lines[j] = sline{text: format.Trunc(ln, width)}
+			// One segment a line: a listing that repeats a lead-in may
+			// split anywhere, any other only when no column holds it.
+			for _, ln := range pica.TurnLines(blk.Lines, width) {
+				fb.segs = append(fb.segs, seg{lines: []sline{{text: ln}}})
 			}
-			if blk.Repeat > 0 && blk.Repeat < len(lines) {
-				// Repeated lead-in becomes its own segment; the rest
-				// split line-wise.
-				fb.segs = append(fb.segs, seg{lines: lines[:blk.Repeat]})
-				fb.repeat = 1
-				for _, ln := range lines[blk.Repeat:] {
-					fb.segs = append(fb.segs, seg{lines: []sline{ln}})
-				}
-			} else {
-				fb.segs = []seg{{lines: lines}}
-				fb.atomic = true
+			if blk.Repeat < len(blk.Lines) {
+				fb.repeat = len(pica.TurnLines(blk.Lines[:blk.Repeat], width))
 			}
+			fb.atomic = fb.repeat == 0
 		}
 		if len(fb.segs) > 0 {
 			out = append(out, fb)
@@ -484,19 +442,20 @@ func composeItems(run []pica.Block, t typo, width int) []fblock {
 	return fbs
 }
 
-// composeItem renders one bulleted item: a bullet, then the text
+// composeItem renders one item: its bullet or number, then the text
 // with a hanging indent for continuation lines.
 func composeItem(blk pica.Block, t typo, width int) fblock {
 	fb := fblock{tight: blk.Tight}
 	if t.sans {
 		m := pdf.Measure(pdf.Sans)
-		ii := m.Width(pica.Bullet) + m.Space()
+		mark := strings.ReplaceAll(blk.Mark(), " ", "\u2007") // a digit wide
+		ii := m.Width(mark) + m.Space()
 		measure := t.units - ii
 		fb.segs = sansProse(blk.Text, measure, measure, ii, ii)
 		if len(fb.segs) > 0 {
-			// The bullet is the first line's first word, in the hang.
+			// The mark is the first line's first word, in the hang.
 			sl := &fb.segs[0].lines[0]
-			sl.words = append([]string{pica.Bullet}, sl.words...)
+			sl.words = append([]string{mark}, sl.words...)
 			sl.gaps = append([]int{m.Space()}, sl.gaps...)
 			sl.indent = 0
 			if sl.emph != nil {
@@ -525,7 +484,9 @@ func composeTerm(blk pica.Block, t typo, width int) fblock {
 		lead := mb.Width(blk.Label) + pica.TermGap*m.Space()
 		first := t.units - lead
 		if 2*first < t.units {
-			fb.segs = append(fb.segs, seg{lines: []sline{{lead: truncMeasured(blk.Label, t.units, mb)}}})
+			for _, ln := range wrap.Ragged(blk.Label, t.units, mb) {
+				fb.segs = append(fb.segs, seg{lines: []sline{{lead: strings.Join(ln.Words, " ")}}})
+			}
 			fb.segs = append(fb.segs, sansProse(blk.Text, measure, measure, hang, hang)...)
 			return fb
 		}
@@ -539,23 +500,23 @@ func composeTerm(blk pica.Block, t typo, width int) fblock {
 	return fb
 }
 
-// monoBlock composes a prose block in monospace: justified, in the
-// geometry the text page shares (pica.LayProse) -- a term's label,
-// on its own line or run in, set in the bold face (sline.lead), a
-// quote's attribution after.
+// monoBlock composes a prose block in monospace: the text page's lines
+// (pica.LayProse), ragged, for a grid of whole cells has no even gaps
+// to justify with -- a term's label, on its own line or run in, set in
+// the bold face (sline.lead), a quote's attribution after.
 func monoBlock(blk pica.Block, width int) []seg {
-	lp := pica.LayProse(blk, width, pica.JustifyText)
+	lp := pica.LayProse(blk, width)
 	var segs []seg
-	if lp.Head != "" {
-		segs = append(segs, seg{lines: []sline{{text: lp.Head, lead: lp.Head}}})
+	for _, ln := range lp.Head {
+		segs = append(segs, seg{lines: []sline{{text: ln, lead: ln}}})
 	}
 	text := monoProse(blk.Text, lp.Lines, func(i int) string { return lp.Prefix[i] })
-	if blk.Kind == pica.TermBlk && lp.Head == "" && len(text) > 0 {
+	if blk.Kind == pica.TermBlk && lp.Head == nil && len(text) > 0 {
 		text[0].lines[0].lead = blk.Label
 	}
 	segs = append(segs, text...)
-	if lp.Tail != "" {
-		segs = append(segs, seg{lines: []sline{{text: lp.Tail}}})
+	for _, ln := range lp.Tail {
+		segs = append(segs, seg{lines: []sline{{text: ln}}})
 	}
 	return segs
 }
@@ -584,16 +545,44 @@ func monoProse(para string, lines []string, prefix func(i int) string) []seg {
 	return segs
 }
 
-// truncMeasured cuts s to its longest prefix no wider than units
-// under m, one rune at the least: pica.TruncLine for a measured face,
-// for the one-line texts a sans page never wraps (a link's label, a
-// term's label on its own line).
-func truncMeasured(s string, units int, m pdf.Measurer) string {
-	r := []rune(s)
-	for len(r) > 1 && m.Width(string(r)) > units {
-		r = r[:len(r)-1]
+// linkLines sets a .link: the mark and the title, and under the title
+// the URL, scheme stripped, so that a printout keeps the address. The
+// mark says "link" on paper, where gray alone reads as muted text. An
+// untitled link is its URL after the mark. Each turns over under the
+// title's first letter, a URL at its own seams, and every line is
+// clickable.
+func linkLines(blk pica.Block, t typo, width int) []sline {
+	measure, m := width, pica.Mono
+	if t.sans {
+		measure, m = t.units, pdf.Measure(pdf.Sans)
 	}
-	return string(r)
+	in := m.Width(linkMark)
+	measure -= in
+	var lines []wrap.Line
+	url := blk.Text
+	if blk.Label != "" {
+		lines = wrap.Ragged(blk.Label, measure, m)
+		url = strings.TrimPrefix(strings.TrimPrefix(url, "https://"), "http://")
+	}
+	lines = append(lines, wrap.Hyphenated(url, measure, measure, hyphen.Default, wrap.PenaltyProse, m)...)
+	out := make([]sline, len(lines))
+	for i, ln := range lines {
+		if !t.sans {
+			mark := linkMark
+			if i > 0 {
+				mark = strings.Repeat(" ", in)
+			}
+			out[i] = sline{text: mark + strings.Join(ln.Words, " "), href: blk.Text}
+			continue
+		}
+		out[i] = sline{words: ln.Words, gaps: wrap.Gaps(ln, measure, m, true), indent: in, href: blk.Text}
+		if i == 0 {
+			out[i].words = append([]string{strings.TrimSpace(linkMark)}, ln.Words...)
+			out[i].gaps = append([]int{m.Space()}, out[i].gaps...)
+			out[i].indent = 0
+		}
+	}
+	return out
 }
 
 // sansProse composes a prose block's sans lines, one segment each:
@@ -609,7 +598,7 @@ func sansProse(text string, first, measure, firstIndent, indent int) []seg {
 		if i == 0 {
 			w, in = first, firstIndent
 		}
-		sl := sline{words: ln.Words, emph: ln.Emph, gaps: spread(ln, w, m, i == len(lines)-1), indent: in}
+		sl := sline{words: ln.Words, emph: ln.Emph, gaps: wrap.Gaps(ln, w, m, i == len(lines)-1), indent: in}
 		segs[i] = seg{lines: []sline{sl}}
 	}
 	return segs
@@ -623,43 +612,61 @@ func toSlines(lines []string) []sline {
 	return out
 }
 
-func halfSlines(lines []string) []sline {
-	out := make([]sline, len(lines))
-	for i, ln := range lines {
-		out[i] = sline{text: ln, role: roleHalf}
+// noteSlines sets a row's notes on half-line slots: at half size on the
+// doubled grid in a mono document, and in a sans one in the body face,
+// larger, each cell aligned as its column is.
+func noteSlines(r *pica.TableRow) []sline {
+	var out []sline
+	for _, ln := range r.Notes {
+		out = append(out, sline{text: ln, role: roleHalf})
+	}
+	for _, cells := range r.NoteCells {
+		n := 1
+		for _, c := range cells {
+			n = max(n, len(c.Lines))
+		}
+		lines := make([]sline, n)
+		for i := range lines {
+			lines[i].role = roleNote
+		}
+		attachProse(lines, cells, pdf.Measure(pdf.Sans), noteUnits)
+		out = append(out, lines...)
 	}
 	return out
 }
 
 // runeUnits is the mono advance in em-thousandths: the conversion
 // between the table's rune grid and measurer units at the drawing
-// size.
-var runeUnits = int(emWidth * 1000)
+// size. noteUnits is the same at a note's size.
+var (
+	runeUnits = int(emWidth * 1000)
+	noteUnits = int(emWidth * 1000 / roleScale(roleNote))
+)
 
 // attachProse hangs a row's measured cells (LayoutMeasured only;
 // none otherwise) onto its slines as positioned spans at natural
-// spacing under m, each honoring its box's alignment: N and R
-// right-align at the box's end, C centers, L and P sit at the box's
-// start -- so a numeric column's header label hangs over its
-// numbers.
-func attachProse(lines []sline, cells []pica.ProseCell, m pdf.Measurer) {
+// spacing under m, a grid column being unit of its em-thousandths,
+// each honoring its box's alignment: N and R right-align at the box's
+// end, C centers, L and P sit at the box's start -- so a numeric
+// column's header label hangs over its numbers.
+func attachProse(lines []sline, cells []pica.ProseCell, m pdf.Measurer, unit int) {
 	for _, pc := range cells {
 		box := pc.Box
 		for h, ln := range pc.Lines {
 			if h >= len(lines) {
 				break
 			}
-			off := box.Start * runeUnits
+			off := box.Start * unit
 			switch pc.Align {
 			case 'N', 'R':
-				off = box.End*runeUnits - ln.Width
+				off = box.End*unit - ln.Width
 			case 'C':
-				off = box.Start*runeUnits + ((box.End-box.Start)*runeUnits-ln.Width)/2
+				off = box.Start*unit + ((box.End-box.Start)*unit-ln.Width)/2
 			}
 			lines[h].prose = append(lines[h].prose, proseSpan{
 				off:   off,
 				words: ln.Words,
-				gaps:  spread(ln, 0, m, true),
+				gaps:  wrap.Gaps(ln, 0, m, true),
 			})
 		}
 	}
@@ -678,8 +685,8 @@ func liftNums(ln sline, nums []pica.NumCell) sline {
 		for i := n.Box.Start; i < min(n.Box.End, len(r)); i++ {
 			r[i] = ' '
 		}
-		ln.nums = append(ln.nums, numSpan{sep: n.Sep, intPart: n.Int, tail: n.Tail})
 	}
+	ln.nums = nums
 	ln.text = strings.TrimRight(string(r), " ")
 	return ln
 }

@@ -30,8 +30,10 @@ set so output stays deterministic), and a ToUnicode CMap is emitted
 so text remains selectable, copyable, and searchable in viewers.
 The tag and the file's /ID are krypta's hashes, under pica-font and
 pica-file.
-Text encoding is Identity-H with the codepoint as CID; codepoints
-above the Basic Multilingual Plane are drawn and measured as U+FFFD.
+Text encoding is Identity-H with the codepoint as CID. A character a
+Fira face lacks (box drawing, blocks, marks) is drawn in JuliaMono at
+its own advance, and measured so; one that no face has would print as an
+empty box, and Doc.Missing names it.
 Info strings (Title, Author, Creator, Producer) are PDF text
 strings -- UTF-16BE when not ASCII -- and link URIs are
 percent-encoded to 7-bit ASCII. Doc.Created, when set, becomes the
@@ -40,10 +42,11 @@ input still produces byte-identical output.
 
 The writer originates from an internal reporting tool and was
 trimmed to this surface: subset text, hairlines, grayscale, link
-annotations (Page.Link), and opaque vector forms (Doc.AddForm,
-Page.Form: a caller-supplied content stream emitted once as a Form
-XObject, which may carry its own colour) -- no images, no outlines,
-no colour in anything the writer itself draws.
+annotations (Page.Link), bookmarks two levels deep (Page.Bookmark),
+and opaque vector forms (Doc.AddForm, Page.Form: a caller-supplied
+content stream emitted once as a Form XObject, which may carry its
+own colour) -- no images, no colour in anything the writer itself
+draws but table cells (Page.RGB).
 
 # Press readiness (PDF/X-1a)
 

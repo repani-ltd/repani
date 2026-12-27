@@ -99,12 +99,13 @@ measure.
 A FULL format has at least one column and a width on every column; a format with
 no columns is therefore relative. It defines the GRID -- the number of columns,
 their widths, which is auto (`*`, at most one) -- and the narrowing. It inherits
-nothing.
+nothing. Where no full format comes before it, a format of columns without
+widths is full too: a FITTED one, whose columns take their widths from the
+table's cells (see fitting, under Layout).
 
-A RELATIVE format has no width on any column. It may not carry a narrowing. It
-is relative to the last full format, never to an earlier relative one; a
-relative format with no full format before it is an error. It lists every column
-of the grid or none:
+A RELATIVE format has no width on any column and a full format before it. It may
+not carry a narrowing. It is relative to the last full format, never to an
+earlier relative one. It lists every column of the grid or none:
 
 .item NO COLUMNS: every column is the full format's.
 .item EVERY COLUMN: each token gives the column's alignment and its clip as
@@ -113,11 +114,12 @@ of its fg and bg is the token's if set, else the full format's.
 .item THE ROW CODE: each of fg and bg is the relative format's if set, else the
 full format's.
 
-A bare format -- no tokens -- is therefore the last full format again. A spec
-with widths on some columns and not others, a relative format with a column
-count other than zero or the grid's, an S in the first column or after a ^, an S
-or ^ column with a code or `!`, a ^ in a full format, a second `*`, a narrowing
-in a relative format, and a token out of order are errors.
+A bare format -- no tokens -- is therefore the last full format again, and an
+error where there is none. A spec with widths on some columns and not others, a
+relative format with a column count other than zero or the grid's, an S in the
+first column or after a ^, an S or ^ column with a code or `!`, a ^ in a full
+format, a second `*`, a narrowing in a relative format, and a token out of order
+are errors.
 
 The resolved format, which every row is laid out by, holds the row code (fg and
 bg, each set or unset), the width, and per column: width, auto, align, clip, fg
@@ -187,41 +189,53 @@ set, else the format's row code if set, else the box's first column if set, else
 # Layout
 
 `Layout` takes one TABLE -- the rows from a full format to the next full format,
-each with the resolved format it is under -- the MEASURE (board 40, pica its
-document width) and a gap of 1. It returns the GRID the rows are laid on -- each
-column's span and each N column's decimal metrics, for a host that draws numbers
-itself -- and, per row, its kind, role, resolved row colours, lines of placed
-cells and its boxes. `Format.Boxes` gives the first and last column of each cell
-of a row of n cells.
+each with the resolved format it is under -- and the MEASURE (board 40, pica its
+document width). A gap of 1 parts the columns, but see fitting. It returns the
+GRID the rows are laid on -- each column's span and each N column's decimal
+metrics, for a host that draws numbers itself -- and, per row, its kind, role,
+resolved row colours, lines of placed cells and its boxes. `Format.Boxes` gives
+the first and last column of each cell of a row of n cells.
 
 A table's STRUCTURE needs no measure: `Add` resolves it as each row comes, and
 `Table.Boxes` gives a row's boxes in column order, the same ones `Layout` hands
 out beside its lines. Per box: its first and last format column; whether it
 continues a box of the row above; TOP, the row that began it, and ROWS, how many
-rows it covers (1 for a box that runs down none); the index of the row's cell it
-holds, none for a continued box; and its settings, resolved there and nowhere
-else -- the alignment and clip of its first column (a note's cells L and
-wrapping), its colours (the cell's mark, else the format's row code, else the
-column's) and its link. A continued box keeps the settings of the cell that
-began it, so a host that sets cells itself reads them and repeats no rule.
-`Table.Columns` fits the columns to a measure alone, for a host that places the
-boxes itself.
+rows it covers (1 for a box that runs down none; for a continued box, the rows
+from TOP down to its own); the index of the row's cell it holds, none for a
+continued box; and its settings, resolved there and nowhere else -- the
+alignment and clip of its first column (a note's cells L and wrapping), its
+colours (the cell's mark, else the format's row code, else the column's) and its
+link. A continued box keeps the settings of the cell that began it, so a host
+that sets cells itself reads them and repeats no rule. `Table.Columns` fits the
+columns to a measure alone, for a host that places the boxes itself.
 
 .term fitting
 The width is the narrowing if set and less than the measure, else the measure.
 The auto column takes what the other columns and the gaps leave, at least 1;
-columns that cannot fit are an error. Each format's fitting is its full
-format's, so every row of a table shares one grid.
+columns that cannot fit are an error. A fitted format's column has three widths,
+each at least 1: TEXT, its widest cell; WORD, the longest piece of a cell that
+breaks nowhere without a hyphen; NUMBER, its widest cell with a digit in an N
+column, set on the point. Cells of one column weigh, a note's do not, a header's
+count one more, for it sets bold; a clipped cell and a number are one piece. The
+columns take the first of these that fits: their texts with gaps of 2, or of 1;
+their words with gaps of 2, or of 1; their numbers with gaps of 1. What is left
+over words or numbers goes first to the columns that an even share of it brings
+to their text or their word, so that a date stands whole beside a sentence; the
+others share the rest by how much more each would take. No column is wider than
+its text, so a fitted table may be narrower than the measure. Each format's
+fitting is its full format's, so every row of a table shares one grid.
 .term wrapping
 A cell whose box column is neither clip nor N is broken to the box's width by
 `wrap.Cell` with `hyphen.Default`: Knuth-Plass with hyphenation at the cell
 penalty, a word wider than the box broken at its hyphenation points where one
 fits and cut where none does, every line at most the box's width, empty text one
-empty line. A clip cell is one line, cut to the box's width. An N cell is one
-line, aligned on the column's point and cut to the box's width; an N cell whose
-box is a span or a join is aligned as R. A number wider than its N box is an
-error: cut, it would read as another number. Text that is not a number cuts. A
-note row's cells are L and wrap, whatever their columns.
+empty line. A clip cell is one line, cut to the box's width. A number in an N
+cell is one line, aligned on the column's point; an N cell whose box is a span
+or a join is aligned as R. A cell with a digit in it that is wider than its N
+box is an error, "CHF 1,250.00" as much as "1,250.00": cut or broken, it would
+read as another number. Words in an N cell, and a header's label, wrap when they
+are wider than the box, set right. A note row's cells are L and wrap, whatever
+their columns.
 .term height
 A data row is as many lines as its tallest cell; a shorter cell's missing lines
 are empty. A box that rows below continue does not count towards the height of
@@ -237,17 +251,21 @@ covers Top to Top + Rows - 1.
 Each line of a cell is padded to exactly the box's width by its alignment, every
 line on its own.
 .term decimal metrics
-A cell is a NUMBER when it has a digit and only digits, `. , + - − ( ) $ € %`;
-its point is its last `.`, or its end. Each N column's metrics are the widest
-fraction (the point onwards, a closing paren not counted) and whether any number
-is an accounting negative, `(...)`, which reserves a paren slot at the column's
-right for every cell. They are measured over the table's data and total rows
-whose cell in that column is a single, unjoined, unspanned box under a format
-where the column is N; header and note rows are aligned with them but do not
-weigh in. A number is padded on its right so its point falls one cell left of
-the column's widest fraction and paren slot, then set right; text that is not a
-number sets right at the units position; a fraction longer than any measured one
-sets flush right.
+A cell is a NUMBER when it has a digit and only digits, `. , + - − – ( ) %` and
+currency signs (Unicode Sc); its point is the last of the column's decimal mark
+in it, or its end. The mark is `.`, or `,` in a column where some number can
+only be read with a comma and none only with a full stop: the last of its `.`
+and `,` is that mark, and either one of the other kind stands before it
+(1.500,00) or it is not followed by the three digits of a thousand (14,5). Each
+N column's metrics are the widest fraction (the point onwards, a closing paren
+not counted) and whether any number is an accounting negative, `(...)`, which
+reserves a paren slot at the column's right for every cell. They are measured
+over the table's data and total rows whose cell in that column is a single,
+unjoined, unspanned box under a format where the column is N; header and note
+rows are aligned with them but do not weigh in. A number is padded on its right
+so its point falls one cell left of the column's widest fraction and paren slot,
+then set right; text that is not a number sets right at the units position; a
+fraction longer than any measured one sets flush right.
 .term placed cell
 start, end (grid columns), text (exactly end less start code points), fg, bg
 (resolved, 0 when unset at every level), target. Every line of a row carries
@@ -277,13 +295,13 @@ error at the row, never a silent drop.
 Every error names its kind and its source line and column: the token, cell or
 mark at fault, or for columns that cannot fit, the format's spec. The kinds: a
 bad colour code; a token out of order or unknown; widths on some columns and not
-others; a relative format with the wrong column count, with a narrowing, or with
-no full format before it; S first or after a ^, or S with a code or `!`; a ^ in
-a full format, with a code or `!`, in every column of a format, with no data row
-above, over part of a box above, or leaving a column in no box; a second `*`;
-columns that cannot fit the width; a bad or repeated mark; cell text a grid
-cannot show; a bad target; more cells than groups; a note row with no row above;
-a number wider than its N box.
+others; a relative format with the wrong column count or with a narrowing; a
+format of no columns with no full format before it; S first or after a ^, or S
+with a code or `!`; a ^ in a full format, with a code or `!`, in every column of
+a format, with no data row above, over part of a box above, or leaving a column
+in no box; a second `*`; columns that cannot fit the width; a bad or repeated
+mark; cell text a grid cannot show; a bad target; more cells than groups; a note
+row with no row above; a cell with a digit in it wider than its N box.
 
 Rationale, history and the choices weighed: `repani-lab/board/DESIGN.t`.
 

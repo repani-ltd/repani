@@ -1,6 +1,7 @@
 package press
 
 import (
+	"strings"
 	"testing"
 
 	"repani.com/pica"
@@ -34,27 +35,45 @@ func TestComposeLinkMono(t *testing.T) {
 	}
 }
 
-func TestComposeLinkSans(t *testing.T) {
-	// Proportional: the URL line starts at the mark's measured
-	// width, under the title's first letter, and is cut to fit the
-	// measure that remains.
-	src := "T\n\n.link https://example.com/" + "a/very/long/path/that/cannot/possibly/fit/the/measure/at/all" + " Long\n\n.width 30\n.font sans\n"
-	doc, err := pica.Parse(src)
+func TestComposeLinkTurns(t *testing.T) {
+	// A title or a URL longer than the measure turns over under the
+	// title's first letter: the URL at its slashes, nothing added.
+	const url = "example.com/a/very/long/path/that/cannot/possibly/fit/the/measure/at/all"
+	const title = "A title that is itself longer than the line it is given"
+	doc, err := pica.Parse("T\n\n.link https://" + url + " " + title + "\n\n.width 30\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	units := 30 * 500
-	blocks, err := compose(doc, typo{ps: 9, psMono: 9, lineH: 11, sans: true, units: units})
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := pdf.Measure(pdf.Sans)
-	lines := blocks[0].segs[0].lines
-	if len(lines) != 2 || lines[0].words[0] != "↗ Long" {
-		t.Fatalf("lines = %+v", lines)
-	}
-	addr := lines[1]
-	if addr.indent != m.Width(linkMark) || addr.indent+m.Width(addr.words[0]) > units {
-		t.Errorf("URL line = %+v", addr)
+	for _, typ := range []typo{
+		{ps: 9, psMono: 9, lineH: 11},
+		{ps: 9, psMono: 9, lineH: 11, sans: true, units: 30 * 500},
+	} {
+		blocks, err := compose(doc, typ)
+		if err != nil {
+			t.Fatal(err)
+		}
+		units, m := 30, pica.Mono
+		if typ.sans {
+			units, m = typ.units, pdf.Measure(pdf.Sans)
+		}
+		var words []string
+		addr := ""
+		for i, ln := range blocks[0].segs[0].lines {
+			text := ln.text + strings.Join(ln.words, " ")
+			if ln.indent+m.Width(text) > units || ln.href != "https://"+url {
+				t.Errorf("sans=%v: line %d = %+v", typ.sans, i, ln)
+			}
+			if i > 0 && typ.sans && ln.indent != m.Width(linkMark) {
+				t.Errorf("line %d starts at %d", i, ln.indent)
+			}
+			if text = strings.TrimSpace(text); strings.Contains(text, "/") {
+				addr += text
+			} else {
+				words = append(words, strings.TrimPrefix(text, linkMark))
+			}
+		}
+		if got := strings.Join(words, " "); got != title || addr != url {
+			t.Errorf("sans=%v: title %q, address %q", typ.sans, got, addr)
+		}
 	}
 }

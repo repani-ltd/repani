@@ -5,11 +5,14 @@ package pica
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"golang.org/x/text/unicode/norm"
 	"repani.com/typeset/tbl"
+	"repani.com/typeset/wrap"
 )
 
 // BlockKind classifies a Doc block.
@@ -23,7 +26,7 @@ const (
 	RuleBlk                     // horizontal rule
 	LinkBlk                     // .link reference: URL and optional title
 	QuoteBlk                    // .quote: indented prose, optional attribution
-	ItemBlk                     // .item: one bulleted list item
+	ItemBlk                     // .item: one bulleted or numbered list item
 	TermBlk                     // .term: a labelled entry, the label run in; see Label
 )
 
@@ -31,7 +34,7 @@ const (
 type Block struct {
 	Kind   BlockKind
 	Text   string   // Para/Quote/Item/Term: unwrapped prose. Heading: text. LinkBlk: the URL.
-	Label  string   // Term: the label (never empty). LinkBlk: the title ("" = none)
+	Label  string   // Term: the label (never empty). LinkBlk: the title ("" = none). Item: its number, "3." ("" = a bullet)
 	Attrib string   // Quote: attribution line ("" = none)
 	Table  *Table   // TableBlk
 	Lines  []string // Pre
@@ -56,7 +59,7 @@ type Trailer struct {
 	Width  int    // characters per line/column
 	Paper  string // "a4", "a5", or "letter"
 	Cols   int    // pdf columns per page
-	Font   string // "mono" or "sans"; proportional writers honor it
+	Font   string // "sans" or "mono"; proportional writers honor it
 	Layout string // "flow", "report" or "form"; the PDF writer honors it
 }
 
@@ -69,7 +72,7 @@ const (
 
 // defaultTrailer is the layout of a document with no trailer.
 func defaultTrailer() Trailer {
-	return Trailer{Width: 80, Paper: "a4", Cols: 1, Font: "mono", Layout: "flow"}
+	return Trailer{Width: 80, Paper: "a4", Cols: 1, Font: "sans", Layout: "flow"}
 }
 
 // Doc is a parsed document.
@@ -80,20 +83,53 @@ type Doc struct {
 	Rights  string // .rights imprint/copyright notice ("" = none)
 	Trailer Trailer
 	Blocks  []Block
+
+	dashed bool
 }
 
 // Byline renders the .by/.date header line: "by BY -- DATE" with
-// whichever parts are present, "" when neither is set. Both writers
-// use it, so the header stays identical across surfaces.
+// whichever parts are present, "" when neither is set. Every writer
+// uses it, so the header stays identical across surfaces, but for the
+// dash of a Dashed document.
 func (d *Doc) Byline() string {
+	between := " -- "
+	if d.dashed {
+		between = dash
+	}
 	switch {
 	case d.By != "" && d.Date != "":
-		return "by " + d.By + " -- " + d.Date
+		return "by " + d.By + between + d.Date
 	case d.By != "":
 		return "by " + d.By
 	default:
 		return d.Date
 	}
+}
+
+// dash is the typescript's dash, a word "--", as a printer sets it: the
+// em dash it stands for, held to the word before it so that no line
+// opens with one.
+const dash = "\u00a0— "
+
+// Dashed is d with the dashes of its prose set (dash): for a writer in
+// which a hyphen is narrower than a dash, HTML and the sans PDF. The text
+// page and a mono PDF keep what was typed, and so do table cells and
+// verbatim lines everywhere, which are data.
+func (d *Doc) Dashed() *Doc {
+	set := func(s *string) { *s = strings.ReplaceAll(*s, " -- ", dash) }
+	out := *d
+	out.dashed = true
+	set(&out.Title)
+	set(&out.By)
+	set(&out.Rights)
+	out.Blocks = slices.Clone(d.Blocks)
+	for i := range out.Blocks {
+		b := &out.Blocks[i]
+		set(&b.Text)
+		set(&b.Label)
+		set(&b.Attrib)
+	}
+	return &out
 }
 
 // Sentinel errors for Parse. ErrBadAttr covers every malformed
@@ -102,6 +138,7 @@ func (d *Doc) Byline() string {
 // third heading level), an empty block; the wrapping message names
 // the fault.
 var (
+	ErrNotUTF8           = errors.New("pica: the source is not UTF-8")
 	ErrEmptyDoc          = errors.New("pica: document has no title line")
 	ErrUnknownCommand    = errors.New("pica: unknown dot command")
 	ErrUnterminatedBlock = errors.New("pica: block without .end")
@@ -141,7 +178,7 @@ type parser struct {
 	doc      *Doc
 	para     []string // accumulating prose lines
 	blankRun bool     // a blank line precedes the next block
-	openItem bool     // the last block is an .item still filling
+	openItem bool     // the prose is the text of the last block, an .item or .term
 	attrs    map[string]bool
 }
 
@@ -150,12 +187,27 @@ type parser struct {
 // follow.
 func (p *parser) inTrail() bool { return len(p.attrs) > 0 }
 
+// sourceLines splits a source into its lines. CRLF is accepted
+// everywhere: the CR is line ending, never content, so .pre lines do
+// not keep it. A byte order mark is an editor's, not the document's,
+// and the soft hyphens and zero-width spaces that pasted text carries
+// are no characters of a page. NFC makes one rune of a letter and its
+// accent, which every width and every hyphenation pattern counts on.
+func sourceLines(src string) []string {
+	src = invisible.Replace(strings.TrimPrefix(src, "\ufeff"))
+	return strings.Split(strings.TrimRight(norm.NFC.String(src), "\n"), "\n")
+}
+
+var invisible = strings.NewReplacer("\r\n", "\n", "\u00ad", "", "\u200b", "")
+
 // Parse turns source text into a Doc.
 func Parse(src string) (*Doc, error) {
-	// CRLF sources are accepted everywhere: the CR is line ending,
-	// never content, so .pre lines do not keep it.
-	src = strings.ReplaceAll(src, "\r\n", "\n")
-	lines := strings.Split(strings.TrimRight(src, "\n"), "\n")
+	lines := sourceLines(src)
+	for i, line := range lines {
+		if !utf8.ValidString(line) {
+			return nil, fmt.Errorf("%w (line %d)", ErrNotUTF8, i+1)
+		}
+	}
 	p := &parser{
 		doc:   &Doc{Trailer: defaultTrailer()},
 		attrs: map[string]bool{},
@@ -204,42 +256,32 @@ func Parse(src string) (*Doc, error) {
 			return nil, fmt.Errorf("%w (line %d)", ErrContentAfterTrail, n)
 		}
 
-		switch {
+		switch mark, text := splitCommand(trimmed); {
 		case isRule(trimmed):
 			p.flush()
 			p.add(Block{Kind: RuleBlk})
 
-		case strings.HasPrefix(trimmed, "### "):
+		case mark == "###":
 			// Two heading levels, deliberately and permanently: a
 			// third would be silent structure rot, so it is loud.
 			return nil, fmt.Errorf("%w: \"###\" heading: headings have two levels (line %d)", ErrBadAttr, n)
 
-		case strings.HasPrefix(trimmed, "## "):
+		case mark == "#" || mark == "##":
+			if text == "" {
+				return nil, fmt.Errorf("%w: %s wants the heading's text (line %d)", ErrBadAttr, mark, n)
+			}
 			p.flush()
-			p.add(Block{Kind: HeadingBlk, Text: strings.TrimSpace(trimmed[3:]), Level: 2})
-
-		case strings.HasPrefix(trimmed, "# "):
-			p.flush()
-			p.add(Block{Kind: HeadingBlk, Text: strings.TrimSpace(trimmed[2:]), Level: 1})
+			p.add(Block{Kind: HeadingBlk, Text: text, Level: len(mark)})
 
 		default:
 			// Everything unmarked is prose -- fill mode, as in
 			// troff. Aligned or preformatted content must say .pre;
 			// the parser never infers structure from spacing. An
 			// unmarked line directly under an .item or .term
-			// continues that block's text: both fill exactly as
-			// paragraphs do, so hard-wrapped source means the same
+			// continues that block's text (flush): both fill exactly
+			// as paragraphs do, so hard-wrapped source means the same
 			// thing everywhere (a .term's text is entirely such
 			// lines; its command line holds only the label).
-			if p.openItem {
-				last := &p.doc.Blocks[len(p.doc.Blocks)-1]
-				if last.Text == "" {
-					last.Text = trimmed
-				} else {
-					last.Text += " " + trimmed
-				}
-				continue
-			}
 			if len(p.para) == 0 {
 				p.paraLine = n
 			}
@@ -247,15 +289,17 @@ func Parse(src string) (*Doc, error) {
 		}
 	}
 	p.flush()
-	// Tables are laid out against the document width, which is
-	// known only once the trailer has been read; a table that
-	// cannot fit is a document error, reported here so that Parse
-	// (and therefore pica check) rejects every document a writer
-	// would reject.
+	if err := numberItems(p.doc.Blocks); err != nil {
+		return nil, err
+	}
+	// Tables are fitted to the document width, which is known only
+	// once the trailer has been read; a table that cannot fit is a
+	// document error, reported here so that Parse (and therefore
+	// pica check) rejects every document a writer would reject.
 	for _, b := range p.doc.Blocks {
 		switch b.Kind {
 		case TableBlk:
-			if _, err := b.Table.Layout(p.doc.Trailer.Width); err != nil {
+			if _, err := b.Table.Columns(p.doc.Trailer.Width); err != nil {
 				return nil, err
 			}
 		case TermBlk:
@@ -328,8 +372,8 @@ func (p *parser) command(lines []string, i int, trimmed string) (int, error) {
 			return 0, fmt.Errorf("%w: .item wants text (line %d)", ErrBadAttr, n)
 		}
 		p.flush()
-		p.add(Block{Kind: ItemBlk, Text: rest})
-		p.openItem = true
+		p.add(Block{Kind: ItemBlk})
+		p.openItem, p.para = true, []string{rest}
 		return i, nil
 
 	case ".term":
@@ -362,7 +406,11 @@ func (p *parser) command(lines []string, i int, trimmed string) (int, error) {
 		if len(body) == 0 {
 			return next, nil // renders nothing, so it separates nothing
 		}
-		p.add(Block{Kind: PreBlk, Lines: body, Repeat: repeat})
+		pre := make([]string, len(body))
+		for k, line := range body {
+			pre[k] = expandTabs(line)
+		}
+		p.add(Block{Kind: PreBlk, Lines: pre, Repeat: repeat})
 		return next, nil
 
 	case ".fmt":
@@ -388,6 +436,15 @@ func (p *parser) command(lines []string, i int, trimmed string) (int, error) {
 		fields := strings.Fields(rest)
 		if len(fields) == 0 {
 			return 0, fmt.Errorf("%w: .link wants URL [TITLE] (line %d)", ErrBadAttr, n)
+		}
+		if scheme, _, ok := strings.Cut(fields[0], ":"); ok && !strings.ContainsAny(scheme, "/?#") {
+			// A URL a reader follows, or one relative to the page: a
+			// javascript: or data: URL is code, and a document runs none.
+			switch strings.ToLower(scheme) {
+			case "http", "https", "mailto", "tel", "geo":
+			default:
+				return 0, fmt.Errorf("%w: .link %s: want an http, https, mailto, tel or geo URL, or a relative one (line %d)", ErrBadAttr, fields[0], n)
+			}
 		}
 		p.flush()
 		p.add(Block{Kind: LinkBlk, Text: fields[0], Label: strings.Join(fields[1:], " ")})
@@ -520,14 +577,71 @@ func (p *parser) add(b Block) {
 	p.openItem = false
 }
 
-// flush closes the accumulating paragraph, if any, and ends any
-// still-filling item (a blank line or any marked line ends both).
+// flush closes the accumulating prose: the text of the open .item or
+// .term, else a paragraph (a blank line or any marked line ends both).
 func (p *parser) flush() {
-	p.openItem = false
 	if len(p.para) > 0 {
-		p.add(Block{Kind: ParaBlk, Text: strings.Join(p.para, " "), Line: p.paraLine})
+		text := strings.Join(p.para, " ")
+		if p.openItem {
+			p.doc.Blocks[len(p.doc.Blocks)-1].Text = text
+		} else {
+			p.add(Block{Kind: ParaBlk, Text: text, Line: p.paraLine})
+		}
 		p.para = nil
 	}
+	p.openItem = false
+}
+
+// numberItems moves the number an item's text opens with, "3. Drill the
+// hole", into its label, right-aligned in spaces among those of its
+// list: numbered items one after another, blank lines between them or
+// not, but for a 1 after a blank line, which begins the next list. A
+// list may begin at any number and never skips one.
+func numberItems(blocks []Block) error {
+	for i := 0; i < len(blocks); {
+		first, last := i, 0
+		for ; i < len(blocks) && blocks[i].Kind == ItemBlk; i++ {
+			b := &blocks[i]
+			n, text := itemNumber(b.Text)
+			if n < 0 || i > first && n == 1 && !b.Tight {
+				break
+			}
+			if i > first && n != last+1 {
+				return fmt.Errorf("%w: item %d follows item %d (line %d)", ErrBadAttr, n, last, b.Line)
+			}
+			b.Label, b.Text, last = strconv.Itoa(n)+".", text, n
+		}
+		for k := first; k < i; k++ {
+			blocks[k].Label = fmt.Sprintf("%*s", len(blocks[i-1].Label), blocks[k].Label)
+		}
+		if i == first {
+			i++
+		}
+	}
+	return nil
+}
+
+// itemNumber splits the number an item's text opens with -- three digits
+// at most, a full stop and a space, so that a year is a word -- from the
+// rest, or returns -1.
+func itemNumber(text string) (int, string) {
+	digits, rest, ok := strings.Cut(text, ". ")
+	if !ok || len(digits) > 3 || strings.Trim(digits, "0123456789") != "" {
+		return -1, text
+	}
+	n, err := strconv.Atoi(digits)
+	if err != nil {
+		return -1, text
+	}
+	return n, strings.TrimSpace(rest)
+}
+
+// Mark is what stands before an item's text: its number, or a bullet.
+func (b Block) Mark() string {
+	if b.Label != "" {
+		return b.Label
+	}
+	return Bullet
 }
 
 // collectUntilEnd gathers the lines after the block opener at
@@ -555,7 +669,8 @@ func collectUntilEnd(lines []string, open int, kind string) ([]string, int, erro
 func parseTableBlock(lines []string, atLine int) ([]Block, error) {
 	bad := func(err error) ([]Block, error) { return nil, fmt.Errorf("%w: %w", ErrBadAttr, err) }
 	var (
-		fs   tableFormats
+		fs   tbl.Formats
+		fm   tbl.Format
 		out  []Block
 		t    *Table
 		tAt  int
@@ -570,7 +685,7 @@ func parseTableBlock(lines []string, atLine int) ([]Block, error) {
 		if commandWord(trimmed) != ".fmt" {
 			r, err := tbl.ParseRow(line, n, 1)
 			if err == nil {
-				err = t.add(fs.cur, r)
+				err = t.add(fm, r)
 			}
 			if err != nil {
 				return bad(err)
@@ -582,8 +697,9 @@ func parseTableBlock(lines []string, atLine int) ([]Block, error) {
 		if at := strings.LastIndex(line, rest); rest != "" && at >= 0 {
 			col = utf8.RuneCountInString(line[:at]) + 1
 		}
-		full, err := fs.apply(rest, n, col)
-		if err != nil {
+		var full bool
+		var err error
+		if fm, full, err = fs.Apply(rest, n, col); err != nil {
 			return bad(err)
 		}
 		if full {
@@ -600,6 +716,27 @@ func parseTableBlock(lines []string, atLine int) ([]Block, error) {
 	return out, nil
 }
 
+// expandTabs sets each tab of a verbatim line as spaces to the next
+// stop of eight, where a terminal shows it: no page has a tab.
+func expandTabs(line string) string {
+	if !strings.Contains(line, "\t") {
+		return line
+	}
+	var b strings.Builder
+	col := 0
+	for _, r := range line {
+		if r == '\t' {
+			n := 8 - col%8
+			b.WriteString(strings.Repeat(" ", n))
+			col += n
+			continue
+		}
+		b.WriteRune(r)
+		col++
+	}
+	return b.String()
+}
+
 // commandWord returns the dot command word of a trimmed line
 // ("" when the line is not a command). The word ends at the first
 // space or tab.
@@ -612,9 +749,9 @@ func commandWord(trimmed string) string {
 }
 
 // splitCommand splits a trimmed command line into its word and
-// the rest, on any run of spaces or tabs.
+// the rest, at the spaces words are split at.
 func splitCommand(trimmed string) (word, rest string) {
-	i := strings.IndexAny(trimmed, " \t")
+	i := strings.IndexFunc(trimmed, wrap.IsBreakingSpace)
 	if i < 0 {
 		return trimmed, ""
 	}

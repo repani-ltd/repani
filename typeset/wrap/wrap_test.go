@@ -296,9 +296,10 @@ func TestGaps(t *testing.T) {
 		last  bool
 		want  []int
 	}{
-		{"aa bb cc", 14, false, []int{4, 4}},       // slack 6 over 2 gaps, on their 1 each
+		{"aa bb cc", 12, false, []int{3, 3}},       // slack 4 over 2 gaps, on their 1 each
+		{"aa bb cc", 13, false, []int{1, 1}},       // past three spaces: set short, not gaping
 		{"aa bb cc dd", 15, false, []int{3, 2, 2}}, // slack 4: the leftmost gap takes the odd one
-		{"aa bb cc", 14, true, []int{1, 1}},        // the last line sets natural
+		{"aa bb cc", 12, true, []int{1, 1}},        // the last line sets natural
 		{"ab cd ef", 8, false, []int{1, 1}},        // already at its measure
 		{"hello", 10, false, nil},                  // no gaps
 	} {
@@ -449,7 +450,7 @@ func TestTryHyphenAtJustify_HangExtendsTarget(t *testing.T) {
 	// width+shrink = 108, so only the hang (target 112, window 115)
 	// admits the break.
 	m := wideMeasurer{}
-	w := word{text: "abcdef", width: 60, points: []int{3}, prefix: []int{40}}
+	w := word{text: "abcdef", width: 60, points: []int{3}, prefix: []prefix{{40, true}}}
 	if _, _, ok := justified(m).hyphen(w, 60, 105, 2, 0); !ok {
 		t.Errorf("hyphen break rejected at width 105: hang should extend the target")
 	}
@@ -594,7 +595,7 @@ func TestSuffixKeepsTheWordsPoints(t *testing.T) {
 	// A word is hyphenated once: after a break, its suffix breaks at
 	// the word's own points, shifted, not at a fresh hyphenation of
 	// the suffix -- and never two runes or fewer from its start.
-	w := newWord("responsibility", Mono, hyphen.Default, 40)
+	w := words(Tokens("responsibility", Mono), hyphen.Default, 10, 20, Mono)[0]
 	s := w.from(w.points[0])
 	var want []int
 	for _, p := range w.points[1:] {

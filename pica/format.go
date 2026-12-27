@@ -37,13 +37,14 @@ func Format(src string) (string, error) {
 	if _, err := Parse(src); err != nil {
 		return src, err
 	}
-	lines := strings.Split(strings.TrimRight(strings.ReplaceAll(src, "\r\n", "\n"), "\n"), "\n")
+	lines := sourceLines(src)
 	f := &formatter{}
 	title := false
 	for i := 0; i < len(lines); i++ {
 		line := strings.TrimRight(lines[i], " \t")
 		trimmed := strings.TrimSpace(line)
 		word := commandWord(trimmed)
+		mark, _ := splitCommand(trimmed)
 		switch {
 		case trimmed == "":
 			f.flush()
@@ -91,7 +92,7 @@ func Format(src string) (string, error) {
 			f.first = ".item "
 			f.words = wrap.Fields(rest)
 
-		case word != "" || isRule(trimmed) || strings.HasPrefix(trimmed, "# ") || strings.HasPrefix(trimmed, "## "):
+		case word != "" || isRule(trimmed) || mark == "#" || mark == "##":
 			// Every other command, a rule, a heading: a line of its
 			// own that ends any run (a .term's text is the run of
 			// unmarked lines after it).
