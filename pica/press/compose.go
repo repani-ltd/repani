@@ -225,11 +225,11 @@ func (b fblock) height() int {
 }
 
 // compose renders the document's blocks into flow blocks at the
-// document width. This is where writer identity applies: justified
-// paragraphs, bold headings without their marker, gray links.
-// Proportional (sans) documents compose prose as measured word
-// lines; verbatim blocks and tables keep monospace layout in both
-// modes.
+// document width. This is where writer identity applies: bold
+// headings without their marker, gray links. Proportional (sans)
+// documents compose prose as measured word lines, justified; a
+// monospace one takes the text page's, ragged. Verbatim blocks and
+// tables keep monospace layout in both modes.
 func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 	width := doc.Trailer.Width
 	var out []fblock
@@ -502,12 +502,12 @@ func composeTerm(blk pica.Block, t typo, width int) fblock {
 	return fb
 }
 
-// monoBlock composes a prose block in monospace: justified, in the
-// geometry the text page shares (pica.LayProse) -- a term's label,
-// on its own line or run in, set in the bold face (sline.lead), a
-// quote's attribution after.
+// monoBlock composes a prose block in monospace: the text page's lines
+// (pica.LayProse), ragged, for a grid of whole cells has no even gaps
+// to justify with -- a term's label, on its own line or run in, set in
+// the bold face (sline.lead), a quote's attribution after.
 func monoBlock(blk pica.Block, width int) []seg {
-	lp := pica.LayProse(blk, width, pica.JustifyText)
+	lp := pica.LayProse(blk, width)
 	var segs []seg
 	for _, ln := range lp.Head {
 		segs = append(segs, seg{lines: []sline{{text: ln, lead: ln}}})

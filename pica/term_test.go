@@ -104,15 +104,6 @@ func TestTermRunInWrap(t *testing.T) {
 			t.Errorf("line %d width %d > 30", i+2, ln.Width)
 		}
 	}
-	just := JustifyText(para, 10, 30)
-	if utf8.RuneCountInString(just[0]) != 10 {
-		t.Errorf("justified first line %q not flushed to 10", just[0])
-	}
-	for i, ln := range just[1 : len(just)-1] {
-		if utf8.RuneCountInString(ln) != 30 {
-			t.Errorf("justified line %d %q not flushed to 30", i+2, ln)
-		}
-	}
 }
 
 func TestTermHTML(t *testing.T) {

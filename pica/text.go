@@ -9,8 +9,6 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
-
-	"repani.com/typeset/wrap"
 )
 
 // Text renders the document at its own Layout.Width: the title
@@ -63,7 +61,7 @@ func renderBlock(b Block, width int) []string {
 		return lines
 
 	case ParaBlk, QuoteBlk, ItemBlk, TermBlk:
-		lp := LayProse(b, width, wrapText)
+		lp := LayProse(b, width)
 		out := slices.Clone(lp.Head)
 		for i, ln := range lp.Lines {
 			out = append(out, lp.Prefix[i]+ln)
@@ -91,16 +89,6 @@ func renderBlock(b Block, width int) []string {
 	default:
 		panic(fmt.Sprintf("pica: unknown block kind %d", b.Kind))
 	}
-}
-
-// foldText sets a line that is no paragraph -- a title, a heading, a
-// label -- on width: as it was typed when it fits, else turned over
-// between words, with no hyphen.
-func foldText(s string, width int) []string {
-	if utf8.RuneCountInString(s) <= width {
-		return []string{s}
-	}
-	return wrap.Flatten(wrap.Ragged(s, width, Mono))
 }
 
 // Turn ends a piece of a verbatim line that goes on beneath it. Every
@@ -149,19 +137,17 @@ type ProseLayout struct {
 	Tail   []string
 }
 
-// LayProse sets a Para, Quote, Item or Term at width, its text broken
-// by set -- the first line on the measure first, the rest on width --
-// in the geometry every writer shares, so the text page and the mono
-// PDF differ only in how set breaks: a quote is inset QuoteIndent on
-// both sides; an item's first line opens with Bullet and a space,
-// its turnovers hang ItemIndent; a term's label runs in, TermGap
-// before the text and its turnovers hanging ItemIndent, unless it
-// leaves too little of the line (termRunIn), when it stands alone
-// and every text line hangs.
-func LayProse(b Block, width int, set func(para string, first, width int) []string) ProseLayout {
+// LayProse sets a Para, Quote, Item or Term at width, ragged, as the
+// text page and the mono PDF both print it, cell for cell: a quote is
+// inset QuoteIndent on both sides; an item's first line opens with
+// Bullet and a space, its turnovers hang ItemIndent; a term's label
+// runs in, TermGap before the text and its turnovers hanging
+// ItemIndent, unless it leaves too little of the line (termRunIn),
+// when it stands alone and every text line hangs.
+func LayProse(b Block, width int) ProseLayout {
 	var lp ProseLayout
 	fill := func(first, rest string, measure0, measure int) {
-		lp.Lines = set(b.Text, measure0, measure)
+		lp.Lines = wrapText(b.Text, measure0, measure)
 		lp.Prefix = make([]string, len(lp.Lines))
 		for i := range lp.Prefix {
 			lp.Prefix[i] = rest

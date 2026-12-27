@@ -21,23 +21,24 @@ line breaker, and long enough
 to show that the stress does
 not tear the cloth.
 
-Everything you are reading came
-from one plain text file. The
-prose is unmarked, the structure
-is a handful of dot commands,
-and the geometry is declared in
-three lines at the tail of the
-source. Even the dateline under
-the masthead is two commands,
-.by and .date, and beside
-them in the source sits a .rem
-comment that has never appeared
-on any page. The same file
-produces the same PDF, byte for
-byte, every time it is rendered.
-Nothing on this page was nudged
-by hand, and nothing could be:
-there is no markup for nudging.
+Everything you are reading
+came from one plain text file.
+The prose is unmarked, the
+structure is a handful of dot
+commands, and the geometry is
+declared in three lines at the
+tail of the source. Even the
+dateline under the masthead is
+two commands, .by and .date,
+and beside them in the source
+sits a .rem comment that has
+never appeared on any page.
+The same file produces the same
+PDF, byte for byte, every time
+it is rendered. Nothing on this
+page was nudged by hand, and
+nothing could be: there is no
+markup for nudging.
 
 # The line, measured
 

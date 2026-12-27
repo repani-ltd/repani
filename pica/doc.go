@@ -145,18 +145,18 @@ longer than its line turns over between words, with no hyphen, and
 only the footer, which has one line, sets smaller. A consumer that
 wants the data rather than a rendering walks Doc.Blocks directly.
 Line breaks are deterministic in every writer, and a text page and a
-mono PDF column share one grid: verbatim blocks, tables and rules
-are the same cells on both. Prose is not: the text page sets it
-ragged and the mono PDF justified, so their breaks differ. Two
-things trade more of the grid away: .font sans trades it for
-proportional prose (line breaks measured, not counted), and the PDF
-writers' size roles trade it for hierarchy and density (a heading
-occupies a taller slot at a larger scale; a table note row sets
-small on half the leading, where the text page renders it as an
-ordinary full-size row; a tight item run in which any item turns
-over gains half-line gaps between items, where the text page stays
-tight). Structural commands (.fmt, .pre, .end) and the layout
-trailer never appear in any output.
+mono PDF column share one grid: prose, set ragged, verbatim blocks,
+tables and rules are the same cells on both. Because the text page
+is markup, no line of its prose but a paragraph's first begins as a
+dot command, a heading or a rule would. Two things trade more of the
+grid away: .font sans trades it for proportional prose (line breaks
+measured, not counted), and the PDF writers' size roles trade it for
+hierarchy and density (a heading occupies a taller slot at a larger
+scale; a table note row sets small on half the leading, where the
+text page renders it as an ordinary full-size row; a tight item run
+in which any item turns over gains half-line gaps between items,
+where the text page stays tight). Structural commands (.fmt, .pre,
+.end) and the layout trailer never appear in any output.
 
 # Emphasis
 
@@ -357,31 +357,29 @@ Paragraph filling is Knuth-Plass optimal line breaking with
 Knuth-Liang hyphenation (embedded TeX patterns for English and
 Greek). Justification uses a gap-aware cost model that prefers
 hyphenation over wide inter-word gaps. All widths flow through a
-Measurer: the monospace measurer counts one unit per rune and
-distributes slack as whole spaces; proportional writers supply
-font-metric measurers (thousandths of an em) and spread slack
-continuously across the gaps. Under a proportional measurer,
-justified gaps may also shrink up to a third of a space (the hang
-and the shrink allowance are both zero on the monospace grid), and a
-line-final hyphen hangs 70% of its width into the right margin so
-the flush edge stays optically straight. A line whose gaps would
-open past three spaces sets short, at natural spacing. A word wider
-than the measure is hyphenated at the last point that fits, and
-where none fits it is cut at the measure, with no hyphen: every line
-fits, but a single character wider than the measure. Two letters at
-the least stay before a hyphen and three follow it (two in Greek).
-An explicit hyphen in a compound is a break point after the hyphen
-(after the last of a run), never before it, and never leaving fewer
-than two letters on either side. Only words are hyphenated. A path,
-an address, an identifier or anything else with a digit, a mark or
-an inner capital in it is a name: a hyphen added inside it would
-read as its own, so it breaks after a separator of its own (/ _ - :
-= & and their like) or before a full stop, with nothing added, and
+Measurer: the monospace measurer counts one unit per rune, and its
+prose sets ragged, for whole spaces are no way to justify;
+proportional writers supply font-metric measurers (thousandths of an
+em) and spread slack continuously across the gaps. Justified gaps
+may also shrink up to a third of a space, and a line-final hyphen
+hangs 70% of its width into the right margin so the flush edge stays
+optically straight. A line whose gaps would open past three spaces
+sets short, at natural spacing. A word wider than the measure is
+hyphenated at the last point that fits, and where none fits it is
+cut at the measure, with no hyphen: every line fits, but a single
+character wider than the measure. Two letters at the least stay
+before a hyphen and three follow it (two in Greek). An explicit
+hyphen in a compound is a break point after the hyphen (after the
+last of a run), never before it, and never leaving fewer than two
+letters on either side. Only words are hyphenated. A path, an
+address, an identifier or anything else with a digit, a mark or an
+inner capital in it is a name: a hyphen added inside it would read
+as its own, so it breaks after a separator of its own (/ _ - : = &
+and their like) or before a full stop, with nothing added, and
 otherwise stays whole. Words break at spaces; a no-break space
 (U+00A0, also U+2007 and U+202F) is not a break point, so "Open sig"
 stays on one line. WrapLines (ragged) and JustifyLines (justified,
-emphasis-aware) are the measured primitives; JustifyText is the
-monospace paragraph flushed to its measure. Each takes the first
+emphasis-aware) are the measured primitives. Each takes the first
 line's measure apart, for a run-in .term label; all document
 structure goes through Parse. Every primitive hyphenates with every
 embedded pattern set.
