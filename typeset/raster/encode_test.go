@@ -155,9 +155,9 @@ func TestDecodeErrors(t *testing.T) {
 		want string
 	}{
 		{"count truncated", []byte{0xFF}, "truncated"},
-		{"no segments", []byte{0, 0, 0}, "0 segments"},
-		{"segment ends before it starts", []byte{0, 0, 2, 5, 0, 0, 0, 5, 0, 0, 0}, "ends at column 5 after starting at 5"},
-		{"segments short of the row", append([]byte{0, 0, 1, 39, 0, 0, 0}, pad("")[:39]...), "end at column 39"},
+		{"no segments", append([]byte{0, 0, 0}, pad("")...), "no segments"},
+		{"segment ends before it starts", append([]byte{0, 0, 2, 5, 0, 0, 0, 5, 0, 0, 0}, pad("")...), "columns 5 to 5"},
+		{"segments short of the row", append([]byte{0, 0, 1, 39, 0, 0, 0}, pad("")...), "end at column 39"},
 		{"header truncated", good[:3], "truncated"},
 		{"target truncated", good[:6], "truncated"},
 		{"text truncated", good[:len(good)-1], "truncated"},
