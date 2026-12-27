@@ -5,9 +5,6 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"golang.org/x/text/unicode/norm"
-	"golang.org/x/text/width"
 )
 
 // Width is the number of columns in every row.
@@ -25,6 +22,8 @@ const MaxTarget = 255
 
 // Color is an index into the palette of eight. Default is the
 // theme's text colour as a foreground and its page as a background.
+// A row may hold a value outside the palette, for a later one to
+// give a meaning; a renderer draws what Drawn returns.
 type Color uint8
 
 const (
@@ -50,6 +49,12 @@ func (c Color) String() string {
 	return fmt.Sprintf("Color(%d)", uint8(c))
 }
 
+// Drawn returns the colour a renderer draws for c: its low three bits,
+// which are c itself within the palette. The bits above are for styles
+// to come, so a later bold red is still red here. It is safe as an
+// index into a theme's eight, where c is not.
+func (c Color) Drawn() Color { return c % numColors }
+
 // Segment is a stretch of a row, columns Start to End (exclusive), in
 // one foreground and one background, and a link to Target unless
 // Target is "". Text is its End - Start code points. A link is
@@ -71,12 +76,13 @@ func (s Segment) IsLink() bool { return s.Target != "" }
 type Role uint8
 
 const (
-	None   Role = iota
-	Header      // the labels of the rows below
-	Total       // a row that sums the rows above
+	None    Role = iota
+	Header       // the labels of the rows below, to the next Header or Heading
+	Total        // a row that sums the rows above
+	Heading      // the title of a section, the rows to the next Heading
 )
 
-var roleNames = [...]string{"none", "header", "total"}
+var roleNames = [...]string{"none", "header", "total", "heading"}
 
 func (r Role) String() string {
 	if int(r) < len(roleNames) {
@@ -120,6 +126,26 @@ func (r Row) IsBlank() bool {
 	return r.Role == None && len(r.Segments) == 1 && r.Segments[0] == blank
 }
 
+// Tap returns the link a tap on column col reaches: the one there,
+// or, on a row with a single link, that one wherever the tap lands,
+// a link of three columns being narrower than a thumb.
+func (r Row) Tap(col int) (link Segment, ok bool) {
+	links := 0
+	for _, s := range r.Segments {
+		if !s.IsLink() {
+			continue
+		}
+		if s.Start <= col && col < s.End {
+			return s, true
+		}
+		link, links = s, links+1
+	}
+	if links != 1 {
+		return Segment{}, false
+	}
+	return link, true
+}
+
 // Text returns the row's Width code points.
 func (r Row) Text() string {
 	var b strings.Builder
@@ -141,7 +167,10 @@ func (c Count) Check() error {
 // segments cover the row in order; a segment with no visible glyph
 // is in the default foreground; two plain segments that meet on one
 // background differ in foreground, each holds a glyph, and the later
-// starts on one; two links that meet differ in target.
+// starts on one; two links that meet differ in target. Of the text it
+// asks only what needs no Unicode table: forty code points of UTF-8,
+// no control character among them. That each takes one column, in NFC,
+// is for Columns and a Draft to see to, where the text is written.
 func (r Row) Check() error {
 	if r.Index < 0 || r.Index > MaxRow {
 		return fmt.Errorf("raster: row %d outside 0 to %d", r.Index, MaxRow)
@@ -156,7 +185,7 @@ func (r Row) check() error {
 	if len(r.Segments) == 0 {
 		return fmt.Errorf("no segments")
 	}
-	col, size := 0, 0
+	col := 0
 	for i, s := range r.Segments {
 		if s.Start != col || s.End <= s.Start || s.End > Width {
 			return fmt.Errorf("segment %d: columns %d to %d do not continue from %d within the row", i, s.Start, s.End, col)
@@ -167,12 +196,6 @@ func (r Row) check() error {
 		}
 		if n != s.End-s.Start {
 			return fmt.Errorf("segment %d: %d code points of text for %d columns", i, n, s.End-s.Start)
-		}
-		if err := checkColor(s.FG); err != nil {
-			return fmt.Errorf("segment %d: foreground: %w", i, err)
-		}
-		if err := checkColor(s.BG); err != nil {
-			return fmt.Errorf("segment %d: background: %w", i, err)
 		}
 		if s.IsLink() {
 			if _, err := CheckTarget(s.Target); err != nil {
@@ -187,15 +210,10 @@ func (r Row) check() error {
 				return fmt.Errorf("segment %d: %w", i, err)
 			}
 		}
-		col, size = s.End, size+len(s.Text)
+		col = s.End
 	}
 	if col != Width {
 		return fmt.Errorf("segments end at column %d, not %d", col, Width)
-	}
-	// NFC composes across segments, so the text is checked whole; forty
-	// code points in forty bytes are ASCII, which is in NFC.
-	if size > Width && !norm.NFC.IsNormalString(r.Text()) {
-		return fmt.Errorf("text not in NFC")
 	}
 	return nil
 }
@@ -227,16 +245,9 @@ func hasGlyph(s string) bool {
 	return strings.TrimLeft(s, " ") != ""
 }
 
-func checkColor(c Color) error {
-	if c >= numColors {
-		return fmt.Errorf("colour %d is reserved", uint8(c))
-	}
-	return nil
-}
-
 // checkText returns the number of code points in s if each is valid
-// UTF-8 taking one column; on an error, the number before the one at
-// fault.
+// UTF-8 and not a control character, a set Unicode has fixed for
+// good; on an error, the number before the one at fault.
 func checkText(s string) (n int, err error) {
 	for i, c := range s {
 		if c == utf8.RuneError {
@@ -244,8 +255,8 @@ func checkText(s string) (n int, err error) {
 				return n, fmt.Errorf("invalid UTF-8")
 			}
 		}
-		if err := checkColumn(c); err != nil {
-			return n, err
+		if unicode.IsControl(c) {
+			return n, fmt.Errorf("control character %U", c)
 		}
 		n++
 	}
@@ -263,27 +274,6 @@ func setText(segs []Segment, text string) {
 		}
 		segs[i].Text, text = text[:n], text[n:]
 	}
-}
-
-// checkColumn reports whether c takes exactly one column: no controls,
-// no combining or zero-width code points, no line or paragraph
-// separators, nothing East Asian wide or fullwidth.
-func checkColumn(c rune) error {
-	switch {
-	case ' ' <= c && c <= '~', 0x370 <= c && c <= 0x3FF, 0x2500 <= c && c <= 0x259F:
-		return nil // ASCII, Greek, boxes and blocks: most of any row, no table
-	case unicode.IsControl(c):
-		return fmt.Errorf("control character %U", c)
-	case unicode.In(c, unicode.Mn, unicode.Me, unicode.Cf):
-		return fmt.Errorf("combining or zero-width code point %U", c)
-	case c == '\u2028' || c == '\u2029':
-		return fmt.Errorf("line or paragraph separator %U", c)
-	}
-	switch width.LookupRune(c).Kind() {
-	case width.EastAsianWide, width.EastAsianFullwidth:
-		return fmt.Errorf("wide code point %U", c)
-	}
-	return nil
 }
 
 // CheckTarget reports whether t is a link target: 1 to MaxTarget

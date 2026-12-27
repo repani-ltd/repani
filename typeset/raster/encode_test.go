@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -111,15 +112,7 @@ func TestRowCheck(t *testing.T) {
 		{"gap", Row{Segments: []Segment{{Start: 1, End: 40, Text: pad("")[1:]}}}, "do not continue"},
 		{"text for other columns", Row{Segments: []Segment{{End: 40, Text: "abc"}}}, "3 code points of text for 40"},
 		{"control", mk(0, Segment{Text: pad("a\tb")}), "control"},
-		{"combining", mk(0, Segment{Text: pad("é")}), "combining"},
-		{"variation selector", mk(0, Segment{Text: pad("☀️")}), "combining"},
-		{"zero-width joiner", mk(0, Segment{Text: pad("a‍b")}), "zero-width"},
-		{"wide", mk(0, Segment{Text: pad("東京")}), "wide"},
-		{"emoji", mk(0, Segment{Text: pad("🚌")}), "wide"},
-		{"not NFC", mk(0, Segment{Text: pad("Å")}), "NFC"}, // ANGSTROM SIGN, NFC Å
 		{"invalid UTF-8", mk(0, Segment{Text: pad("a\xffb")}), "invalid UTF-8"},
-		{"reserved fg", mk(0, Segment{Text: pad("a"), FG: 8}), "reserved"},
-		{"reserved bg", mk(0, Segment{Text: pad("a"), BG: 9}), "reserved"},
 		{"spaces in a colour", mk(0, Segment{Text: pad(""), FG: Red}), "foreground must be default"},
 		{"same colours twice", mk(0, Segment{Text: "abc"}, Segment{Text: "def"}, rest(34)), "same colours"},
 		{"foreground change on a space", mk(0, Segment{Text: "abc ", FG: Red}, Segment{Text: "  def", FG: Green}, rest(31)), "starts on a space"},
@@ -144,6 +137,22 @@ func TestRowCheck(t *testing.T) {
 	}
 	if err := Count(256).Check(); err == nil {
 		t.Error("Count(256) passed")
+	}
+}
+
+// No Unicode table decides a row: every code point but a control
+// character passes its check, those a Draft refuses included, so a
+// page reads the same whatever version its decoder was built with.
+func TestCheckNeedsNoTable(t *testing.T) {
+	rest := pad("")[1:]
+	for c := range rune(unicode.MaxRune + 1) {
+		if !utf8.ValidRune(c) {
+			continue
+		}
+		err := mk(0, Segment{Text: string(c) + rest}).Check()
+		if control := c < ' ' || '\x7f' <= c && c < '\u00a0'; control != (err != nil) {
+			t.Fatalf("%U in a row: %v", c, err)
+		}
 	}
 }
 
@@ -198,8 +207,25 @@ func TestRoles(t *testing.T) {
 	if unknown.IsBlank() {
 		t.Error("a row with a role is blank")
 	}
-	if Header.String() != "header" || Role(9).String() != "Role(9)" {
+	if Header.String() != "header" || Heading.String() != "heading" || Role(9).String() != "Role(9)" {
 		t.Error("role names")
+	}
+}
+
+// A colour outside the palette travels as a role outside the registry
+// does: the bytes keep it, and a renderer draws its low three bits.
+func TestUnknownColours(t *testing.T) {
+	r := mk(0, Segment{Text: "Gate closed", FG: 9}, Segment{Text: pad("")[:29], BG: 255})
+	b, err := Append(nil, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Decode(b)
+	if err != nil || !reflect.DeepEqual(got, []Record{r}) {
+		t.Fatalf("decoded %v, %v", got, err)
+	}
+	if White.Drawn() != White || Color(8).Drawn() != Default || Color(9).Drawn() != Red || Color(255).Drawn() != White {
+		t.Error("the colour drawn")
 	}
 }
 
@@ -211,8 +237,8 @@ func TestPositions(t *testing.T) {
 	if want := "record at byte 60: truncated at byte 65"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("Decode = %v, want %q", err, want)
 	}
-	r := mk(0, Segment{Text: "ab", FG: Red}, Segment{Text: "c東" + strings.Repeat(" ", 36), FG: Green})
-	if want := "segment 1: text: column 3: wide"; r.Check() == nil || !strings.Contains(r.Check().Error(), want) {
+	r := mk(0, Segment{Text: "ab", FG: Red}, Segment{Text: "c\t" + strings.Repeat(" ", 36), FG: Green})
+	if want := "segment 1: text: column 3: control"; r.Check() == nil || !strings.Contains(r.Check().Error(), want) {
 		t.Errorf("Check = %v, want %q", r.Check(), want)
 	}
 }

@@ -2,9 +2,11 @@ package raster
 
 import (
 	"fmt"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
+	"golang.org/x/text/width"
 )
 
 // Draft is a row being written: a producer puts text at columns, in
@@ -12,6 +14,11 @@ import (
 // record, so that no producer computes segments or counts link
 // columns. A Draft is not part of the format; it holds a glyph,
 // colours and a target per column only until Row.
+//
+// It is also where the text rule is kept, the one rule that needs
+// Unicode's tables: every code point one column wide, in NFC. The
+// tables change between Unicode versions, so a decoder does not ask
+// again and a row reads the same everywhere.
 type Draft struct {
 	columns [Width]column
 }
@@ -36,7 +43,43 @@ func NewDraft(bg Color) *Draft {
 // point, or, if a code point does not take exactly one, an error and
 // the columns before it.
 func Columns(s string) (int, error) {
-	return checkText(norm.NFC.String(s))
+	_, n, err := measure(s)
+	return n, err
+}
+
+// measure returns s in NFC and the columns it takes.
+func measure(s string) (text string, n int, err error) {
+	text = norm.NFC.String(s)
+	if n, err = checkText(text); err != nil {
+		return text, n, err
+	}
+	n = 0
+	for _, c := range text {
+		if err := checkColumn(c); err != nil {
+			return text, n, err
+		}
+		n++
+	}
+	return text, n, nil
+}
+
+// checkColumn reports whether c, no control character, takes exactly
+// one column: no combining or zero-width code points, no line or
+// paragraph separators, nothing East Asian wide or fullwidth.
+func checkColumn(c rune) error {
+	switch {
+	case ' ' <= c && c <= '~', 0x370 <= c && c <= 0x3FF, 0x2500 <= c && c <= 0x259F:
+		return nil // ASCII, Greek, boxes and blocks: most of any row, no table
+	case unicode.In(c, unicode.Mn, unicode.Me, unicode.Cf):
+		return fmt.Errorf("combining or zero-width code point %U", c)
+	case c == '\u2028' || c == '\u2029':
+		return fmt.Errorf("line or paragraph separator %U", c)
+	}
+	switch width.LookupRune(c).Kind() {
+	case width.EastAsianWide, width.EastAsianFullwidth:
+		return fmt.Errorf("wide code point %U", c)
+	}
+	return nil
 }
 
 // Put writes s in NFC from column col in foreground fg on background
@@ -44,8 +87,7 @@ func Columns(s string) (int, error) {
 // it. Text that would run past the row, or a code point that does
 // not take one column, is an error and writes nothing.
 func (d *Draft) Put(col int, s string, fg, bg Color, target string) (int, error) {
-	text := norm.NFC.String(s)
-	n, err := checkText(text)
+	text, n, err := measure(s)
 	if err != nil {
 		return col, fmt.Errorf("raster: put %q: %w", s, err)
 	}
@@ -63,7 +105,8 @@ func (d *Draft) Put(col int, s string, fg, bg Color, target string) (int, error)
 // background or target starts a segment at its column; a change of
 // foreground starts one at the glyph that shows it, the spaces
 // before it staying with the glyphs before them. A link whose glyphs
-// are in more than one foreground is an error.
+// are in more than one foreground is an error, and so are a colour
+// outside the palette and text that composes across two Puts.
 func (d *Draft) Row(index int) (Row, error) {
 	var (
 		segs []Segment
@@ -91,7 +134,16 @@ func (d *Draft) Row(index int) (Row, error) {
 		segs[i].End = col + 1
 		text = utf8.AppendRune(text, c.glyph)
 	}
-	setText(segs, string(text))
+	for _, s := range segs {
+		if max(s.FG, s.BG) >= numColors {
+			return Row{}, fmt.Errorf("raster: row %d: column %d: %s on %s is outside the palette", index, s.Start, s.FG, s.BG)
+		}
+	}
+	whole := string(text)
+	if !norm.NFC.IsNormalString(whole) {
+		return Row{}, fmt.Errorf("raster: row %d: text not in NFC", index)
+	}
+	setText(segs, whole)
 	r := Row{Index: index, Segments: segs}
 	return r, r.Check()
 }

@@ -80,6 +80,11 @@ func TestPut(t *testing.T) {
 		{38, "abc", "past the row"},
 		{-1, "a", "past the row"},
 		{0, "東京", "wide"},
+		{0, "🚌", "wide"},
+		{0, "x\u0301", "combining"}, // no code point is x with an acute
+		{0, "☀\ufe0f", "combining"},
+		{0, "a\u200db", "zero-width"},
+		{0, "a\u2028b", "separator"},
 		{0, "a\tb", "control"},
 		{0, "a\xffb", "invalid UTF-8"},
 	} {
@@ -92,6 +97,51 @@ func TestPut(t *testing.T) {
 	}
 	if n, err := Columns("ΓΕΩΡΓΙΟΥ ─┼█"); n != 12 || err != nil {
 		t.Errorf("Columns = %d, %v; want 12", n, err)
+	}
+	if n, err := Columns("bus 🚌"); n != 4 || err == nil {
+		t.Errorf("Columns = %d, %v; want an error after 4", n, err)
+	}
+}
+
+// One letter, however it was typed, is one code point in the row.
+func TestPutNFC(t *testing.T) {
+	for in, want := range map[string]string{
+		"\u03b1\u0301": "\u03ac", // alpha and a combining accent
+		"\u1f71":       "\u03ac", // alpha with oxia, the lookalike of tonos
+		"\u212b":       "\u00c5", // the angstrom sign
+	} {
+		d := NewDraft(Default)
+		put(t, d, 0, in, Default, Default, "")
+		r, err := d.Row(0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Text() != pad(want) {
+			t.Errorf("%+q became %+q, want %+q", in, strings.TrimSpace(r.Text()), want)
+		}
+	}
+}
+
+// What a row's own check leaves to its producer, a Draft refuses.
+func TestDraftRefuses(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		d    *Draft
+		puts []string
+		fg   Color
+		want string
+	}{
+		{"foreground", NewDraft(Default), []string{"a"}, 8, "Color(8) on default is outside the palette"},
+		{"background", NewDraft(9), nil, Default, "default on Color(9) is outside the palette"},
+		{"composing across puts", NewDraft(Default), []string{"\u09c7", "\u09be"}, Default, "not in NFC"},
+	} {
+		col := 0
+		for _, s := range tc.puts {
+			col = put(t, tc.d, col, s, tc.fg, Default, "")
+		}
+		if _, err := tc.d.Row(0); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: Row = %v, want an error containing %q", tc.name, err, tc.want)
+		}
 	}
 }
 

@@ -1,5 +1,5 @@
 RASTER -- WHAT IS DECIDED AND WHAT IS NOT
-.date 2026-10-04
+.date 2026-12-27
 .by Pavlos Christoforou
 .rights All rights reserved © repani.com
 .rem The register of why RASTER.t is what it is, and what is open. RASTER.t is
@@ -56,9 +56,35 @@ counts columns. Emoji and CJK are out; Greek, accented Latin, box drawing,
 blocks, arrows and symbols such as ° µ € ● are in. The line and paragraph
 separators are out though not controls, since they break a line. Text with no
 length field: forty code points end the record.
+.item THE TEXT RULE IS THE PRODUCER'S, settled 2026-12-27. Until then a decoder
+applied it too, and with it Unicode's tables, which move: U+2630 and 359 other
+code points are one column in Unicode 15 and wide in 17, and `golang.org/x/text`
+takes its tables by the Go release, so a page that decoded in a Go 1.26 build
+failed in a Go 1.27 one. A row is now valid by its bytes alone. NFC is stable,
+but checking it put a table in every receiver against a fault that shifts
+nothing, since the grid clips each code point to its column; and a browser has
+no width table to lend a JavaScript renderer. The cost: a foreign producer that
+breaks the rule shows as a wrong glyph and not as an error, which on a
+broadcast, where no receiver can answer a sender, is the better failure. Put and
+Columns keep the rule. Append leaves it out as Decode does, or what decodes
+would not always re-encode.
 .item COLOUR is a palette of eight, 0 the theme's default, so a theme decides
 every colour and a dark or light screen needs no second page. The foreground
-changes within a row on six of the nine mock boards.
+changes within a row on six of the nine mock boards. One page for both screens
+holds only if a theme keeps three colours to an index, stated 2026-12-27: as
+text on the page, as text on a coloured ground, and as that ground. The samples
+have both pairs that force it. The title bar is white on blue, and white on a
+light page has no contrast; the alert band is yellow on red, and a yellow dark
+enough for a light page sinks into the red.
+.item A COLOUR A RENDERER DOES NOT KNOW is kept in the bytes, as a role is, and
+drawn as its low three bits, settled 2026-12-27. It was invalid before, so the
+first page to use a later colour would have failed in every renderer already
+shipped. Drawing the default instead was weighed and rejected: it would leave
+room for a ninth colour, but the one extension worked out is bold as bit 3, and
+a warning in bold red must stay red where bold is not known. The price is that 8
+to 255 can carry styles and never colours. A Draft refuses one, so no producer
+writes it by mistake, and a renderer looks its theme up by Drawn, never by the
+byte.
 .item A SEGMENT replaced, on 2026-10-04, three separate things -- foreground
 runs, link spans, and one background per row -- each a list or a field with its
 own rule, whose product every renderer computed: a renderer draws stretches of
@@ -89,10 +115,14 @@ to carry them. A LINK IS ONE SEGMENT, so one style: all 85 links on the nine
 mock boards are in one colour. A link over several colours would be several
 segments with one target, to be merged again by every renderer that reports a
 tap. Reading adjacent segments with one target as one link would later admit
-only what is refused now, so the door stays open at no cost. A link covers
-spaces as it covers glyphs, so a padded value is tappable across its padding. A
-target is a URI reference, so a bare page number such as 401 is one, and so are
-news/1, https:, tel: and geo:.
+only what is refused now, so the door stays open at no cost. A TAP ON A ROW WITH
+ONE LINK reaches it wherever it lands, settled 2026-12-27: on a phone 390 points
+wide a column is under ten, so `[1]` is some 29 points by one row, against the
+44 Apple asks for a finger. With several links on a row each keeps to its own
+columns, as a tap between two does not say which. A link covers spaces as it
+covers glyphs, so a padded value is tappable across its padding. A target is a
+URI reference, so a bare page number such as 401 is one, and so are news/1,
+https:, tel: and geo:.
 .item A ROLE says what a row is, settled 2026-10-04 when a rule row under a
 header proved to be an instruction to draw rather than a statement of what the
 row is: a PDF sets a header bold over a hairline and repeats it after a column
@@ -104,7 +134,11 @@ none, so the registry grows without breaking old readers. Roles are closed, not
 open tags: a tag no renderer knows is a side channel with no effect, and what
 only a host needs belongs to its container. Pica's note row has no value: forty
 fixed columns cannot set a note at half size, and a value joins the registry
-when a consumer needs it.
+when a consumer needs it. HEADING joined on 2026-12-27, and with it a header's
+extent: a header kept in view while rows scroll must know where to stop, which
+only the next header or a new section says. A heading is also a renderer's jump
+list and a screen reader's way through the page; TOP STORIES and PROVENANCE on
+the mock boards were told from rows by their cyan alone.
 .item THE PAGE IS ROWS AND A ROW COUNT. An update is the rows that changed --
 Departures rewrites one row at a time -- blanking the bottom rows keeps the
 height, shrinking says so, and a whole page is correct against whatever the
@@ -115,7 +149,10 @@ above H, and a blank tail would still need rows sent; clearing from N would
 leave the height where it was, which is the problem the record exists for. A
 whole page closes with its row count, so a blank tail is stated rather than
 inferred and one page has one encoding -- and the first raster's stale row, its
-canonical bytes correct only against an empty raster, cannot happen.
+canonical bytes correct only against an empty raster, cannot happen. The library
+finds the rows that changed (Since, 2026-12-27) by comparing them whole, exact
+because one screen has one encoding: one status changed on the benchmark's
+departures page is 67 bytes, the page 1571.
 .item EVERYTHING ELSE ABOVE THE ROW IS OUTSIDE: which page this is, freshness
 and polling, replacing a page atomically. Every transport already has a
 container that says these things -- a publication's manifest and content-named
@@ -160,6 +197,11 @@ font, broke; the two rules held in all nine. A proportional font stays aligned
 but clips its wide letters, so a renderer still wants a monospace font: the
 rules guarantee alignment, not looks.
 
+The grid's whole pixels are DEVICE pixels, said so 2026-12-27. Whole CSS pixels
+give a phone 390 wide nine to a column and leave thirty unused; whole device
+pixels, three to one there, give nine and two thirds, and type seven per cent
+larger.
+
 The browser renderer that came out of the test is a canvas under one transparent
 text layer. Each segment of a row is placed at its first column and stretched to
 exactly its columns, and links are <a> elements around their own characters.
@@ -186,6 +228,11 @@ No producer computes segments or counts link columns: the renderer test's own
 hand-counted link clipped https://repani.com to https://repani.c, and no check
 can catch that, since a shorter link is valid.
 
+A row answers two questions for a renderer: Tap, which link a tap reaches, so
+that every one follows the same rule, and ANSI, the row for a terminal, whose
+eight colours are the palette in the same order -- a page can be looked at
+before any renderer exists.
+
 THE PACKAGE STAYS LIGHT. It is all a renderer or a program producer imports, so
 it imports nothing that typesets: a test fails if its dependencies reach
 typeset/tbl, typeset/wrap, pica or board. Compilers that set text on rows --
@@ -194,7 +241,7 @@ runs one way only, so the concepts a page shares with its producers are raster's
 and theirs by import: tbl's colours are raster.Color, its placed cell is
 raster.Segment, and its cell text and link targets keep raster's rules through
 Columns and CheckTarget. `golang.org/x/text` is raster's one dependency outside
-the standard library, for NFC and width.
+the standard library, for NFC and width, and only a Draft and Columns use it.
 
 # What is open
 
@@ -216,9 +263,8 @@ without colour -- e-ink, a monochrome panel, a reader blind to colour. Worked
 out on 2026-10-04 for when one asks: bit 3 of fg, so 8 to 15 are the eight
 colours in bold; bold on a space is as invisible as colour, so segments and the
 canonical form hold unchanged. Its cost is a bold face in every font a renderer
-ships. Open with it: whether a renderer meeting a colour it does not know draws
-the default -- which lets a registry append harmlessly -- or rejects the row, as
-"invalid" now says.
+ships. A renderer that does not know bold draws the colour without it (A COLOUR
+A RENDERER DOES NOT KNOW), so it can join after renderers ship.
 
 .term variable width
 Fixed at forty until real use asks for more; a general row format may want any

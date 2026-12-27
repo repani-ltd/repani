@@ -1,5 +1,7 @@
 package raster
 
+import "slices"
+
 // Page is what a renderer that takes updates holds: a height and the
 // rows below it, a row never written being blank. The zero Page is
 // empty.
@@ -46,6 +48,29 @@ func (p *Page) resize(h int) {
 	for i := len(p.rows); i < h; i++ {
 		p.rows = append(p.rows, Blank(i))
 	}
+}
+
+// Since returns the update that turns old into p: the rows that
+// differ, then the row count if they leave the height wrong. It suits
+// a renderer known to hold old; Records suits one holding anything.
+func (p *Page) Since(old *Page) []Record {
+	var recs []Record
+	h := old.Height()
+	for i, r := range p.rows {
+		same := r.IsBlank() // what a row past old's height grows as
+		if i < old.Height() {
+			was := old.rows[i]
+			same = r.Role == was.Role && slices.Equal(r.Segments, was.Segments)
+		}
+		if !same {
+			recs = append(recs, r)
+			h = max(h, i+1)
+		}
+	}
+	if h != p.Height() {
+		recs = append(recs, Count(p.Height()))
+	}
+	return recs
 }
 
 // Records returns the page as a whole page in its one encoding: a
