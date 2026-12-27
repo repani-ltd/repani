@@ -22,6 +22,7 @@ func checkErr(t *testing.T, what, s string, err error) {
 func FuzzApply(f *testing.F) {
 	for _, s := range []string{"5L 13L 7L *L", "w/b 30 31L 8R", "c", "", "L L S Lg", "*N! 2C/r", "5S", "0L", "5L!r", "r//b", "^ L ^ L", "L ^ S L", "5^", "L ^r L L"} {
 		f.Add("6L 6L 6L 6L", s)
+		f.Add("L N P C", s)
 	}
 	f.Fuzz(func(t *testing.T, full, spec string) {
 		var fs Formats
@@ -35,8 +36,9 @@ func FuzzApply(f *testing.F) {
 		}
 		auto := 0
 		for i, c := range fm.Cols {
-			if !c.Auto && c.Width < 1 {
-				t.Fatalf("Apply(%q): column %d width %d", spec, i, c.Width)
+			// A fitted format names no width at all, any other each.
+			if (c.Auto || c.Width > 0) == fm.fitted() {
+				t.Fatalf("Apply(%q) after %q: column %d width %d", spec, full, i, c.Width)
 			}
 			if c.Auto {
 				auto++
