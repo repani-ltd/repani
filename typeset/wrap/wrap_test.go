@@ -296,9 +296,10 @@ func TestGaps(t *testing.T) {
 		last  bool
 		want  []int
 	}{
-		{"aa bb cc", 14, false, []int{4, 4}},       // slack 6 over 2 gaps, on their 1 each
+		{"aa bb cc", 12, false, []int{3, 3}},       // slack 4 over 2 gaps, on their 1 each
+		{"aa bb cc", 13, false, []int{1, 1}},       // past three spaces: set short, not gaping
 		{"aa bb cc dd", 15, false, []int{3, 2, 2}}, // slack 4: the leftmost gap takes the odd one
-		{"aa bb cc", 14, true, []int{1, 1}},        // the last line sets natural
+		{"aa bb cc", 12, true, []int{1, 1}},        // the last line sets natural
 		{"ab cd ef", 8, false, []int{1, 1}},        // already at its measure
 		{"hello", 10, false, nil},                  // no gaps
 	} {

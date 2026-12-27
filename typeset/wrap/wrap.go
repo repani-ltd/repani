@@ -194,8 +194,9 @@ func Justify(toks []Token, first, width int, h Hyphenator, m Measurer) []Line {
 }
 
 // JustifyMono justifies ONE paragraph in monospace -- Justify under
-// Mono -- and flushes every line but the last to its measure with
-// whole spaces (Gaps): the first line to first, the rest to width.
+// Mono -- and flushes its lines to their measure with whole spaces,
+// the first to first and the rest to width: all but the last and a
+// line too loose to fill (Gaps).
 func JustifyMono(para string, first, width int, h Hyphenator) []string {
 	lines := Justify(Tokens(para, Mono), first, width, h, Mono)
 	out := make([]string, len(lines))
@@ -215,16 +216,18 @@ func JustifyMono(para string, first, width int, h Hyphenator) []string {
 	return out
 }
 
-// Gaps returns the advances between a line's words set to width
-// under m: natural spaces on a paragraph's last line (last) and on a
-// line already at its measure; otherwise the slack spread evenly,
-// leftmost gaps taking the remainder, so the line fills the measure
-// exactly -- in integers, keeping a renderer deterministic. Negative
-// slack (a proportional line within the breaker's shrink allowance)
-// compresses the gaps the same way. A justified line ending in "-"
-// targets width plus the hyphen's hang, as the breaker does, so the
-// hyphen protrudes into the margin and the flush edge stays
-// optically straight.
+// Gaps returns the advances between a line's words set to width under
+// m. The slack is spread evenly, leftmost gaps taking the remainder, so
+// the line fills the measure exactly -- in integers, keeping a renderer
+// deterministic. Negative slack (a proportional line within the
+// breaker's shrink allowance) compresses the gaps the same way. A
+// justified line ending in "-" targets width plus the hyphen's hang, as
+// the breaker does, so the hyphen protrudes into the margin and the
+// flush edge stays optically straight.
+//
+// Spaces stay natural on a paragraph's last line (last), and on a line
+// so loose that they would open past three: it sets short, for a short
+// line reads and a gaping one does not.
 func Gaps(ln Line, width int, m Measurer, last bool) []int {
 	k := len(ln.Words) - 1
 	if k <= 0 {
@@ -239,7 +242,7 @@ func Gaps(ln Line, width int, m Measurer, last bool) []int {
 	if !last && strings.HasSuffix(ln.Words[k], "-") {
 		slack += hyphenHang(m)
 	}
-	if last || slack == 0 {
+	if last || slack == 0 || slack > 2*sp*k {
 		return gaps
 	}
 	sign := 1
