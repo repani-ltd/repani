@@ -1,23 +1,20 @@
 // The form layout (.layout form, DESIGN.t §24 and §25): a document of tables
 // set as a ruled form. Every box is ruled, each .fmt block gets a
 // heavier outline, rows are as tall as their measured text, and the
-// page is the narrow-margined sheet a form wants. It shares fonts,
-// measurers and the breaker with the flowing presentations, and
-// nothing of their line-unit flow: a form's rows are measured in
-// points.
+// page is the narrow-margined sheet a form wants. Its rows are measured
+// in points, not the flowing layouts' line units, so it flows on its
+// own; the prose between the tables is composed as theirs is.
 
 package press
 
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"repani.com/pica"
 	"repani.com/pica/pdf"
 	"repani.com/typeset/tbl"
 	"repani.com/typeset/wrap"
-	"repani.com/typeset/wrap/hyphen"
 )
 
 // Form geometry, in points or ems of the body size: the press's
@@ -178,93 +175,57 @@ func (s *formSheet) title(p *pdf.Page, top, pt float64) {
 }
 
 // compose turns the blocks into items: each table row, or rows a box
-// runs down, one item; each line of prose one item.
+// runs down, one item; everything else set as the flowing layouts set
+// it (compose), across the grid at the cells' size, each unsplittable
+// run of its lines one item.
 func (s *formSheet) compose() ([]item, error) {
+	colW := float64(s.doc.Trailer.Width) * s.cw
+	t := typo{sans: s.body == pdf.Sans, ps: s.ps, psMono: s.ps, lineH: s.lead, units: int(colW * 1000 / s.ps)}
 	var out []item
 	gap := s.ps * formGap
 	block := -1
-	for _, b := range s.doc.Blocks {
-		// A later grid of a .fmt block stacks under the one before, in
-		// one outline; any other table begins a block of its own.
-		g := gap
+	for i := 0; i < len(s.doc.Blocks); {
+		b := s.doc.Blocks[i]
 		if b.Kind == pica.TableBlk {
+			// A later grid of a .fmt block stacks under the one before,
+			// in one outline; any other table begins a block of its own.
+			g := gap
 			if b.More {
 				g = 0
 			} else {
 				block++
 			}
-		}
-		start := len(out)
-		switch b.Kind {
-		case pica.TableBlk:
 			rows, err := s.table(b.Table, block, b.Line)
 			if err != nil {
 				return nil, err
 			}
+			rows[0].gap = g
 			out = append(out, rows...)
-		case pica.HeadingBlk:
-			out = append(out, s.lines(b.Text, s.bold, s.mbold, "")...)
-		case pica.ParaBlk, pica.QuoteBlk, pica.TermBlk:
-			text := b.Text
-			if b.Kind == pica.TermBlk {
-				text = b.Label + "  " + text
-			}
-			out = append(out, s.lines(text, s.body, s.mb, "")...)
-		case pica.ItemBlk:
-			out = append(out, s.lines(b.Text, s.body, s.mb, "• ")...)
-		case pica.LinkBlk:
-			text := b.Text
-			if b.Label != "" {
-				text = b.Label + " (" + b.Text + ")"
-			}
-			out = append(out, s.lines(text, s.body, s.mb, "")...)
-		case pica.PreBlk:
-			for _, ln := range b.Lines {
-				out = append(out, s.text(ln, pdf.Regular))
-			}
-		case pica.RuleBlk:
-			x0, x1 := formMargin, s.pageW-formMargin
-			out = append(out, item{h: s.lead, block: -1, draw: func(p *pdf.Page, y float64) {
-				p.StrokeGray(0)
-				p.Line(x0, y-s.lead/2, x1, y-s.lead/2, formRule)
-			}})
+			i++
+			continue
 		}
-		if len(out) > start {
-			out[start].gap = g
+		prose := *s.doc
+		start := i
+		for i < len(s.doc.Blocks) && s.doc.Blocks[i].Kind != pica.TableBlk {
+			i++
+		}
+		prose.Blocks = s.doc.Blocks[start:i]
+		blocks, err := compose(&prose, t)
+		if err != nil {
+			return nil, err
+		}
+		for _, fb := range blocks {
+			for k, sg := range fb.segs {
+				it := item{h: float64(sg.height()) * s.lead / 2, block: -1, line: b.Line}
+				if k == 0 && !fb.tight {
+					it.gap = gap
+				}
+				it.draw = func(p *pdf.Page, y float64) { drawColumn(p, sg.lines, s.x(0), y, colW, t) }
+				out = append(out, it)
+			}
 		}
 	}
 	return out, nil
-}
-
-// lines wraps prose ragged across the grid, each line an item; lead
-// starts the first line and hangs the rest.
-func (s *formSheet) lines(text string, f pdf.Font, m pdf.Measurer, lead string) []item {
-	units := int(float64(s.doc.Trailer.Width) * s.cw * 1000 / s.ps)
-	ind := m.Width(lead)
-	var out []item
-	for i, ln := range wrap.Hyphenated(text, units-ind, units-ind, hyphen.Default, wrap.PenaltyProse, m) {
-		t := strings.Join(ln.Words, " ")
-		if i == 0 {
-			t = lead + t
-		}
-		x := s.x(0)
-		if i > 0 {
-			x += float64(ind) * s.ps / 1000
-		}
-		out = append(out, item{h: s.lead, block: -1, draw: func(p *pdf.Page, y float64) {
-			p.SetFont(f, s.ps)
-			p.Text(x, s.baseline(y, 0, 0, 1), t)
-		}})
-	}
-	return out
-}
-
-// text is one unwrapped line in face f.
-func (s *formSheet) text(t string, f pdf.Font) item {
-	return item{h: s.lead, block: -1, draw: func(p *pdf.Page, y float64) {
-		p.SetFont(f, s.ps*0.9)
-		p.Text(s.x(0), s.baseline(y, 0, 0, 1), t)
-	}}
 }
 
 // baseline is the baseline of line i of text set at sc times the body
