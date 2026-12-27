@@ -17,12 +17,16 @@
 // another, such as a key that cannot be recovered: the whole temporary
 // file is hard-linked to the target, which fails if the target exists.
 // Of creators racing on one path exactly one succeeds.
+//
+// SaveFile is WriteFile for a path a person gave, which may name a
+// link or a device.
 package durable
 
 import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // WriteFile replaces path with data, mode perm, set exactly: the umask
@@ -39,6 +43,19 @@ func WriteFile(path string, data []byte, perm os.FileMode) error {
 		return err
 	}
 	return SyncDir(dir)
+}
+
+// SaveFile is WriteFile for a path given to a command. A symbolic link
+// stays one, and the file it names is written; a device or a pipe is
+// written to and never replaced.
+func SaveFile(path string, data []byte, perm os.FileMode) error {
+	if info, err := os.Stat(path); err == nil && (!info.Mode().IsRegular() || strings.HasPrefix(path, "/dev/")) {
+		return os.WriteFile(path, data, perm)
+	}
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	return WriteFile(path, data, perm)
 }
 
 // CreateFile creates path with data, mode perm, set exactly, and fails

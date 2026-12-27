@@ -291,35 +291,6 @@ func TestWriteOutput(t *testing.T) {
 	}
 }
 
-func TestSaveFile(t *testing.T) {
-	// A link stays a link, and what it names is written; a device is
-	// written to.
-	dir := writeFiles(t, map[string]string{"real.t": "old\n"})
-	link := filepath.Join(dir, "link.t")
-	if err := os.Symlink("real.t", link); err != nil {
-		t.Skip(err)
-	}
-	if err := saveFile(link, []byte("new\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if to, err := os.Readlink(link); err != nil || to != "real.t" {
-		t.Errorf("the link is %q, %v", to, err)
-	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "real.t")); string(b) != "new\n" {
-		t.Errorf("the file it names holds %q", b)
-	}
-	null := filepath.Join(dir, "null")
-	if err := os.Symlink(os.DevNull, null); err != nil {
-		t.Skip(err)
-	}
-	if err := saveFile(null, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if info, err := os.Stat(null); err != nil || info.Mode().IsRegular() {
-		t.Errorf("the device is a file now: %v, %v", info, err)
-	}
-}
-
 // writeFiles writes name->content into a temp dir and returns it.
 func writeFiles(t *testing.T, files map[string]string) string {
 	t.Helper()

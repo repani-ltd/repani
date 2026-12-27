@@ -30,6 +30,27 @@ func TestEncodeDecode(t *testing.T) {
 	}
 }
 
+// TestFmtLink: fmt -w writes the file a link names, and leaves the link.
+func TestFmtLink(t *testing.T) {
+	dir := t.TempDir()
+	real, link := filepath.Join(dir, "real.row"), filepath.Join(dir, "link.row")
+	if err := os.WriteFile(real, []byte("0: int = +4\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("real.row", link); err != nil {
+		t.Skip(err)
+	}
+	if code, _, errs := runText(t, "", "fmt", "-w", link); code != 0 || errs != "" {
+		t.Errorf("fmt -w of a link = %d %q", code, errs)
+	}
+	if to, err := os.Readlink(link); err != nil || to != "real.row" {
+		t.Errorf("fmt -w made the link %q, %v", to, err)
+	}
+	if b, _ := os.ReadFile(real); string(b) != "0: int = 4\n" {
+		t.Errorf("fmt -w left the file a link names as %q", b)
+	}
+}
+
 func TestCheckAndFmt(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "x.row")

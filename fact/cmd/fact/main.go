@@ -116,12 +116,13 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		out := fact.Canonical(facts)
 		if write && path != "" {
 			// Replaced whole, keeping its mode: the file is the
-			// author's, and a failed write must not lose it.
+			// author's, and a failed write must not lose it. A link
+			// stays one.
 			perm := os.FileMode(0o644)
 			if fi, err := os.Stat(path); err == nil {
 				perm = fi.Mode().Perm()
 			}
-			if err := durable.WriteFile(path, out, perm); err != nil {
+			if err := durable.SaveFile(path, out, perm); err != nil {
 				return fail(err)
 			}
 		} else {

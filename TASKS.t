@@ -110,11 +110,6 @@ The PDFs say "by", "page" and "Page 1 of 3" whatever the document's language, so
 a Greek notice reads "by Λιμεναρχείο Κέας". The document cannot name its
 language: .lang was removed for want of a use (pica/DESIGN.t §4), and this would
 be one. Trigger: the first Greek document that goes to print.
-.term fact and row: a link stays a link
-fact fmt -w and row fmt -w replace a symbolic link with a plain file, as pica
-fmt -w did until 2026-12-27; saveFile in pica/cmd/pica resolves the link first.
-Trigger: the next change to either CLI, and then the function is durable's, its
-third consumer.
 .term a sans face for the PDF
 JuliaMono replaced Fira Mono on 2026-09-05 (pica/DESIGN.t §15), which broke the
 Fira pair: the sans face is now free to choose, and Fira Sans stays only because

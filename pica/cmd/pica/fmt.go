@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 
+	"repani.com/durable"
 	"repani.com/pica"
 )
 
@@ -72,7 +73,7 @@ func fmtFile(path string, write, list bool) error {
 		if err != nil {
 			return err
 		}
-		return saveFile(path, []byte(out), info.Mode().Perm())
+		return durable.SaveFile(path, []byte(out), info.Mode().Perm())
 	}
 	return nil
 }

@@ -65,7 +65,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"repani.com/durable"
@@ -232,26 +231,13 @@ func writeOutput(cmd, path string, data []byte) int {
 	if path == "" {
 		_, err = stdout.Write(data)
 	} else {
-		err = saveFile(path, data, 0o644)
+		err = durable.SaveFile(path, data, 0o644) // an earlier output survives a failed write
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "pica %s: write: %v\n", cmd, err)
 		return 1
 	}
 	return 0
-}
-
-// saveFile writes a file whole or not at all: an earlier one survives a
-// failed write. A symbolic link stays one, and the file it names is
-// written; a device or a pipe is written to and never replaced.
-func saveFile(path string, data []byte, perm os.FileMode) error {
-	if info, err := os.Stat(path); err == nil && (!info.Mode().IsRegular() || strings.HasPrefix(path, "/dev/")) {
-		return os.WriteFile(path, data, perm)
-	}
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		path = real
-	}
-	return durable.WriteFile(path, data, perm)
 }
 
 // loadSource is the shared prologue of the subcommands that read one

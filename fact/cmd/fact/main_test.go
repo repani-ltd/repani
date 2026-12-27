@@ -58,6 +58,27 @@ func TestValidateFmtEncodeDecode(t *testing.T) {
 	}
 }
 
+// TestFmtLink: fmt -w writes the file a link names, and leaves the link.
+func TestFmtLink(t *testing.T) {
+	dir := t.TempDir()
+	real, link := filepath.Join(dir, "real.fact"), filepath.Join(dir, "link.fact")
+	if err := os.WriteFile(real, []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("real.fact", link); err != nil {
+		t.Skip(err)
+	}
+	if code, _, stderr := exec(t, "", "fmt", "-w", link); code != 0 {
+		t.Fatalf("fmt -w: exit %d, %q", code, stderr)
+	}
+	if to, err := os.Readlink(link); err != nil || to != "real.fact" {
+		t.Errorf("the link is %q, %v", to, err)
+	}
+	if b, _ := os.ReadFile(real); string(b) != canonical {
+		t.Errorf("the file it names holds %q", b)
+	}
+}
+
 func TestFmtWrite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "c.fact")
 	os.WriteFile(path, []byte(doc), 0o644)

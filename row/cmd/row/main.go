@@ -164,7 +164,7 @@ func format(name string, write bool, stdout, stderr io.Writer) int {
 	}
 	info, err := os.Stat(name)
 	if err == nil {
-		err = durable.WriteFile(name, []byte(c), info.Mode().Perm())
+		err = durable.SaveFile(name, []byte(c), info.Mode().Perm())
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, "row:", err)
