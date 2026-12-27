@@ -14,11 +14,12 @@ import (
 // with Doc.Add. The zero value is an empty page; call SetFont before
 // the first text operation.
 type Page struct {
-	buf    strings.Builder
-	font   Font
-	size   float64
-	used   map[Font]map[rune]bool
-	annots []linkAnnot
+	buf     strings.Builder
+	font    Font
+	size    float64
+	used    map[Font]map[rune]bool
+	missing []rune // drawn, though no face has a glyph for them
+	annots  []linkAnnot
 }
 
 // linkAnnot is a clickable URI region on the page.
@@ -50,7 +51,7 @@ func (p *Page) Text(x, y float64, s string) {
 
 // show emits s as a TJ array of hex-encoded Identity-H runs
 // (codepoint as CID) split by kerning adjustments, and records rune
-// usage for subsetting. BMP-only: runes above U+FFFF are replaced.
+// usage for subsetting.
 func (p *Page) show(s string) {
 	p.buf.WriteString("[ ")
 	p.tjRuns(s)
@@ -58,37 +59,70 @@ func (p *Page) show(s string) {
 }
 
 // tjRuns writes the TJ elements for s: hex runs split wherever a
-// kerning pair applies. TJ subtracts its numbers from the advance,
-// so a kern of k (negative tightens) is emitted as -k.
+// kerning pair applies or the face changes (faceFor). TJ subtracts its
+// numbers from the advance, so a kern of k (negative tightens) is
+// emitted as -k.
 func (p *Page) tjRuns(s string) {
 	f := fontByID(p.font)
-	prev := rune(-1)
-	start := 0
+	face, prev, start := p.font, rune(-1), 0
+	turn := func(to Font) {
+		fmt.Fprintf(&p.buf, " ] TJ\n/%s %s Tf\n[ ", string(to), ff(p.size))
+		face = to
+	}
 	for i, r := range s {
-		r = bmp(r)
+		if to := faceFor(p.font, r); to != face {
+			p.hexString(s[start:i], face)
+			turn(to)
+			start, prev = i, -1
+		}
+		if face != p.font {
+			continue
+		}
 		if prev >= 0 {
 			if k := f.Kern(prev, r); k != 0 {
-				p.hexString(s[start:i])
+				p.hexString(s[start:i], face)
 				fmt.Fprintf(&p.buf, " %d ", -k)
 				start = i
 			}
 		}
 		prev = r
 	}
-	p.hexString(s[start:])
+	p.hexString(s[start:], face)
+	if face != p.font {
+		turn(p.font)
+	}
 }
 
-// hexString writes s as an Identity-H hex string, recording rune
-// usage for subsetting.
-func (p *Page) hexString(s string) {
+// standIn is the mono face that draws, in its own advance, what a
+// proportional face has no glyph for: box drawing, blocks, marks.
+var standIn = map[Font]Font{Sans: Regular, SansBold: Bold, SansItalic: Regular}
+
+// faceFor is the face that draws r where font is asked for: font itself
+// unless only its stand-in has the glyph.
+func faceFor(font Font, r rune) Font {
+	if !fontByID(font).Has(r) {
+		if alt, ok := standIn[font]; ok && fontByID(alt).Has(r) {
+			return alt
+		}
+	}
+	return font
+}
+
+// hexString writes s as an Identity-H hex string, recording the runes
+// used in face for subsetting.
+func (p *Page) hexString(s string, face Font) {
+	f := fontByID(face)
 	p.buf.WriteByte('<')
 	for _, r := range s {
+		if !f.Has(r) {
+			p.missing = append(p.missing, r)
+		}
 		r = bmp(r)
 		p.buf.WriteByte(hexDigits[r>>12&0xF])
 		p.buf.WriteByte(hexDigits[r>>8&0xF])
 		p.buf.WriteByte(hexDigits[r>>4&0xF])
 		p.buf.WriteByte(hexDigits[r&0xF])
-		p.recordRune(r)
+		p.recordRune(r, face)
 	}
 	p.buf.WriteByte('>')
 }
@@ -96,8 +130,8 @@ func (p *Page) hexString(s string) {
 const hexDigits = "0123456789ABCDEF"
 
 // bmp folds r into the Basic Multilingual Plane: Identity-H CIDs are
-// two bytes, so runes above U+FFFF are replaced with U+FFFD, both
-// when drawn and when measured.
+// two bytes, so a rune above U+FFFF, which no face has, draws as
+// U+FFFD.
 func bmp(r rune) rune {
 	if r > 0xFFFF {
 		return 0xFFFD
@@ -129,14 +163,14 @@ func (p *Page) Words(x, y float64, words []string, gaps []int) {
 	p.buf.WriteString(" ] TJ\nET\n")
 }
 
-func (p *Page) recordRune(r rune) {
+func (p *Page) recordRune(r rune, face Font) {
 	if p.used == nil {
 		p.used = make(map[Font]map[rune]bool)
 	}
-	if p.used[p.font] == nil {
-		p.used[p.font] = make(map[rune]bool)
+	if p.used[face] == nil {
+		p.used[face] = make(map[rune]bool)
 	}
-	p.used[p.font][r] = true
+	p.used[face][r] = true
 }
 
 // Line strokes a line from (x1, y1) to (x2, y2).
@@ -188,41 +222,42 @@ func EmWidth(font Font) float64 {
 }
 
 // Width returns the rendered width of s in points for the given
-// font and size, using per-codepoint advance widths plus pair
-// kerning, matching what Text draws.
+// font and size, matching what Text draws.
 func Width(s string, font Font, size float64) float64 {
-	return float64(widthUnits(s, fontByID(font))) * size / 1000.0
-}
-
-// widthUnits measures s in thousandths of an em: advance widths plus
-// kerning between adjacent runes. This is the measurement that TJ
-// rendering reproduces exactly.
-func widthUnits(s string, f *ttf.TTFont) int {
-	total := 0
-	prev := rune(-1)
-	for _, r := range s {
-		r = bmp(r)
-		total += f.Advance(r)
-		if prev >= 0 {
-			total += f.Kern(prev, r)
-		}
-		prev = r
-	}
-	return total
+	return float64(Measure(font).Width(s)) * size / 1000.0
 }
 
 // Measurer reports text widths for one font in thousandths of an
 // em, independent of point size. It satisfies pica.Measurer
 // structurally, connecting the line breakers to real font metrics.
-type Measurer struct{ f *ttf.TTFont }
+type Measurer struct {
+	font Font
+	f    *ttf.TTFont
+}
 
 // Measure returns the Measurer for an embedded font.
-func Measure(font Font) Measurer { return Measurer{fontByID(font)} }
+func Measure(font Font) Measurer { return Measurer{font, fontByID(font)} }
 
-// Width returns the advance width of s in thousandths of an em,
-// including pair kerning between adjacent runes.
+// Width returns the advance width of s in thousandths of an em: the
+// advances of its runes, each in the face that draws it, plus kerning
+// between neighbours in the font. This is the measurement that TJ
+// rendering reproduces exactly.
 func (m Measurer) Width(s string) int {
-	return widthUnits(s, m.f)
+	total := 0
+	prev := rune(-1)
+	for _, r := range s {
+		if !m.f.Has(r) {
+			total += fontByID(faceFor(m.font, r)).Advance(r)
+			prev = -1
+			continue
+		}
+		total += m.f.Advance(r)
+		if prev >= 0 {
+			total += m.f.Kern(prev, r)
+		}
+		prev = r
+	}
+	return total
 }
 
 // Space returns the interword space advance in thousandths of an em

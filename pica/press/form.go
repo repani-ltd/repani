@@ -133,7 +133,7 @@ func formPDF(doc *pica.Doc, mark bool) ([]byte, error) {
 		centered(&p, pageW, formMargin/2, ps*0.8, s.body, 0.5, pageOf(doc, pg, len(pages)))
 		pdoc.Add(&p)
 	}
-	return pdoc.Bytes(), nil
+	return finish(pdoc)
 }
 
 type placed struct {

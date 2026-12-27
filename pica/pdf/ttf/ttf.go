@@ -38,6 +38,9 @@ func (f *TTFont) gid(r rune) uint16 {
 	return f.CharToGID[r]
 }
 
+// Has reports whether the font has a glyph for r.
+func (f *TTFont) Has(r rune) bool { return f.gid(r) != 0 }
+
 // Advance is r's advance width in PDF units: the default width for a
 // code point the font has no glyph for.
 func (f *TTFont) Advance(r rune) int {

@@ -9,6 +9,7 @@ import (
 	"crypto/md5"
 	_ "embed"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -100,6 +101,9 @@ func face(raw []byte) func() *ttf.TTFont {
 		if err != nil {
 			panic("pdf: parse embedded font: " + err.Error())
 		}
+		if !f.Has(0x202F) { // the narrow no-break space sets as the no-break space
+			f.CharToGID[0x202F] = f.CharToGID[0xA0]
+		}
 		return f
 	})
 }
@@ -116,9 +120,10 @@ type Doc struct {
 	Created  time.Time // CreationDate; the zero value omits it
 	PageSize PageSize
 
-	pages []pageData
-	used  map[Font]map[rune]bool
-	forms []form
+	pages   []pageData
+	used    map[Font]map[rune]bool
+	missing []rune
+	forms   []form
 }
 
 // form is a reusable vector drawing: a Form XObject shared by every
@@ -145,10 +150,18 @@ type pageData struct {
 	annots  []linkAnnot
 }
 
+// Missing returns the runes the document draws that no face has a glyph
+// for, in order: each would print as the same empty box.
+func (d *Doc) Missing() []rune {
+	slices.Sort(d.missing)
+	return slices.Compact(d.missing)
+}
+
 // Add appends a finished page to the document, absorbing its
 // rune-usage bookkeeping for font subsetting.
 func (d *Doc) Add(p *Page) {
 	d.pages = append(d.pages, pageData{content: p.buf.String(), annots: p.annots})
+	d.missing = append(d.missing, p.missing...)
 	if d.used == nil {
 		d.used = make(map[Font]map[rune]bool)
 	}

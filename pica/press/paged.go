@@ -232,7 +232,7 @@ func paged(doc *pica.Doc, pres presentation) ([]byte, error) {
 		pres.footer(s, &p, pg, total)
 		pdoc.Add(&p)
 	}
-	return pdoc.Bytes(), nil
+	return finish(pdoc)
 }
 
 // newDoc is the PDF every layout writes into: the document's title,
@@ -251,6 +251,15 @@ func newDoc(doc *pica.Doc, size pdf.PageSize, mark bool) *pdf.Doc {
 		pdoc.AddForm(markName, markW, markH, markStream)
 	}
 	return pdoc
+}
+
+// finish returns the document's bytes, or an error when it draws a
+// character no embedded face has, which would print as a box.
+func finish(pdoc *pdf.Doc) ([]byte, error) {
+	if m := pdoc.Missing(); len(m) > 0 {
+		return nil, fmt.Errorf("no embedded face has a glyph for %q (%U)", string(m), m)
+	}
+	return pdoc.Bytes(), nil
 }
 
 // centered draws text centred on a page pageW wide at baseline y, in

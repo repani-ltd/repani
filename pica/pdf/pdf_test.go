@@ -420,3 +420,37 @@ func TestFormXObject(t *testing.T) {
 		t.Error("XObject dictionary emitted with no forms")
 	}
 }
+
+func TestStandInFace(t *testing.T) {
+	// What Fira lacks is drawn in JuliaMono at its own advance, and
+	// measured so; the line goes on in Fira.
+	const s = "To┌┐, a"
+	sans, mono := Measure(Sans), Measure(Regular)
+	if got, want := sans.Width(s), sans.Width("To")+2*mono.Space()+sans.Width(", a"); got != want {
+		t.Errorf("width %d, want %d", got, want)
+	}
+	var p Page
+	p.SetFont(Sans, 10)
+	p.Text(10, 10, s)
+	content := string(p.content())
+	if i, j := strings.Index(content, "/R 10 Tf"), strings.LastIndex(content, "/S 10 Tf"); i < 0 || j < i {
+		t.Errorf("no turn to the mono face and back:\n%s", content)
+	}
+	if !p.used[Regular]['┌'] || p.used[Sans]['┌'] {
+		t.Errorf("the rune is recorded in the wrong face: %v", p.used)
+	}
+	// What no face has is named, itself and not its replacement.
+	p.Text(10, 10, "a smile 😀 and a \u4e2d")
+	var d Doc
+	d.Add(&p)
+	if got := string(d.Missing()); got != "中😀" {
+		t.Errorf("Missing = %q", got)
+	}
+	// No embedded face draws the narrow no-break space; it sets as the
+	// no-break space.
+	for _, f := range fontOrder {
+		if m := Measure(f); m.Width("\u202f") != m.Width("\u00a0") || !fontByID(f).Has(0x202F) {
+			t.Errorf("%s: U+202F is %d wide", f, m.Width("\u202f"))
+		}
+	}
+}

@@ -28,8 +28,10 @@ Fonts are subset per document to the runes actually shown (the
 BaseFont carries the ISO 32000 subset tag, derived from that rune
 set so output stays deterministic), and a ToUnicode CMap is emitted
 so text remains selectable, copyable, and searchable in viewers.
-Text encoding is Identity-H with the codepoint as CID; codepoints
-above the Basic Multilingual Plane are drawn and measured as U+FFFD.
+Text encoding is Identity-H with the codepoint as CID. A character a
+Fira face lacks (box drawing, blocks, marks) is drawn in JuliaMono at
+its own advance, and measured so; one that no face has would print as an
+empty box, and Doc.Missing names it.
 Info strings (Title, Author, Creator, Producer) are PDF text
 strings -- UTF-16BE when not ASCII -- and link URIs are
 percent-encoded to 7-bit ASCII. Doc.Created, when set, becomes the
