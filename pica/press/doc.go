@@ -1,16 +1,15 @@
 // Package press prints parsed pica documents as PDF: the
 // compositor (blocks to styled lines, column flow, the paged
-// driver) behind two presentations. PDF is the default, the
-// document rendered as itself -- every layout parameter comes from
-// the document's own trailer, so the package exposes no layout
-// options by construction, and the same source always produces
-// the same bytes. Report is house stationery: single column,
-// left-aligned title block, "Page N of M" footer.
+// driver) and the form's own. PDF sets a document in the layout its
+// trailer names -- flow, the document rendered as itself; report, one
+// column under a title block; form, ruled boxes -- and every other
+// parameter comes from the trailer too, so the package exposes no
+// layout options by construction, and the same source always
+// produces the same bytes. Check is PDF without the pages, for the
+// error alone.
 //
-// The settled surface is PDF; Report is held loosely and may move.
-// The one option either takes is the mark, because an imprint is
-// publishing policy, chosen where the PDF is made, never in the
-// document.
+// PDF's one option is the mark, because an imprint is publishing
+// policy, chosen where the PDF is made, never in the document.
 //
 // The presentation seam (chrome hooks over the paged driver) is
 // deliberately unexported: DESIGN.t section 5 reifies it as a
