@@ -171,10 +171,15 @@ func TestCheckCmd(t *testing.T) {
 	if got := checkCmd([]string{bad}); got != 1 {
 		t.Errorf("check(bad) = %d, want 1", got)
 	}
+	// What only the PDF refuses is an error here too.
+	os.WriteFile(bad, []byte("T\n\nsmall 😀\n"), 0o644)
+	var rc int
+	if _, errOut := capture(t, func() { rc = checkCmd([]string{bad}) }); rc != 1 || !strings.HasPrefix(errOut, "pica check: as a PDF: no embedded face has a glyph for \"😀\"") {
+		t.Errorf("check(no glyph) = %d, %q", rc, errOut)
+	}
 	// A verbatim line that turns over is named, and no error.
 	long := filepath.Join(dir, "long.t")
 	os.WriteFile(long, []byte("T\n\n.pre\nshort\n0123456789a\n.end\n\n.width 10\n"), 0o644)
-	var rc int
 	_, errOut := capture(t, func() { rc = checkCmd([]string{long}) })
 	if rc != 0 || errOut != "pica check: line 5: a verbatim line of 11 characters turns over at .width 10\n" {
 		t.Errorf("check(long) = %d, %q", rc, errOut)
@@ -283,6 +288,35 @@ func TestWriteOutput(t *testing.T) {
 	})
 	if !strings.HasPrefix(errOut, "pica x: write: ") {
 		t.Errorf("bad path stderr %q, want the pica x: write: prefix", errOut)
+	}
+}
+
+func TestSaveFile(t *testing.T) {
+	// A link stays a link, and what it names is written; a device is
+	// written to.
+	dir := writeFiles(t, map[string]string{"real.t": "old\n"})
+	link := filepath.Join(dir, "link.t")
+	if err := os.Symlink("real.t", link); err != nil {
+		t.Skip(err)
+	}
+	if err := saveFile(link, []byte("new\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if to, err := os.Readlink(link); err != nil || to != "real.t" {
+		t.Errorf("the link is %q, %v", to, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "real.t")); string(b) != "new\n" {
+		t.Errorf("the file it names holds %q", b)
+	}
+	null := filepath.Join(dir, "null")
+	if err := os.Symlink(os.DevNull, null); err != nil {
+		t.Skip(err)
+	}
+	if err := saveFile(null, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(null); err != nil || info.Mode().IsRegular() {
+		t.Errorf("the device is a file now: %v, %v", info, err)
 	}
 }
 

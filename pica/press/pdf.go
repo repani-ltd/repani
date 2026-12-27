@@ -22,6 +22,35 @@ const mastRuleGap = 4.0
 // of page one: publishing policy, chosen where the PDF is made, never
 // in the document.
 func PDF(doc *pica.Doc, mark bool) ([]byte, error) {
+	pdoc, err := lay(doc, mark)
+	if err != nil {
+		return nil, err
+	}
+	return pdoc.Bytes(), nil
+}
+
+// Check is the error PDF would return, for a caller that wants no pages:
+// type too small, a table row taller than a column, a character that no
+// embedded face draws.
+func Check(doc *pica.Doc) error {
+	_, err := lay(doc, false)
+	return err
+}
+
+// lay draws every page of doc. A character that no embedded face has
+// would print as a box: an error that names it.
+func lay(doc *pica.Doc, mark bool) (*pdf.Doc, error) {
+	pdoc, err := pages(doc, mark)
+	if err != nil {
+		return nil, err
+	}
+	if m := pdoc.Missing(); len(m) > 0 {
+		return nil, fmt.Errorf("no embedded face has a glyph for %q (%U)", string(m), m)
+	}
+	return pdoc, nil
+}
+
+func pages(doc *pica.Doc, mark bool) (*pdf.Doc, error) {
 	if doc.Trailer.Font == "sans" {
 		doc = doc.Dashed()
 	}
@@ -29,7 +58,7 @@ func PDF(doc *pica.Doc, mark bool) ([]byte, error) {
 	case "report":
 		return report(doc, mark)
 	case "form":
-		return formPDF(doc, mark)
+		return form(doc, mark)
 	}
 	ncols := doc.Trailer.Cols
 	return paged(doc, presentation{

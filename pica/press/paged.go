@@ -130,7 +130,7 @@ type presentation struct {
 // the header, later pages run margin to margin, every page carries
 // the footer. flow always returns at least one column, so at least
 // one page is emitted.
-func paged(doc *pica.Doc, pres presentation) ([]byte, error) {
+func paged(doc *pica.Doc, pres presentation) (*pdf.Doc, error) {
 	ncols := pres.ncols
 	size := paperSize(doc.Trailer.Paper)
 	pageW, pageH := size.Dimensions()
@@ -209,7 +209,7 @@ func paged(doc *pica.Doc, pres presentation) ([]byte, error) {
 		pres.footer(s, &p, pg, total)
 		pdoc.Add(&p)
 	}
-	return finish(pdoc)
+	return pdoc, nil
 }
 
 // newDoc is the PDF every layout writes into: the document's title,
@@ -228,15 +228,6 @@ func newDoc(doc *pica.Doc, size pdf.PageSize, mark bool) *pdf.Doc {
 		pdoc.AddForm(markName, markW, markH, markStream)
 	}
 	return pdoc
-}
-
-// finish returns the document's bytes, or an error when it draws a
-// character no embedded face has, which would print as a box.
-func finish(pdoc *pdf.Doc) ([]byte, error) {
-	if m := pdoc.Missing(); len(m) > 0 {
-		return nil, fmt.Errorf("no embedded face has a glyph for %q (%U)", string(m), m)
-	}
-	return pdoc.Bytes(), nil
 }
 
 // folded sets a title or a byline on a measure of w points in face f at

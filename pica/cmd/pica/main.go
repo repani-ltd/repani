@@ -11,7 +11,7 @@
 // Two oracles, so learning the language never requires the source:
 //
 //	pica spec                       print the language reference
-//	pica check  [file|-]            parse a source doc, report errors
+//	pica check  [file|-]            parse and lay out a source doc, report errors
 //
 // And one for the source itself, gofmt's counterpart:
 //
@@ -63,6 +63,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"repani.com/durable"
@@ -141,7 +142,8 @@ data.fact typed values,
 *.html and *.svg raw trusted fragments (see the html subcommand's
 source for the data the template sees). spec
 prints the language reference embedded in this binary; check parses
-a document and reports errors without rendering. fmt refills a
+a document, lays out its PDF and reports the errors of both, writing
+nothing, and names each verbatim line that turns over. fmt refills a
 source document's prose to 80 columns, the source measure (not
 .width, the page's), and changes nothing else: paragraphs, .item,
 .term and .quote text, and runs of .rem lines; it prints the
@@ -231,13 +233,26 @@ func writeOutput(cmd, path string, data []byte) int {
 	if path == "" {
 		_, err = stdout.Write(data)
 	} else {
-		err = durable.WriteFile(path, data, 0o644) // an earlier output survives a failed write
+		err = saveFile(path, data, 0o644)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "pica %s: write: %v\n", cmd, err)
 		return 1
 	}
 	return 0
+}
+
+// saveFile writes a file whole or not at all: an earlier one survives a
+// failed write. A symbolic link stays one, and the file it names is
+// written; a device or a pipe is written to and never replaced.
+func saveFile(path string, data []byte, perm os.FileMode) error {
+	if info, err := os.Stat(path); err == nil && (!info.Mode().IsRegular() || strings.HasPrefix(path, "/dev/")) {
+		return os.WriteFile(path, data, perm)
+	}
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	return durable.WriteFile(path, data, perm)
 }
 
 // loadSource is the shared prologue of the subcommands that read one

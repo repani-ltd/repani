@@ -12,7 +12,7 @@ import (
 )
 
 // report renders a document whose trailer reads .layout report.
-func report(doc *pica.Doc, mark bool) ([]byte, error) {
+func report(doc *pica.Doc, mark bool) (*pdf.Doc, error) {
 	return paged(doc, presentation{
 		ncols:  1,
 		what:   "a report",

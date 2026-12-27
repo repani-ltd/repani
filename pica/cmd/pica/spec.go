@@ -2,7 +2,8 @@
 // reading the pica source unnecessary. spec prints the language
 // reference embedded in this binary (pica.Spec — doc.go's
 // package comment, so it cannot drift from the parser); check
-// parses a document and reports its errors without rendering.
+// parses a document, lays out its PDF and reports the errors of
+// both, writing nothing.
 package main
 
 import (
@@ -10,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"repani.com/pica"
+	"repani.com/pica/press"
 )
 
 func specCmd(args []string) int {
@@ -43,6 +45,10 @@ func checkCmd(args []string) int {
 					b.Line+1+i, n, doc.Trailer.Width)
 			}
 		}
+	}
+	if err := press.Check(doc); err != nil {
+		fmt.Fprintf(stderr, "pica check: as a PDF: %v\n", err)
+		return 1
 	}
 	return 0
 }

@@ -60,7 +60,7 @@ type item struct {
 	draw   func(p *pdf.Page, y float64)
 }
 
-func formPDF(doc *pica.Doc, mark bool) ([]byte, error) {
+func form(doc *pica.Doc, mark bool) (*pdf.Doc, error) {
 	size := paperSize(doc.Trailer.Paper)
 	pageW, pageH := size.Dimensions()
 	// The grid is .width cells plus the half cell each side that
@@ -150,7 +150,7 @@ func formPDF(doc *pica.Doc, mark bool) ([]byte, error) {
 		oneLine(&p, pageW, pageW-2*formMargin, formMargin/2, ps*0.8, s.body, 0.5, pageOf(doc, pg, len(pages)))
 		pdoc.Add(&p)
 	}
-	return finish(pdoc)
+	return pdoc, nil
 }
 
 type placed struct {
