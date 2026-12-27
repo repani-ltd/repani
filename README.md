@@ -27,7 +27,8 @@ directory is one project; its import path is `repani.com/<dir>/...`.
              columns, each row a record of segments -- stretches
              in one foreground, one background and a link target
              or none -- and a role, plus a row count, applied in
-             order to a page (`RASTER.t`; renderers to come)
+             order to a page (`RASTER.t`; a terminal view, other
+             renderers to come)
 - `trudge/` -- trudge1, a simple memory-hard KDF on Ascon-XOF128
              (256 MiB pool, 2^24-step walk; spec in `trudge/SPEC.t`)
 

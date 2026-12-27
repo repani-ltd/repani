@@ -1,5 +1,5 @@
 RASTER -- ROWS OF SEGMENTS
-.date 2026-10-04
+.date 2026-12-27
 .by Pavlos Christoforou
 .rights All rights reserved © repani.com
 .rem The format specification of repani.com/typeset/raster. Normative
@@ -41,9 +41,10 @@ row count record:  FF   N
 The row number, 0 to 254.
 .term role
 What the row is, from an append-only registry: 0 none, 1 header (the labels of
-the rows below), 2 total (a row that sums the rows above). 3 to 255 are
-reserved: valid in the bytes, kept by a decoder and re-encoded unchanged, and
-read as none by a renderer that does not know them.
+the rows below, to the next header or heading), 2 total (a row that sums the
+rows above), 3 heading (the title of a section, the rows to the next heading). 4
+to 255 are reserved: valid in the bytes, kept by a decoder and re-encoded
+unchanged, and read as none by a renderer that does not know them.
 .term k
 The number of segments, 1 to 40.
 .term end
@@ -51,7 +52,10 @@ A segment's end column, 1 to 40, rising strictly; the last segment's end is 40.
 A segment starts where the one before it ends, the first at 0.
 .term fg, bg
 The segment's foreground and background, palette indices 0 to 7. 8 to 255 are
-reserved and invalid.
+reserved as a role's values are: valid in the bytes, kept by a decoder and
+re-encoded unchanged, and drawn as their low three bits by a renderer that does
+not know them, so 9 is drawn as 1. The bits above those three are kept for
+styles, never for more colours.
 .term tlen, target
 0 for a segment that is not a link. Otherwise 1 to 255, followed by that many
 bytes of target: a URI reference as RFC 3986 writes it, in ASCII from its
@@ -80,7 +84,10 @@ Records follow each other with no separator.
 7 | white
 .end
 
-A theme maps the indices to colours. There is no black.
+A theme gives each index three colours: as text on the page, which is background
+0; as text on any other background; and as a background. One colour cannot serve
+for all three: 7 is white on a blue bar, and on a light page white text is not
+there to read. There is no black.
 
 # The text
 
@@ -90,12 +97,20 @@ combining or zero-width code point (Mn, Me, Cf), and nothing of East Asian Wide
 or Fullwidth width. Code points Unicode calls ambiguous in width count as one
 column.
 
+These rules are the PRODUCER's, kept where text enters, by the Unicode tables it
+has. A decoder asks only what needs no table and never changes: forty code
+points of UTF-8, none a control character (U+0000 to U+001F, U+007F to U+009F).
+So a row is valid by its bytes alone, whatever Unicode version a decoder was
+built with; a wide or combining code point that does reach a renderer is clipped
+to its column (Rendering) and moves nothing.
+
 # Segments and links
 
 A SEGMENT is a stretch of a row in one foreground and one background, and a LINK
 if it has a target. A link is exactly one segment. A renderer that lets a link
 be activated reports the row, the segment's start and end, and the target; the
-format never resolves or follows a target.
+format never resolves or follows a target. A tap on a link reaches it, and on a
+row with a single link so does a tap anywhere on the row.
 
 # The canonical form
 
@@ -130,9 +145,9 @@ of records.
 # Rendering
 
 .term the column grid
-A renderer gives every column a box of whole pixels -- the font's character
-advance by a fixed line height -- and places each code point in its column's
-box, clipped to it, never letting a font's advance decide a position.
+A renderer gives every column a box of whole device pixels -- the font's
+character advance by a fixed line height -- and places each code point in its
+column's box, clipped to it, never letting a font's advance decide a position.
 .term the drawn set
 These seventeen code points are drawn as shapes to their box's edges, never
 taken from a font: ─ │ ┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼ as lines from the box's centre to its
