@@ -10,7 +10,6 @@ package pica
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
 	"repani.com/typeset/tbl"
@@ -21,11 +20,10 @@ import (
 // The refusals that are pica's own; the language's errors are tbl's.
 // Both come as a *tbl.Error, at the line and column at fault.
 var (
-	ErrTableRelative = errors.New("pica: a table's first .fmt gives every column a width")
-	ErrTableLink     = errors.New("pica: tables set no links")
-	ErrTableHeader   = errors.New("pica: the header row (^) is the table's first row")
-	ErrTableRow      = errors.New("pica: a blank line or a --- rule is not a pica table row")
-	ErrTableEmpty    = errors.New("pica: a full .fmt with no rows under it")
+	ErrTableLink   = errors.New("pica: tables set no links")
+	ErrTableHeader = errors.New("pica: the header row (^) is the table's first row")
+	ErrTableRow    = errors.New("pica: a blank line or a --- rule is not a pica table row")
+	ErrTableEmpty  = errors.New("pica: a full .fmt with no rows under it")
 )
 
 // Table is one grid of a parsed .fmt block: the rows from a full
@@ -34,28 +32,6 @@ var (
 // several full formats is several Tables, the later ones Tight.
 type Table struct {
 	tt tbl.Table // the rows, each with its format
-}
-
-// tableFormats reads a .fmt block's formats. Every refusal comes as a
-// *tbl.Error at the line and column at fault.
-type tableFormats struct {
-	fs  tbl.Formats
-	cur tbl.Format
-}
-
-// apply reads one spec, starting at line line, column col, and
-// reports whether it is full -- the start of a new grid. The first
-// spec of a block must be full.
-func (f *tableFormats) apply(spec string, line, col int) (bool, error) {
-	fm, full, err := f.fs.Apply(spec, line, col)
-	if errors.Is(err, tbl.ErrNoFull) {
-		return false, &tbl.Error{Line: line, Col: col, Err: fmt.Errorf("%w: %q", ErrTableRelative, spec)}
-	}
-	if err != nil {
-		return false, err
-	}
-	f.cur = fm
-	return full, nil
 }
 
 // Narrow is the width the spec narrows the table to, or 0.

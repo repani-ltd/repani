@@ -2,6 +2,7 @@ package tbl
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -248,6 +249,76 @@ func TestLayoutDecimalComma(t *testing.T) {
 		g, err := tb.Columns(12)
 		if err != nil || g.Nums()[0].Comma != c.comma {
 			t.Errorf("%q: %+v, %v; want a comma %v", c.cells, g.Nums(), err, c.comma)
+		}
+	}
+}
+
+func TestLayoutFitted(t *testing.T) {
+	// A first format without widths takes them from the cells: every
+	// column as wide as its widest, two blanks between them, a bold
+	// header's label a cell wider than it reads.
+	rows := strings.Split(`^Item | Net | Remark
+Paper | 1,250.00 | A4
+Ink and toner | (3.5) | restated
+.. a note of any length weighs nothing | |
+.fmt L S S
+A cell over several columns weighs nothing`, "\n")
+	check(t, build(t, ".fmt L N L\n"+strings.Join(rows, "\n"), 34), 34, `
+Item             Net      Remark  |
+Paper          1,250.00   A4      |
+Ink and toner     (3.5)   restated|
+a note of any                     |
+length weighs                     |
+nothing                           |
+A cell over several columns       |
+weighs nothing                    |
+`)
+
+	var tb Table
+	var f Formats
+	fm, full := apply(t, &f, "L N L")
+	if !full {
+		t.Error("a first format without widths is relative")
+	}
+	for i, line := range rows[:4] {
+		r, err := ParseRow(line, i+1, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tb.Add(fm, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		measure int
+		want    []Span
+	}{
+		{80, []Span{{0, 13}, {15, 24}, {26, 34}}}, // no wider than its cells
+		{32, []Span{{0, 13}, {14, 23}, {24, 32}}}, // one blank before a cell wraps
+		{28, []Span{{0, 7}, {9, 18}, {20, 28}}},   // a word each, the rest to the wider
+		{24, []Span{{0, 5}, {6, 15}, {16, 24}}},
+		{20, []Span{{0, 3}, {4, 13}, {14, 20}}}, // words break, the number does not
+	} {
+		g, err := tb.Columns(tc.measure)
+		if err != nil || !slices.Equal(g.Spans(), tc.want) {
+			t.Errorf("at %d: %v, %v, want %v", tc.measure, g, err, tc.want)
+		}
+	}
+	if _, err := tb.Columns(12); !errors.Is(err, ErrFit) {
+		t.Errorf("a number and two columns in 12: %v", err)
+	}
+}
+
+func TestLongest(t *testing.T) {
+	for s, want := range map[string]int{
+		"":                       0,
+		"two words":              5,
+		"well-known":             5, // after a hyphen of its own
+		"typeset/tbl/SPEC.t now": 8, // at the seams of a path
+		"unbreakable":            11,
+	} {
+		if got := longest(s); got != want {
+			t.Errorf("longest(%q) = %d, want %d", s, got, want)
 		}
 	}
 }

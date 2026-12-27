@@ -295,6 +295,11 @@ func (s *formSheet) table(t *pica.Table, block, line int) ([]item, error) {
 		return nil, err
 	}
 	spans, rows := grid.Spans(), t.Cells()
+	// Boxes share the rule between them, which stands in a gap of one
+	// cell: a wider gap, a fitted table's, goes to the box on its left.
+	for i := range spans[1:] {
+		spans[i].End = spans[i+1].Start - 1
+	}
 	cells := make([][]cell, len(rows))
 	for i, r := range rows {
 		for _, b := range r.Cells {

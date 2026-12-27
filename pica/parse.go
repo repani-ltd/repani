@@ -669,7 +669,8 @@ func collectUntilEnd(lines []string, open int, kind string) ([]string, int, erro
 func parseTableBlock(lines []string, atLine int) ([]Block, error) {
 	bad := func(err error) ([]Block, error) { return nil, fmt.Errorf("%w: %w", ErrBadAttr, err) }
 	var (
-		fs   tableFormats
+		fs   tbl.Formats
+		fm   tbl.Format
 		out  []Block
 		t    *Table
 		tAt  int
@@ -684,7 +685,7 @@ func parseTableBlock(lines []string, atLine int) ([]Block, error) {
 		if commandWord(trimmed) != ".fmt" {
 			r, err := tbl.ParseRow(line, n, 1)
 			if err == nil {
-				err = t.add(fs.cur, r)
+				err = t.add(fm, r)
 			}
 			if err != nil {
 				return bad(err)
@@ -696,8 +697,9 @@ func parseTableBlock(lines []string, atLine int) ([]Block, error) {
 		if at := strings.LastIndex(line, rest); rest != "" && at >= 0 {
 			col = utf8.RuneCountInString(line[:at]) + 1
 		}
-		full, err := fs.apply(rest, n, col)
-		if err != nil {
+		var full bool
+		var err error
+		if fm, full, err = fs.Apply(rest, n, col); err != nil {
 			return bad(err)
 		}
 		if full {

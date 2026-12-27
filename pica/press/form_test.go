@@ -123,6 +123,28 @@ func TestFormOutlineAfterParagraph(t *testing.T) {
 	}
 }
 
+// The boxes of a fitted table, set two cells apart on a page without
+// rules, share the rule between them in a form.
+func TestFormFittedTable(t *testing.T) {
+	doc, err := pica.Parse("T\n\n.fmt L N P\n^Item | Net | Remark\nInk | 1.50 | restated\n.end\n\n.width 60\n.layout form\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := PDF(doc, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	upright := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(\S+) \S+ m (\S+) \S+ l S`).FindAllStringSubmatch(string(inflate(t, out)), -1) {
+		if m[1] == m[2] {
+			upright[m[1]] = true
+		}
+	}
+	if len(upright) != 4 {
+		t.Errorf("three columns stand between %d rules: %v", len(upright), upright)
+	}
+}
+
 func TestFormTooNarrow(t *testing.T) {
 	doc, err := pica.Parse("T\n\nBody.\n\n.width 200\n.paper a5\n.layout form\n")
 	if err != nil {

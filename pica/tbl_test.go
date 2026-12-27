@@ -338,8 +338,7 @@ func TestTable_LayoutMeasuredHeader(t *testing.T) {
 
 func TestTable_InvalidSpec(t *testing.T) {
 	for _, spec := range []string{"", "3X", "abc", "3L *L *R", "4L/q"} {
-		var fs tableFormats
-		if _, err := fs.apply(spec, 1, 1); err == nil {
+		if _, _, err := new(tbl.Formats).Apply(spec, 1, 1); err == nil {
 			t.Errorf("spec %q accepted", spec)
 		}
 	}
@@ -468,12 +467,31 @@ Major    REQ founded the
 	}
 }
 
+func TestFittedTable(t *testing.T) {
+	// A block whose first format gives no widths takes them from its
+	// cells, at whatever .width the document has; what cannot fit is
+	// Parse's to refuse, with its line.
+	const src = "T\n\n.fmt L N P\n^Item | Net | Remark\nInk | 1,250.00 | restated after the audit\n.fmt L S S\nover all three\n.end\n\n.width "
+	for width, want := range map[string]string{
+		"60": "T\n\nItem     Net     Remark\n-----  --------  ------------------------\nInk    1,250.00  restated after the audit\nover all three\n",
+		"30": "T\n\nItem     Net     Remark\n-----  --------  -------------\nInk    1,250.00  restated\n                 after the\n                 audit\nover all three\n",
+	} {
+		if got := mustParse(t, src+width+"\n").Text(); got != want {
+			t.Errorf(".width %s:\n%s\nwant\n%s", width, got, want)
+		}
+	}
+	var e *tbl.Error
+	if _, err := Parse(src + "10\n"); !errors.Is(err, tbl.ErrFit) || !errors.As(err, &e) || e.Line != 3 {
+		t.Errorf(".width 10: %v", err)
+	}
+}
+
 func TestFmtBlockErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name, src string
 		want      error
 	}{
-		{"relative first", "T\n\n.fmt L L\na | b\n.end\n", ErrTableRelative},
+		{"relative first", "T\n\n.fmt\na | b\n.end\n", tbl.ErrNoFull},
 		{"empty grid mid-block", "T\n\n.fmt 4L\na\n.fmt 4L 4L\n.fmt 4L\nb\n.end\n", ErrTableEmpty},
 		{"empty grid at the end", "T\n\n.fmt 4L\na\n.fmt 4L 4L\n.end\n", ErrTableEmpty},
 		{"caret with no row above", "T\n\n.fmt 4L 4L\n.fmt ^ L\na\n.end\n", tbl.ErrContinue},

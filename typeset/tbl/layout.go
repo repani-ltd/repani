@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"repani.com/typeset/format"
@@ -320,29 +321,20 @@ func (t *Table) Columns(measure int) (*Grid, error) {
 	if len(t.entries) == 0 {
 		return nil, errors.New("tbl: a table with no rows")
 	}
-	grid, err := fit(t.entries[0].fm, measure)
-	if err != nil {
-		return nil, err
-	}
 	// The N columns' decimal metrics, over the single boxes of data
 	// and total rows under a format where the column is N: first the
 	// point -- a comma when some number can only be read with one and
 	// none only with a full stop -- then the measures from it.
-	nums := make([][]string, len(grid.spans))
+	f := t.entries[0].fm
+	grid := newGrid(len(f.Cols))
+	nums := make([][]string, len(f.Cols))
 	for _, e := range t.entries {
 		for i, c := range e.fm.Cols {
 			grid.num[i] = grid.num[i] || c.Align == 'N'
 		}
 		for _, b := range e.boxes {
-			if b.Cont || b.Align != 'N' {
-				continue
-			}
-			c, w := e.row.Cells[b.Cell], grid.width(b.Box)
-			if e.row.Role != Header && strings.ContainsAny(c.Text, "0123456789") && utf8.RuneCountInString(c.Text) > w {
-				return nil, errAt(e.row.Line, c.Col, ErrNumber, "%q in a box of %d", c.Text, w)
-			}
-			if b.Single() && (e.row.Role == None || e.row.Role == Total) {
-				nums[b.First] = append(nums[b.First], c.Text)
+			if !b.Cont && b.Align == 'N' && b.Single() && (e.row.Role == None || e.row.Role == Total) {
+				nums[b.First] = append(nums[b.First], e.row.Cells[b.Cell].Text)
 			}
 		}
 	}
@@ -359,7 +351,101 @@ func (t *Table) Columns(measure int) (*Grid, error) {
 			grid.measure(i, s)
 		}
 	}
+	var err error
+	if f.fitted() {
+		grid.spans, err = t.fit(grid, measure)
+	} else {
+		grid.spans, err = fit(f, measure)
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range t.entries {
+		for _, b := range e.boxes {
+			if b.Cont || b.Align != 'N' || e.row.Role == Header {
+				continue
+			}
+			c, w := e.row.Cells[b.Cell], grid.width(b.Box)
+			if strings.ContainsAny(c.Text, "0123456789") && utf8.RuneCountInString(c.Text) > w {
+				return nil, errAt(e.row.Line, c.Col, ErrNumber, "%q in a box of %d", c.Text, w)
+			}
+		}
+	}
 	return grid, nil
+}
+
+// fit places the columns of a fitted table within a measure, each as
+// wide as its widest cell when they all can be; else as wide as its
+// longest word at the least, and what is left shared out by how much
+// more each would take; and where the words do not fit either, its
+// numbers at the least. Only cells of one column weigh, and no note's. A
+// header's count one more: it sets bold, and in some faces wider.
+func (t *Table) fit(grid *Grid, measure int) ([]Span, error) {
+	f := t.entries[0].fm
+	width, n := f.within(measure), len(f.Cols)
+	number, word, text := make([]int, n), make([]int, n), make([]int, n)
+	for i := range n {
+		number[i], word[i], text[i] = 1, 1, 1
+	}
+	for _, e := range t.entries {
+		for _, b := range e.boxes {
+			if b.Cont || !b.Single() || e.row.Role == Note {
+				continue
+			}
+			i, s := b.First, e.row.Cells[b.Cell].Text
+			all, piece := utf8.RuneCountInString(s), longest(s)
+			switch {
+			case e.row.Role == Header:
+				all, piece = all+1, piece+1
+			case b.Align == 'N' && strings.ContainsAny(s, "0123456789"):
+				if whole, _, ok := splitAt(s, grid.comma[i]); ok {
+					all = utf8.RuneCountInString(whole) + grid.frac[i]
+					if grid.paren[i] {
+						all++
+					}
+				}
+				piece, number[i] = all, max(number[i], all)
+			case b.Clip:
+				piece = all
+			}
+			word[i], text[i] = max(word[i], piece), max(text[i], all)
+		}
+	}
+	for _, try := range []struct {
+		least, most []int
+		gap         int
+	}{
+		{text, text, wideGap}, {text, text, gap},
+		{word, text, wideGap}, {word, text, gap},
+		{number, word, gap},
+	} {
+		if w := between(try.least, try.most, width-(n-1)*try.gap); w != nil {
+			return place(w, try.gap), nil
+		}
+	}
+	need := (n - 1) * gap
+	for _, w := range number {
+		need += w
+	}
+	return nil, errAt(f.Line, f.Col, ErrFit, "%d columns need %d of %d", n, need, width)
+}
+
+// longest is the longest piece of a cell that breaks nowhere without a
+// hyphen: a word, or the part of a path between two of its seams.
+func longest(s string) int {
+	most := 0
+	for _, w := range wrap.Fields(s) {
+		r, from := []rune(w), 0
+		if strings.IndexFunc(w, func(r rune) bool { return !unicode.IsLetter(r) }) >= 0 {
+			for _, p := range hyphen.Default.Hyphenate(w) {
+				if !unicode.IsLetter(r[p-1]) || !unicode.IsLetter(r[p]) {
+					most, from = max(most, p-from), p
+				}
+			}
+		}
+		most = max(most, len(r)-from)
+	}
+	return most
 }
 
 // Layout lays the table out on a measure -- board's 40, a document's

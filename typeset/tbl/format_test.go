@@ -104,10 +104,13 @@ func TestFormatErrors(t *testing.T) {
 		col  int
 		msg  string
 	}{
-		{"", "L R", ErrNoFull, 1, "none came before"},
 		{"", "", ErrNoFull, 1, "none came before"},
+		{"", "r", ErrNoFull, 1, "none came before"},
+		{"", "L ^", ErrContinue, 3, "belongs in a relative format"},
+		{"", "S L", ErrSpan, 1, "the first has none"},
 		{"", "5L R", ErrMixedWidths, 4, "every column a width"},
 		{"", "L 5R", ErrMixedWidths, 3, "every column a width"},
+		{"", "*L R", ErrMixedWidths, 4, "every column a width"},
 		{"", "5L c", ErrToken, 4, "must be the first token"},
 		{"", "5L 30", ErrToken, 4, "before the columns"},
 		{"", "30 30 5L", ErrToken, 4, "once"},
@@ -132,6 +135,8 @@ func TestFormatErrors(t *testing.T) {
 		{"5L 5L", "c 20 L L", ErrNarrowRelative, 3, ""},
 		{"5L 5L", "S L", ErrSpan, 1, "the first has none"},
 		{"5L 5L", "L Sg", ErrSpan, 3, "carries no code"},
+		{"L L", "L L L", ErrColumnCount, 1, "3 columns"}, // relative to a fitted one
+		{"L L", "20 L L", ErrNarrowRelative, 1, "belongs to the full format"},
 	} {
 		var f Formats
 		if tc.full != "" {

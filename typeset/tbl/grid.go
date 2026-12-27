@@ -8,8 +8,10 @@ import (
 	"repani.com/typeset/format"
 )
 
-// gap is the blank columns between two columns.
-const gap = 1
+// gap is the blank columns between two columns, and wideGap those
+// between two of a fitted format, whose columns have no room of their
+// own to spare.
+const gap, wideGap = 1, 2
 
 // Span is a stretch of grid columns, Start to End, the end exclusive.
 type Span struct{ Start, End int }
@@ -147,15 +149,26 @@ func (g *Grid) Nums() []Num {
 // width is box b's width in grid columns, the gaps inside it included.
 func (g *Grid) width(b Box) int { return g.spans[b.Last].End - g.spans[b.First].Start }
 
-// fit fits f's columns to a measure -- the narrowing when it is less,
-// else the measure -- with gap columns between them: the auto column
-// takes what the others and the gaps leave, at least 1; columns that
-// cannot fit are an error. The grid has no N metrics yet.
-func fit(f Format, measure int) (*Grid, error) {
-	width := measure
-	if f.Narrow > 0 && f.Narrow < measure {
-		width = f.Narrow
+// newGrid is a grid of n columns, none placed or measured yet.
+func newGrid(n int) *Grid {
+	return &Grid{num: make([]bool, n), frac: make([]int, n), paren: make([]bool, n), comma: make([]bool, n)}
+}
+
+// within is the width f's columns have of a measure: the narrowing when
+// it is less.
+func (f Format) within(measure int) int {
+	if f.Narrow > 0 {
+		return min(f.Narrow, measure)
 	}
+	return measure
+}
+
+// fit places the columns of a format that names their widths within a
+// measure, gap columns between them: the auto column takes what the
+// others and the gaps leave, at least 1; columns that cannot fit are an
+// error.
+func fit(f Format, measure int) ([]Span, error) {
+	width := f.within(measure)
 	widths := make([]int, len(f.Cols))
 	fixed, auto := (len(f.Cols)-1)*gap, -1
 	for i, c := range f.Cols {
@@ -174,14 +187,41 @@ func fit(f Format, measure int) (*Grid, error) {
 	case fixed > width:
 		return nil, errAt(f.Line, f.Col, ErrFit, "%d columns need %d of %d", len(widths), fixed, width)
 	}
-	g := &Grid{spans: make([]Span, len(widths)), num: make([]bool, len(widths)),
-		frac: make([]int, len(widths)), paren: make([]bool, len(widths)), comma: make([]bool, len(widths))}
-	at := 0
+	return place(widths, gap), nil
+}
+
+// place sets columns of widths side by side, gap between them.
+func place(widths []int, gap int) []Span {
+	spans, at := make([]Span, len(widths)), 0
 	for i, w := range widths {
-		g.spans[i] = Span{at, at + w}
+		spans[i] = Span{at, at + w}
 		at += w + gap
 	}
-	return g, nil
+	return spans
+}
+
+// between is widths that fill room, from least to most, what is left
+// over least shared out by how much more each column would take: most
+// itself when that fits, nil when least does not.
+func between(least, most []int, room int) []int {
+	over, want := room, 0
+	for i := range least {
+		over -= least[i]
+		want += most[i] - least[i]
+	}
+	switch {
+	case over < 0:
+		return nil
+	case over >= want:
+		return most
+	}
+	out, sum := make([]int, len(least)), 0
+	for i := range out {
+		next := sum + most[i] - least[i]
+		out[i] = least[i] + next*over/want - sum*over/want
+		sum = next
+	}
+	return out
 }
 
 // measure folds a cell of N column i into the column's metrics: the

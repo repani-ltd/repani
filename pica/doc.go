@@ -38,13 +38,16 @@ character (NFC).
 	                 document structure rots
 	---              a horizontal rule (3+ dashes, nothing else)
 	.fmt [W] SPEC    a table block: rows follow, cells separated by
-	  ^a | b | c     "|"; ends with .end. W (optional) narrows the
-	  a | b | c      table to W runes when smaller than the document
-	.fmt SPEC        width. Further .fmt lines change the format of
-	  d | e          the rows under them -- see the Tables section.
-	.end             Rows may be marked: "^" the header, which
-	                 comes first; "=" a total row; ".." a note row.
-	                 A full format with no rows is an error
+	  ^a | b | c     "|"; ends with .end. SPEC is a letter a
+	  a | b | c      column (L N P), the columns as wide as their
+	.fmt SPEC        cells ask, or a width with each (12L 9N *P).
+	  d | e          W (optional) narrows the table to W runes when
+	.end             smaller than the document width. Further .fmt
+	                 lines change the format of the rows under them
+	                 -- see the Tables section. Rows may be marked:
+	                 "^" the header, which comes first; "=" a total
+	                 row; ".." a note row. A full format with no
+	                 rows is an error
 	.pre [N]         a verbatim block, never refilled; ends with
 	  lines...       .end. A line longer than the page turns over:
 	.end             each piece but the last ends in "⏎", and the
@@ -257,17 +260,19 @@ monospace layout (the text writer ignores .font entirely).
 
 Tables are the table language pica shares with board
 (repani.com/typeset/tbl), less what pica does not set: links, and
-blank and "---" rows. A table block opens with a .fmt
-line and closes with .end. Each .fmt line is a FORMAT: a FULL
-format gives every column a width and defines a grid; a RELATIVE
-format gives none, lists every column of the last full format's
-grid (or none, for that format again), and changes only alignments
-and clips for the rows under it. The block's first format is full.
-A later full format begins a new grid, stacked under the one
-before with no gap -- one block, several grids. A full format's
-column spec is an optional narrowing width, then space-separated
-<width><align>[!] tokens; a relative format's tokens are
-<align>[!]:
+blank and "---" rows. A table block opens with a .fmt line and
+closes with .end. Each .fmt line is a FORMAT, one token a column.
+The block's first is FULL: it defines the grid. Given alignments
+alone, as ".fmt L N P", it fits the columns to their cells: each as
+wide as its widest where the table fits the page, else as wide as
+its longest word and a share of what is left. Given a width on every
+column, as ".fmt 12L 9N *P", it sets them so. A later format with
+widths is full too and begins a new grid, stacked under the one
+before with no gap -- one block, several grids. A later one without
+is RELATIVE: it lists every column of the last full format's grid
+(or none, for that format again), and changes only alignments and
+clips for the rows under it. A full format may open with a narrowing
+width; then come space-separated [width]<align>[!] tokens:
 
 	width   integer rune count, or "*" to auto-fill the remainder
 	        (at most one auto column)
@@ -280,28 +285,28 @@ column spec is an optional narrowing width, then space-separated
 	        in a column where some number can only be read so
 	        (14,5 or 1.500,00) and none only the other way;
 	        accounting negatives "(1.23)" reserve a trailing
-	        paren slot for the whole column. A cell with a digit in it that is wider than
-	        its column is an error, never cut; words (a header,
-	        "n/a") set right at the units position, and wrap when
-	        they are too wide. HTML sets the column right: a
-	        browser aligns no decimal point.
+	        paren slot for the whole column. A cell with a digit
+	        in it that is wider than its column is an error, never
+	        cut; words (a header, "n/a") set right at the units
+	        position, and wrap when they are too wide. HTML sets
+	        the column right: a browser aligns no decimal point.
 	        P = prose: the cell holds running prose. In mono
 	        documents and the text page it lays out exactly as L;
 	        in a sans document the PDF writers set the cell in the
 	        body face, ragged, wrapped at the column's measure —
 	        code columns stay mono, prose columns read as prose
 
-Cells WRAP by default: overflow continues on following lines,
-other cells padded blank, and such a multi-line row is an atomic
-unit for column-splitting writers. Append "!" to a token to clip
-that column instead ("5L! 4R!"). Columns are joined by a single
-space. "|" always separates cells (there is no escape for a
-literal one). A row with more cells than its format has cells to
-fill -- columns, less those S joins to their left and ^ continues
--- is an error; a row with fewer is a SHORT ROW, whose last cell
-spans
-every remaining column, up to the next ^ column. A cell may not
-start with "@", the link mark pica does not set.
+Cells WRAP by default: overflow continues on following lines, other
+cells padded blank, and such a multi-line row is an atomic unit for
+column-splitting writers. Append "!" to a token to clip that column
+instead ("5L! 4R!"). Columns are joined by a single space, those of
+a fitted table by two where there is room. "|" always separates
+cells (there is no escape for a literal one). A row with more cells
+than its format has cells to fill -- columns, less those S joins to
+their left and ^ continues -- is an error; a row with fewer is a
+SHORT ROW, whose last cell spans every remaining column, up to the
+next ^ column. A cell may not start with "@", the link mark pica
+does not set.
 
 COLOURS are tbl's codes: a letter for the text (d r g y b m c w:
 default, red, green, yellow, blue, magenta, cyan, white), "/" and

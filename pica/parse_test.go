@@ -552,7 +552,7 @@ func TestParse_ErrorPrecision(t *testing.T) {
 		want      error
 		msg       string
 	}{
-		{"width without spec", "T\n\n.fmt 3\na | b\n.end\n", ErrTableRelative, "every column a width"},
+		{"width without spec", "T\n\n.fmt 3\na | b\n.end\n", tbl.ErrNoFull, "none came before"},
 		{".end in trailer", "T\n\nBody.\n\n.width 40\n.end\n", ErrStrayEnd, ".end"},
 		{"empty table", "T\n\n.fmt 4L\n.end\n", ErrTableEmpty, "no rows under it"},
 		{"third heading level", "T\n\n### deep\n", ErrBadAttr, "two levels"},
