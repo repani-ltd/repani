@@ -5,6 +5,7 @@ package pica
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -82,20 +83,53 @@ type Doc struct {
 	Rights  string // .rights imprint/copyright notice ("" = none)
 	Trailer Trailer
 	Blocks  []Block
+
+	dashed bool
 }
 
 // Byline renders the .by/.date header line: "by BY -- DATE" with
-// whichever parts are present, "" when neither is set. Both writers
-// use it, so the header stays identical across surfaces.
+// whichever parts are present, "" when neither is set. Every writer
+// uses it, so the header stays identical across surfaces, but for the
+// dash of a Dashed document.
 func (d *Doc) Byline() string {
+	between := " -- "
+	if d.dashed {
+		between = dash
+	}
 	switch {
 	case d.By != "" && d.Date != "":
-		return "by " + d.By + " -- " + d.Date
+		return "by " + d.By + between + d.Date
 	case d.By != "":
 		return "by " + d.By
 	default:
 		return d.Date
 	}
+}
+
+// dash is the typescript's dash, a word "--", as a printer sets it: the
+// em dash it stands for, held to the word before it so that no line
+// opens with one.
+const dash = "\u00a0— "
+
+// Dashed is d with the dashes of its prose set (dash): for a writer in
+// which a hyphen is narrower than a dash, HTML and the sans PDF. The text
+// page and a mono PDF keep what was typed, and so do table cells and
+// verbatim lines everywhere, which are data.
+func (d *Doc) Dashed() *Doc {
+	set := func(s *string) { *s = strings.ReplaceAll(*s, " -- ", dash) }
+	out := *d
+	out.dashed = true
+	set(&out.Title)
+	set(&out.By)
+	set(&out.Rights)
+	out.Blocks = slices.Clone(d.Blocks)
+	for i := range out.Blocks {
+		b := &out.Blocks[i]
+		set(&b.Text)
+		set(&b.Label)
+		set(&b.Attrib)
+	}
+	return &out
 }
 
 // Sentinel errors for Parse. ErrBadAttr covers every malformed

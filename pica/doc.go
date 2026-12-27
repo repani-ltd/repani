@@ -158,6 +158,12 @@ in which any item turns over gains half-line gaps between items,
 where the text page stays tight). Structural commands (.fmt, .pre,
 .end) and the layout trailer never appear in any output.
 
+A word "--" is the typescript's dash. HTML and the sans PDF set it as
+the em dash it stands for, held to the word before it so that no line
+opens with one, in the title, the byline and wherever prose, a heading
+or a label is. The text page and a mono PDF keep it as typed, and so
+do table cells and verbatim lines everywhere.
+
 # Emphasis
 
 _emphasis_ is the language's single inline concept: prose wrapped

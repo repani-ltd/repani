@@ -22,6 +22,9 @@ const mastRuleGap = 4.0
 // of page one: publishing policy, chosen where the PDF is made, never
 // in the document.
 func PDF(doc *pica.Doc, mark bool) ([]byte, error) {
+	if doc.Trailer.Font == "sans" {
+		doc = doc.Dashed()
+	}
 	switch doc.Trailer.Layout {
 	case "report":
 		return report(doc, mark)

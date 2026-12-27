@@ -92,6 +92,11 @@ func TestPDFCarriesTheText(t *testing.T) {
 			if strings.Contains(page, "_") {
 				t.Errorf("%s, %s: an emphasis marker is drawn", layout, font)
 			}
+			// The byline's dash and the attribution's are the sans face's
+			// own, and typed ones in a mono document.
+			if n, want := strings.Count(page, "—"), map[string]int{"sans": 2}[font]; n != want {
+				t.Errorf("%s, %s: %d dashes, want %d", layout, font, n, want)
+			}
 		}
 	}
 }

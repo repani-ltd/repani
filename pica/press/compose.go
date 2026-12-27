@@ -263,7 +263,7 @@ func compose(doc *pica.Doc, t typo) ([]fblock, error) {
 				measure := t.units - 2*qi
 				fb.segs = sansProse(blk.Text, measure, measure, qi, qi)
 				if blk.Attrib != "" {
-					for _, ln := range wrap.Ragged("-- "+blk.Attrib, measure, m) {
+					for _, ln := range wrap.Ragged("— "+blk.Attrib, measure, m) {
 						sl := sline{words: ln.Words, gaps: wrap.Gaps(ln, measure, m, true), indent: qi + measure - ln.Width}
 						fb.segs = append(fb.segs, seg{lines: []sline{sl}})
 					}
