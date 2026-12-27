@@ -349,23 +349,28 @@ distributes slack as whole spaces; proportional writers supply
 font-metric measurers (thousandths of an em) and spread slack
 continuously across the gaps. Under a proportional measurer,
 justified gaps may also shrink up to a third of a space (the hang
-and the shrink allowance are both zero on the monospace grid), and
-a line-final hyphen hangs 70% of its width
-into the right margin so the flush edge stays optically straight.
-A word wider than the measure is hyphenated at the last point that
-fits, and where none fits it is cut at the measure, with no hyphen:
-every line fits, but a single character wider than the measure.
-An explicit hyphen in a compound is a break point after the
-hyphen (after the last of a run), never before it, and never
-leaving fewer than two letters on either side. Words break at
-spaces; a no-break space (U+00A0, also U+2007 and U+202F) is not a
-break point, so "Open sig" stays on one line.
-WrapLines (ragged) and JustifyLines (justified, emphasis-aware)
-are the measured primitives; JustifyText is the monospace
-paragraph flushed to its measure. Each takes the first line's
-measure apart, for a run-in .term label; all document structure
-goes through Parse. Every primitive hyphenates with every embedded
-pattern set.
+and the shrink allowance are both zero on the monospace grid), and a
+line-final hyphen hangs 70% of its width into the right margin so
+the flush edge stays optically straight. A word wider than the
+measure is hyphenated at the last point that fits, and where none
+fits it is cut at the measure, with no hyphen: every line fits, but
+a single character wider than the measure. Two letters at the least
+stay before a hyphen and three follow it (two in Greek). An explicit
+hyphen in a compound is a break point after the hyphen (after the
+last of a run), never before it, and never leaving fewer than two
+letters on either side. Only words are hyphenated. A path, an
+address, an identifier or anything else with a digit, a mark or an
+inner capital in it is a name: a hyphen added inside it would read
+as its own, so it breaks after a separator of its own (/ _ - : = &
+and their like) or before a full stop, with nothing added, and
+otherwise stays whole. Words break at spaces; a no-break space
+(U+00A0, also U+2007 and U+202F) is not a break point, so "Open sig"
+stays on one line. WrapLines (ragged) and JustifyLines (justified,
+emphasis-aware) are the measured primitives; JustifyText is the
+monospace paragraph flushed to its measure. Each takes the first
+line's measure apart, for a run-in .term label; all document
+structure goes through Parse. Every primitive hyphenates with every
+embedded pattern set.
 
 Widths count runes, not display cells: double-width (CJK) glyphs
 misalign. The package targets scripts where one rune is one

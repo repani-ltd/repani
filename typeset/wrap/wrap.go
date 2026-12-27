@@ -34,12 +34,12 @@ import (
 	"unicode/utf8"
 )
 
-// Hyphenator finds where a word may be hyphenated: ascending rune
-// indices into word, each strictly inside it, at which a line may
-// end with the word's prefix and a hyphen. A point just after an
-// explicit hyphen ("four-|line") reuses that hyphen instead of
-// adding one. hyphen.Default is the implementation; a nil
-// Hyphenator hyphenates nothing.
+// Hyphenator finds where a line may end inside a word: ascending rune
+// indices into word, each strictly inside it. A point between two
+// letters ends the line with the word's prefix and a hyphen; one after
+// a mark of the word's own ("four-|line", "typeset/|wrap") or before one
+// ends it with the prefix as it stands. hyphen.Default is the
+// implementation; a nil Hyphenator breaks no word that fits a line.
 type Hyphenator interface {
 	Hyphenate(word string) []int
 }
@@ -298,10 +298,17 @@ type word struct {
 	text   string
 	width  int
 	points []int
-	prefix []int // the first len(prefix) of points
+	prefix []prefix // of the first len(prefix) points
 	m      Measurer
 	limit  int
 	emph   bool
+}
+
+// prefix is a line end inside a word: its width, and whether it ends in
+// a hyphen, which hangs.
+type prefix struct {
+	width int
+	hangs bool
 }
 
 // words measures tokens for a paragraph whose lines set on first and
@@ -351,22 +358,24 @@ func (w *word) measurePrefixes() {
 	}
 	r := []rune(w.text)
 	for _, p := range w.points {
-		pw := w.m.Width(hyphened(r, p))
+		end := hyphened(r, p)
+		pw := w.m.Width(end)
 		if pw > w.limit {
 			break // prefixes only grow: no later one fits a line
 		}
-		w.prefix = append(w.prefix, pw)
+		w.prefix = append(w.prefix, prefix{pw, strings.HasSuffix(end, "-")})
 	}
 }
 
-// hyphened is the line end a break at rune cut of r sets: the prefix
-// and the hyphen the break adds -- none after an explicit hyphen
-// ("four-line"), which the break reuses instead of doubling.
+// hyphened is the line end a break at rune cut of r sets: the prefix,
+// and a hyphen when the break falls between two letters. After a hyphen
+// of the word's own, or at a seam of a path or an address, it adds
+// nothing.
 func hyphened(r []rune, cut int) string {
-	if r[cut-1] == '-' {
-		return string(r[:cut])
+	if unicode.IsLetter(r[cut-1]) && unicode.IsLetter(r[cut]) {
+		return string(r[:cut]) + "-"
 	}
-	return string(r[:cut]) + "-"
+	return string(r[:cut])
 }
 
 // split breaks w, wider than its line, into the pieces that each fill
@@ -394,7 +403,11 @@ func (w word) split(lw, width, hang int) (pieces []string, rest int) {
 		}
 		piece, cut := "", 0
 		for k := pi; k < len(w.points) && w.points[k]-o <= reach; k++ {
-			if p := hyphened(r[o:], w.points[k]-o); w.m.Width(p) <= lw+hang {
+			p, fit := hyphened(r[o:], w.points[k]-o), lw
+			if strings.HasSuffix(p, "-") {
+				fit += hang
+			}
+			if w.m.Width(p) <= fit {
 				piece, cut = p, w.points[k]
 			}
 		}
@@ -460,6 +473,7 @@ func ragged(m Measurer, penalty float64) *model {
 	return &model{
 		sp:      sp,
 		penalty: penalty,
+		final:   finalHyphenPenalty,
 		line:    func(slack, _ int) float64 { s := float64(slack); return s * s / spsp },
 		last: func(slack, width int) float64 {
 			if slack > width/2 {
@@ -628,7 +642,7 @@ func (md *model) breakLines(words []word, first, width int) []Line {
 			// The line ends inside words[j], at point hp: set its
 			// prefix, and the suffix takes the word's place.
 			w := words[j]
-			add(hyphened([]rune(w.text), w.points[hp]), w.prefix[hp], w.emph)
+			add(hyphened([]rune(w.text), w.points[hp]), w.prefix[hp].width, w.emph)
 			rest(j, w.points[hp])
 		}
 		ln.Width = natural - md.sp
@@ -736,17 +750,19 @@ func (md *model) dp(words []word, start, end, first, measure int, cost []float64
 
 // hyphen finds the cheapest of w's points to end a line at: used is
 // the line's width before w (its gap excluded), or -1 when w starts
-// the line, and words the line's word count with w. The prefix ends
-// in "-", which hangs; the line may shrink by its allowance. It
+// the line, and words the line's word count with w. A prefix ending
+// in "-" hangs; the line may shrink by its allowance. It
 // returns the cost -- the line's, the penalty and tail, the cost of
 // what follows -- and the point's index, or ok false when no prefix
 // fits. Under the ragged model the cheapest is the rightmost that
 // fits; under the justified one the gap cost need not fall as the
 // prefix grows, so every point is tried.
 func (md *model) hyphen(w word, used, width, words int, tail float64) (cost float64, point int, ok bool) {
-	target := width + md.hang
 	for pi := len(w.prefix) - 1; pi >= 0; pi-- {
-		total := w.prefix[pi]
+		total, target := w.prefix[pi].width, width
+		if w.prefix[pi].hangs {
+			target += md.hang
+		}
 		if used >= 0 {
 			total += used + md.sp
 		}

@@ -449,7 +449,7 @@ func TestTryHyphenAtJustify_HangExtendsTarget(t *testing.T) {
 	// width+shrink = 108, so only the hang (target 112, window 115)
 	// admits the break.
 	m := wideMeasurer{}
-	w := word{text: "abcdef", width: 60, points: []int{3}, prefix: []int{40}}
+	w := word{text: "abcdef", width: 60, points: []int{3}, prefix: []prefix{{40, true}}}
 	if _, _, ok := justified(m).hyphen(w, 60, 105, 2, 0); !ok {
 		t.Errorf("hyphen break rejected at width 105: hang should extend the target")
 	}

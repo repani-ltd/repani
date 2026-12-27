@@ -152,9 +152,9 @@ measure   the width of a line of
 slack     the difference between
           a line's natural
           and set width
-gap       the space between
-          two words on a justi-
-          fied line
+gap       the space between two
+          words on a justified
+          line
 shrink    setting gaps below
           their natural width
           to fit a line
@@ -326,8 +326,8 @@ set at its own scale between the
 section heads and the body.
 
 Run                     Cost
-             eur per plate im-
-             pression
+             eur per plate
+             impression
 ------------ -------------------
 morning                1,240.00
 weekend                2,180.50
@@ -335,8 +335,8 @@ color forme
 included
 special                 (312.25)
 credit:
-plate re-
-turned
+plate
+returned
 ------------ -------------------
 Total                  3,108.25
 
