@@ -18,7 +18,7 @@ before a space or the line's end, outside a string.
 
 A schema is one or more files read together, in order, as one: an app's own
 file, say, and a generated file of rows beside it. A name is declared once
-across them all; an error names its file and line. Which stream a schema is for
+across them all; an error names its file and line, and every one is told. Which stream a schema is for
 is the program's to say, not the file's.
 
 .pre
@@ -93,6 +93,9 @@ a group differ in their first item and share no field name. A union (x | p | n)
 takes one position and is of record types, told apart by item 0; alternatives of
 other types are a group.
 
+No two fields that stand side by side share a name, a list and a row have a
+field at least, and a named type is not made of itself. (TestHints)
+
 # 5. Values
 
 A literal is a value of its term's base type, as ROW's text writes it, read by
@@ -111,7 +114,7 @@ by value, strings by their characters' code points.
 # 6. Keys
 
 The templates of one record type do not overlap: no prefix is a prefix of
-another's. Record types may share a template; item 0 tells them apart.
+another's. The field a hole names is of a base type. Record types may share a template; item 0 tells them apart.
 
 # 7. Holding and rows
 
@@ -198,6 +201,14 @@ own computations (a conversion, a share) are the program's.
 
 In a check a sign belongs to the expression: a number there is unsigned, and 2-1
 is a subtraction.
+
+## 8.2 What is refused as the file is read
+
+A check no record could pass, or that would fail on every one, is an error in
+the file: two fields, or a field and a literal, of types that never compare (a
+date and a utc; an f64 and a number), + or - on what is no number, a list's
+function on a single value, and a date or a time written out, 2027-01-31 being
+no subtraction. (TestHints)
 
 # 9. Checking
 
@@ -299,8 +310,8 @@ refused. So is a type held as rows, which is the schema's alone.
 decoded live against the state they make, whatever their order: domains, checks
 and lookups all run. (TestData, TestDataErrors)
 .item D7 EVERY FAULT, WHERE IT IS. Each line that does not read is told, and
-each record's first failure after that, at its field's line, or at the record's
-when it is the key's or a check's. A record that fails only because one it names
+each field the record lacks; then, of a record that reads, each field's failure
+at its line, or, its fields sound, each check's at the record's. A record that fails only because one it names
 is at fault is not told beside it. (TestDataErrors)
 
 No statement here is a schema's, so C11 does not bind a .data file: a program's

@@ -210,6 +210,9 @@ func (s *Schema) flatten(t *typ, bind map[string]string) (*typ, map[string]strin
 		}
 		nb := map[string]string{}
 		for i, prm := range d.params {
+			if i >= len(t.args) { // the lint tells of it
+				break
+			}
 			a := t.args[i]
 			if m, ok := bind[a]; ok {
 				a = m
@@ -293,7 +296,7 @@ func (v view) constrain(bc bcons, base string, item any, sc *scope, live bool) e
 		}
 		d, ok := item.(row.Decimal)
 		if !ok || d.Scale != n {
-			return fmt.Errorf("%s is not at scale %d", text(item), n)
+			return fmt.Errorf("%s is not at scale %d: it has %s after the point", text(item), n, plural(n, "digit"))
 		}
 	case c.isIn:
 		if !live {
@@ -303,7 +306,7 @@ func (v view) constrain(bc bcons, base string, item any, sc *scope, live bool) e
 				}
 			}
 		}
-		var names []string
+		var names, lits []string
 		for _, e := range c.elems {
 			switch {
 			case e.table == "":
@@ -311,6 +314,7 @@ func (v view) constrain(bc bcons, base string, item any, sc *scope, live bool) e
 					return nil
 				}
 				names = append(names, e.lit)
+				lits = append(lits, e.lit)
 			case e.field == "":
 				if v.get(e.table, item) != nil {
 					return nil
@@ -328,7 +332,13 @@ func (v view) constrain(bc bcons, base string, item any, sc *scope, live bool) e
 				names = append(names, e.table+"."+e.field)
 			}
 		}
-		return fmt.Errorf("%s is not in %s", text(item), strings.Join(names, " "))
+		hint := ""
+		if x, ok := item.(string); ok {
+			if n := near(quote(x), lits); n != "" {
+				hint = "; did you mean " + n + "?"
+			}
+		}
+		return fmt.Errorf("%s is not in %s%s", text(item), strings.Join(names, " "), hint)
 	}
 	return nil
 }
@@ -580,7 +590,7 @@ func (v view) keyFields(rc *recType, key string, sc *scope, live bool) error {
 		term, _, _ := v.s.flatten(t, nil)
 		val, err := literal(term.base, hv)
 		if err != nil {
-			return fmt.Errorf("%s key %s: %v", rc.name, k.hole, err)
+			return fmt.Errorf("%s key %s: %s", rc.name, k.hole, misread(term.base, hv, err))
 		}
 		if _, err := v.decodeItem(t, val, sc, nil, live, rc.name+" key "+k.hole); err != nil {
 			return err

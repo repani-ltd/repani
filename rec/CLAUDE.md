@@ -13,6 +13,13 @@ before changing the grammar or the checks.
   `data.go` -- .data files, records as text, read and judged by the
   schema (REC.t 10; `data_test.go`). Go only: no page reads one.
   `check.go` -- record checks: their expressions and when they run.
+  `hint.go` -- what an error says to write instead.
+- An error is read by the agent that wrote the file, and is all it has
+  to correct it by: it names the line and the field, what is wrong,
+  then, after a `;`, the corrected text itself where the file shows
+  what was meant. Every error is told in one run, and a fault is told
+  once. `hint_test.go` holds the words, for `rec.js` too; a new error
+  adds its case there.
 - Decoding is the only checker: Encode converts and Decode names the
   field at fault. Keep it so; a second checker would disagree.
 - What runs on decode reads only the row, its key and records that

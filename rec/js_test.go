@@ -231,6 +231,9 @@ func goCases(t *testing.T) jsCases {
 	for _, l := range lintCases {
 		c.Parse = append(c.Parse, parseCase(File{"test.rec", l.src}))
 	}
+	for _, l := range hintCases {
+		c.Parse = append(c.Parse, parseCase(File{"test.rec", l.src}))
+	}
 	app := File{"app.rec", "a cur:str in iso amount:dec scale iso[cur].digits at a/{cur}\n"}
 	iso := File{"iso.rec", "iso code:str digits:int at iso/{code} once\n  - EUR 2\n"}
 	c.Parse = append(c.Parse, parseCase(app, iso), parseCase(app, iso, File{"more.rec", "\niso code:str at iso/{code}\n"}))
