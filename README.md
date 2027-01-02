@@ -38,8 +38,8 @@ directory is one project; its import path is `repani.com/<dir>/...`.
              (`SPEC.t`); `typeset/raster`, a board of text in
              bytes: rows of segments in eight colours, bold and
              links, whole or as updates, with test cases for a
-             reader or writer in any language (`RASTER.t`; a
-             terminal view, other renderers to come)
+             reader or writer in any language, in Go, with a
+             reader in JavaScript that gives HTML (`RASTER.t`)
 
 krypta, golay and every member of typeset are primitive packages: stdlib, other
 primitives and well-known external packages only (tbl uses

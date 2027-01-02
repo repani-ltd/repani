@@ -489,9 +489,10 @@ found that would need one.
 # What is open
 
 .term reference renderers
-A JavaScript renderer (canvas and layer) and a Go one (PDF, PNG), held together
-by a fixture as lz4s's two are. Both draw a row's segments. Until they come a
-row can be looked at on a terminal (Row.ANSI).
+There is one: raster.js reads a board and its updates in a browser, held to the
+same read cases as the Go reader, and gives the board as HTML, whose colours and
+type are the page's to set. One in Go (PDF, PNG) has not come. A row can be
+looked at on a terminal too (Row.ANSI).
 
 .term PUBLISH for raster pages
 PUBLISH (repani-lab/publish) names raster pages, carries a geometry line and
