@@ -226,9 +226,9 @@ func JustifyMono(para string, first, width int, h Hyphenator) []string {
 // the line fills the measure exactly -- in integers, keeping a renderer
 // deterministic. Negative slack (a proportional line within the
 // breaker's shrink allowance) compresses the gaps the same way. A
-// justified line ending in "-" targets width plus the hyphen's hang, as
-// the breaker does, so the hyphen protrudes into the margin and the
-// flush edge stays optically straight.
+// justified line ending in a hyphen, a full stop or a comma targets
+// width plus the mark's hang, as the breaker does, so the mark protrudes
+// into the margin and the flush edge stays optically straight.
 //
 // Spaces stay natural on a paragraph's last line (last), and on a line
 // so loose that they would open past three: it sets short, for a short
@@ -244,8 +244,8 @@ func Gaps(ln Line, width int, m Measurer, last bool) []int {
 		gaps[i] = sp
 	}
 	slack := width - ln.Width
-	if !last && strings.HasSuffix(ln.Words[k], "-") {
-		slack += hyphenHang(m)
+	if !last {
+		slack += hang(m, ln.Words[k])
 	}
 	if last || slack == 0 || slack > 2*sp*k {
 		return gaps
@@ -265,14 +265,19 @@ func Gaps(ln Line, width int, m Measurer, last bool) []int {
 	return gaps
 }
 
-// hyphenHang is the width a line-final hyphen protrudes into the
-// right margin (optical margin alignment): 70% of the hyphen's
-// advance under the measurer. The justified breaker extends a line's
-// measure by it for a line ending in "-", and Gaps does too, so the
-// flush edge runs through the hyphen instead of jogging left of it.
-// Integer math disables it for the monospace character grid, which
-// cannot protrude a fraction of a cell.
-func hyphenHang(m Measurer) int { return m.Width("-") * 7 / 10 }
+// hang is the width the mark that ends a line protrudes into the right
+// margin (optical margin alignment): 70% of the advance of a hyphen, a
+// full stop or a comma under the measurer, and nothing of any other
+// end. The justified breaker extends a line's measure by it, and Gaps
+// does too, so the flush edge runs through the mark instead of jogging
+// left of it. Integer math disables it for the monospace character
+// grid, which cannot protrude a fraction of a cell.
+func hang(m Measurer, end string) int {
+	if end != "" && strings.IndexByte("-.,", end[len(end)-1]) >= 0 {
+		return m.Width(end[len(end)-1:]) * 7 / 10
+	}
+	return 0
+}
 
 // Fields splits prose into words at breaking whitespace: the ASCII
 // blanks and every Unicode space EXCEPT the no-break ones (U+00A0,
@@ -312,11 +317,11 @@ type word struct {
 	emph   bool
 }
 
-// prefix is a line end inside a word: its width, and whether it ends in
-// a hyphen, which hangs.
+// prefix is a line end inside a word: its width, and its last byte,
+// which may hang.
 type prefix struct {
 	width int
-	hangs bool
+	end   byte
 }
 
 // words measures tokens for a paragraph whose lines set on first and
@@ -371,7 +376,7 @@ func (w *word) measurePrefixes() {
 		if pw > w.limit {
 			break // prefixes only grow: no later one fits a line
 		}
-		w.prefix = append(w.prefix, prefix{pw, strings.HasSuffix(end, "-")})
+		w.prefix = append(w.prefix, prefix{pw, end[len(end)-1]})
 	}
 }
 
@@ -457,20 +462,35 @@ func multiRune(s string) bool {
 }
 
 // model is a breaker's cost model; the one dynamic program and its
-// reconstruction run under it. sp is the interword space, hang a
-// line-final hyphen's protrusion and shrink the most a justified gap
-// may compress, in measurer units. penalty is a hyphen's cost and
-// final the extra cost of one whose suffix starts the paragraph's
-// last line. proactive tries a hyphen even in a word that fits, to
+// reconstruction run under it. sp is the interword space, hang, stop
+// and comma the protrusion of a line-final hyphen, full stop and comma,
+// and shrink the most a justified gap may compress, in measurer units.
+// penalty is a hyphen's cost, final the extra cost of one whose suffix
+// starts the paragraph's last line, and stacked that of one on the line
+// under another. proactive tries a hyphen even in a word that fits, to
 // tighten a justified line. line costs a line that is not the
 // paragraph's last, at its slack and word count; last costs the last
 // line, which sets at natural spacing.
 type model struct {
-	sp, hang, shrink int
-	penalty, final   float64
-	proactive        bool
-	line             func(slack, words int) float64
-	last             func(slack, width int) float64
+	sp, shrink              int
+	hang, stop, comma       int
+	penalty, final, stacked float64
+	proactive               bool
+	line                    func(slack, words int) float64
+	last                    func(slack, width int) float64
+}
+
+// hangs is the protrusion of a line that ends in end.
+func (md *model) hangs(end byte) int {
+	switch end {
+	case '-':
+		return md.hang
+	case '.':
+		return md.stop
+	case ',':
+		return md.comma
+	}
+	return 0
 }
 
 // ragged is the ragged-right model: a line costs its slack squared,
@@ -503,10 +523,13 @@ func justified(m Measurer) *model {
 	spsp := float64(sp) * float64(sp)
 	return &model{
 		sp:        sp,
-		hang:      hyphenHang(m),
+		hang:      hang(m, "-"),
+		stop:      hang(m, "."),
+		comma:     hang(m, ","),
 		shrink:    sp / 3,
 		penalty:   hyphenPenaltyJustify,
 		final:     finalHyphenPenalty,
+		stacked:   stackedHyphenPenalty,
 		proactive: true,
 		line:      func(slack, words int) float64 { return gapCost(slack, words, sp) },
 		last: func(slack, width int) float64 {
@@ -532,6 +555,13 @@ const hyphenPenaltyJustify = 6
 // not prohibitive -- a fragment still beats a grotesquely loose
 // line.
 const finalHyphenPenalty = 40
+
+// stackedHyphenPenalty is the extra cost of a hyphen under another
+// (TeX's \doublehyphendemerits): two line ends in a row that are not
+// words show as a ladder down the margin. As much again as the hyphen
+// itself: that more than halves the pairs in this module's documents and
+// opens no more gaps past two and a half spaces; twice it does.
+const stackedHyphenPenalty = hyphenPenaltyJustify
 
 // gapCost is the justify cost of distributing slack over a line of
 // words tokens under a measurer whose space width is sp. The
@@ -602,10 +632,13 @@ func (md *model) breakLines(words []word, first, width int) []Line {
 	md.dp(words, 0, n, first, width, cost, next, hyph)
 	// rest puts the suffix of words[k] from rune cut in its place and
 	// recomputes the break at k. The suffix never starts the paragraph,
-	// not even word 0's: it sets on width.
+	// not even word 0's: it sets on width. It follows a hyphen, so one
+	// more is stacked.
+	under := *md
+	under.penalty += md.stacked
 	rest := func(k, cut int) {
 		words[k] = words[k].from(cut)
-		md.dp(words, k, k+1, width, width, cost, next, hyph)
+		under.dp(words, k, k+1, width, width, cost, next, hyph)
 	}
 
 	var lines []Line
@@ -684,6 +717,17 @@ func (md *model) dp(words []word, start, end, first, measure int, cost []float64
 				bestCost, bestJ, bestHyph = c, j, h
 			}
 		}
+		// ends is what a hyphen in words[j] costs for the line after it:
+		// the paragraph's last, or one that ends in a hyphen too.
+		ends := func(j int) float64 {
+			switch {
+			case next[j] == n:
+				return md.final
+			case hyph[j] >= 0:
+				return md.stacked
+			}
+			return 0
+		}
 		lineLen := 0
 		for j := i; j < n; j++ {
 			w := words[j]
@@ -694,11 +738,11 @@ func (md *model) dp(words []word, start, end, first, measure int, cost []float64
 			}
 			wordsOnLine := j - i + 1
 			allow := (wordsOnLine - 1) * md.shrink
-			// The measure a line ending here fills: plus the hang when
-			// it ends in a dash and does not end the paragraph.
+			// The measure a line ending here fills: plus the hang of
+			// its last mark when it does not end the paragraph.
 			target := width
-			if j+1 < n && strings.HasSuffix(w.text, "-") {
-				target += md.hang
+			if j+1 < n && w.text != "" {
+				target += md.hangs(w.text[len(w.text)-1])
 			}
 			if j == i && lineLen > width && !multiRune(w.text) {
 				// A single rune wider than the measure sets alone and
@@ -717,14 +761,11 @@ func (md *model) dp(words []word, start, end, first, measure int, cost []float64
 				}
 				break
 			}
-			if lineLen > width+md.hang+allow {
+			if lineLen > width+max(md.hang, md.stop, md.comma)+allow {
 				// The line overflows in words[j]: end it at one of the
 				// word's points, if one fits.
 				if c, p, ok := md.hyphen(w, lineLen-w.width-md.sp, width, wordsOnLine, cost[j]); ok {
-					if next[j] == n {
-						c += md.final
-					}
-					take(c, j, p)
+					take(c+ends(j), j, p)
 				}
 				break
 			}
@@ -745,10 +786,7 @@ func (md *model) dp(words []word, start, end, first, measure int, cost []float64
 			// cost, cost[i], this pass has not computed yet.
 			if md.proactive && j+1 < n && j > i {
 				if c, p, ok := md.hyphen(w, lineLen-w.width-md.sp, width, wordsOnLine, cost[j]); ok {
-					if next[j] == n {
-						c += md.final
-					}
-					take(c, j, p)
+					take(c+ends(j), j, p)
 				}
 			}
 		}
@@ -758,8 +796,8 @@ func (md *model) dp(words []word, start, end, first, measure int, cost []float64
 
 // hyphen finds the cheapest of w's points to end a line at: used is
 // the line's width before w (its gap excluded), or -1 when w starts
-// the line, and words the line's word count with w. A prefix ending
-// in "-" hangs; the line may shrink by its allowance. It
+// the line, and words the line's word count with w. The prefix's last
+// mark hangs; the line may shrink by its allowance. It
 // returns the cost -- the line's, the penalty and tail, the cost of
 // what follows -- and the point's index, or ok false when no prefix
 // fits. Under the ragged model the cheapest is the rightmost that
@@ -767,10 +805,7 @@ func (md *model) dp(words []word, start, end, first, measure int, cost []float64
 // prefix grows, so every point is tried.
 func (md *model) hyphen(w word, used, width, words int, tail float64) (cost float64, point int, ok bool) {
 	for pi := len(w.prefix) - 1; pi >= 0; pi-- {
-		total, target := w.prefix[pi].width, width
-		if w.prefix[pi].hangs {
-			target += md.hang
-		}
+		total, target := w.prefix[pi].width, width+md.hangs(w.prefix[pi].end)
 		if used >= 0 {
 			total += used + md.sp
 		}

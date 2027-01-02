@@ -382,10 +382,7 @@ func TestJustify_MeasuredSlack(t *testing.T) {
 		// A justified line may exceed width only by the shrink
 		// allowance (a third of a space per gap) plus, when it ends
 		// in a hyphen, the hang protrusion.
-		allow := (len(ln.Words) - 1) * (m.Space() / 3)
-		if strings.HasSuffix(ln.Words[len(ln.Words)-1], "-") {
-			allow += hyphenHang(m)
-		}
+		allow := (len(ln.Words)-1)*(m.Space()/3) + hang(m, ln.Words[len(ln.Words)-1])
 		if ln.Width > width+allow {
 			t.Errorf("line %d overfull: %d > %d+%d", i, ln.Width, width, allow)
 		}
@@ -434,14 +431,16 @@ func TestJustify_ShrinkAbsorbsWord(t *testing.T) {
 	}
 }
 
-func TestHyphenHang(t *testing.T) {
-	// Monospace: a cell cannot protrude fractionally.
-	if got := hyphenHang(Mono); got != 0 {
-		t.Errorf("hyphenHang(Mono) = %d, want 0", got)
-	}
-	// wideMeasurer: hyphen is 10 units, 70% hangs.
-	if got := hyphenHang(wideMeasurer{}); got != 7 {
-		t.Errorf("hyphenHang(wideMeasurer) = %d, want 7", got)
+func TestHang(t *testing.T) {
+	// 70% of a hyphen, a full stop or a comma, 10 units each; nothing of
+	// any other end, nor in the monospace grid.
+	for end, want := range map[string]int{"re-": 7, "end.": 7, "then,": 7, "word": 0, "why?": 0, "": 0} {
+		if got := hang(wideMeasurer{}, end); got != want {
+			t.Errorf("hang(%q) = %d, want %d", end, got, want)
+		}
+		if got := hang(Mono, end); got != 0 {
+			t.Errorf("hang(Mono, %q) = %d, want 0", end, got)
+		}
 	}
 }
 
@@ -452,7 +451,7 @@ func TestTryHyphenAtJustify_HangExtendsTarget(t *testing.T) {
 	// width+shrink = 108, so only the hang (target 112, window 115)
 	// admits the break.
 	m := wideMeasurer{}
-	w := word{text: "abcdef", width: 60, points: []int{3}, prefix: []prefix{{40, true}}}
+	w := word{text: "abcdef", width: 60, points: []int{3}, prefix: []prefix{{40, '-'}}}
 	if _, _, ok := justified(m).hyphen(w, 60, 105, 2, 0); !ok {
 		t.Errorf("hyphen break rejected at width 105: hang should extend the target")
 	}
@@ -642,5 +641,30 @@ func TestOneLineIsTheBreakers(t *testing.T) {
 				t.Fatalf("%q on %d and %d: %v, want %v", para, f, w, got, want)
 			}
 		}
+	}
+}
+
+func TestJustify_StackedHyphens(t *testing.T) {
+	// A hyphen under another costs more, so the breaker avoids the pair
+	// where the lines are nearly as good without it.
+	input := "The line breaks of this paragraph were chosen together, not one after another. A greedy compositor fills each line until the next word refuses to fit, and pays for it later with a gaping line; this breaker weighs the whole paragraph, and compares every arrangement before it commits to the first. Hyphenation itself follows patterns drawn from a dictionary, and a second hyphen directly under another is charged for."
+	m := fakeMeasurer{}
+	pairs := func(stacked float64) (n int) {
+		for width := 250; width < 600; width++ {
+			md := justified(m)
+			md.stacked = stacked
+			under := false
+			for _, ln := range md.breakLines(words(Tokens(input, m), hyphen.Default, width, width, m), width, width) {
+				h := strings.HasSuffix(ln.Words[len(ln.Words)-1], "-")
+				if h && under {
+					n++
+				}
+				under = h
+			}
+		}
+		return n
+	}
+	if free, charged := pairs(0), pairs(stackedHyphenPenalty); free == 0 || charged*4 > free*3 {
+		t.Errorf("%d pairs of hyphens, %d without the charge", charged, free)
 	}
 }
