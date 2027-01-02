@@ -67,7 +67,7 @@ func load(t *testing.T) (v vectors) {
 	if err := json.Unmarshal(b, &v); err != nil {
 		t.Fatal(err)
 	}
-	if len(v.Write) < 66 || len(v.Read) < 74 {
+	if len(v.Write) < 67 || len(v.Read) < 74 {
 		t.Fatalf("%d and %d cases", len(v.Write), len(v.Read))
 	}
 	return v
@@ -96,7 +96,8 @@ func TestWriteVectors(t *testing.T) {
 						adding = added.Add(r)
 					}
 				}
-				if (adding == nil) != (err == nil) {
+				// Add says the same of the rows, and does not look at the language.
+				if b.Language <= Italian && (adding == nil) != (err == nil) {
 					t.Errorf("Append says %v, and Add %v", err, adding)
 				}
 			}

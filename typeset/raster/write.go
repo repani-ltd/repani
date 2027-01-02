@@ -29,6 +29,9 @@ func (b *Board) AppendUpdate(dst []byte, old *Board) ([]byte, error) {
 	if len(b.Rows) > MaxRows {
 		return dst, fmt.Errorf("raster: %d rows, more than %d", len(b.Rows), MaxRows)
 	}
+	if b.Language > Italian {
+		return dst, fmt.Errorf("raster: %s is no language", b.Language)
+	}
 	out := dst
 	if h := b.appendHeader(nil); old == nil || !bytes.Equal(h, old.appendHeader(nil)) {
 		out = append(out, h...)

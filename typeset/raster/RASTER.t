@@ -103,6 +103,9 @@ it, and a malformed input changes nothing. An input is malformed if:
 .item a segment's text is not UTF-8: a stray or missing continuation byte, an
 overlong form, a surrogate, or a code point above 10FFFF.
 
+An input has no largest size, and a whole board alone can take 17 MB. A reader
+may refuse an input it has no room for, as it does a malformed one.
+
 An empty input is valid. Records are applied in order:
 
 .item A header sets every field of the board. Rows past the height are removed,
@@ -120,6 +123,12 @@ A whole board is the header, then every row in ascending order, blank ones too.
 An update is the rows that changed, with the header before them if it changed.
 Height 0 blanks the screen and is sent only for that.
 
+A reader cannot tell that it missed an input, or that one was cut between two
+records: it then shows rows of two boards, and no error. So what carries the
+bytes must deliver an input whole or not at all, and an update only to a reader
+that holds the board it was made from. A reader that missed or refused an input
+is sent a whole board.
+
 A writer sends each row in one form, so that equal rows are equal bytes. A SPACE
 is U+0020, and a GLYPH any other character.
 
@@ -135,10 +144,11 @@ is none.
 Segments given in another form are brought to this one: joined, cut and trimmed,
 with every glyph's foreground and bold, and every column's ground and target,
 kept. What cannot be is an error, and nothing is sent: a character outside the
-list; a target outside its bounds; a role not in the table; a number too large
-for its field; more than 255 rows; links that meet on one target, on two grounds
-or with glyphs in two foregrounds or weights; and, once in this form, a row
-longer than the width or a rule with segments. A reader does not check the form.
+list; a target outside its bounds; a role or a language not in its table; a
+number too large for its field; more than 255 rows; links that meet on one
+target, on two grounds or with glyphs in two foregrounds or weights; and, once
+in this form, a row longer than the width or a rule with segments. A reader does
+not check the form.
 
 # The renderer
 

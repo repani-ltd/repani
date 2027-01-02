@@ -304,6 +304,9 @@
      {"role": 6, "segments": [{"text": "a"}]}
    ]},
    "error": true},
+  {"name": "a language not in the table",
+   "board": {"width": 20, "language": 4, "as_of": 0, "valid_for": 0, "rows": []},
+   "error": true},
   {"name": "a rule with spaces",
    "note": "in the one form it has no segments",
    "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
