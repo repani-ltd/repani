@@ -3,27 +3,17 @@ package raster
 import (
 	"fmt"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 )
 
-// Width is the number of columns in every row.
-const Width = 40
-
-// MaxRow is the highest row number a row record can carry; the byte
-// above it, FF, begins a row count.
-const MaxRow = 254
-
-// countKind is the first byte of a row count record.
-const countKind = 0xFF
+// MaxRows is the most rows a board can have.
+const MaxRows = 255
 
 // MaxTarget is the longest link target, in bytes.
 const MaxTarget = 255
 
-// Color is an index into the palette of eight. Default is the
-// theme's text colour as a foreground and its page as a background.
-// A row may hold a value outside the palette, for a later one to
-// give a meaning; a renderer draws what Drawn returns.
+// Color is one of the eight colours. Default is the theme's text
+// colour as a foreground and the board's background as a ground.
 type Color uint8
 
 const (
@@ -37,278 +27,159 @@ const (
 	White
 )
 
-// numColors bounds the palette; values from it to 255 are reserved.
-const numColors = 8
+var colorNames = [...]string{"default", "red", "green", "yellow", "blue", "magenta", "cyan", "white"}
 
-var colorNames = [numColors]string{"default", "red", "green", "yellow", "blue", "magenta", "cyan", "white"}
+func (c Color) String() string { return name(colorNames[:], "Color", uint8(c)) }
 
-func (c Color) String() string {
-	if c < numColors {
-		return colorNames[c]
-	}
-	return fmt.Sprintf("Color(%d)", uint8(c))
-}
-
-// Drawn returns the colour a renderer draws for c: its low three bits,
-// which are c itself within the palette. The bits above are for styles
-// to come, so a later bold red is still red here. It is safe as an
-// index into a theme's eight, where c is not.
-func (c Color) Drawn() Color { return c % numColors }
-
-// Segment is a stretch of a row, columns Start to End (exclusive), in
-// one foreground and one background, and a link to Target unless
-// Target is "". Text is its End - Start code points. A link is
-// always exactly one segment.
-type Segment struct {
-	Start, End int
-	Text       string
-	FG, BG     Color
-	Target     string
-}
-
-// IsLink reports whether s is a link.
-func (s Segment) IsLink() bool { return s.Target != "" }
-
-// Role says what a row is, from a closed registry that grows by
-// appending. It is advisory: a row's text and colours are complete
-// without it, and a renderer treats a value it does not know as
-// None.
+// Role says what a row is.
 type Role uint8
 
 const (
-	None    Role = iota
-	Header       // the labels of the rows below, to the next Header or Heading
-	Total        // a row that sums the rows above
-	Heading      // the title of a section, the rows to the next Heading
+	Text    Role = iota // an ordinary row
+	Title               // the board's title
+	Heading             // the title of a section
+	Labels              // the names of the columns below
+	Footer              // the board's closing row
+	Rule                // a line across the board; it has no segments
 )
 
-var roleNames = [...]string{"none", "header", "total", "heading"}
+var roleNames = [...]string{"text", "title", "heading", "labels", "footer", "rule"}
 
-func (r Role) String() string {
-	if int(r) < len(roleNames) {
-		return roleNames[r]
+func (r Role) String() string { return name(roleNames[:], "Role", uint8(r)) }
+
+// Language is the language a board is in.
+type Language uint8
+
+const (
+	NotStated Language = iota
+	English
+	Greek
+	Italian
+)
+
+var languageNames = [...]string{"not stated", "English", "Greek", "Italian"}
+
+func (l Language) String() string { return name(languageNames[:], "Language", uint8(l)) }
+
+func name(names []string, kind string, i uint8) string {
+	if int(i) < len(names) {
+		return names[i]
 	}
-	return fmt.Sprintf("Role(%d)", uint8(r))
+	return fmt.Sprintf("%s(%d)", kind, i)
 }
 
-// Record is one record of a raster: a Row or a Count.
-type Record interface {
-	// Check reports whether the record is valid and canonical.
-	Check() error
-	appendTo(b []byte) []byte
-	applyTo(p *Page)
+// Segment is a piece of a row in one style, and a link unless Target
+// is "". BG is its ground.
+type Segment struct {
+	Text   string
+	FG, BG Color
+	Bold   bool
+	Target string
 }
 
-// Row is a row record: row Index of the page, its Role, and its
-// segments, which cover its Width columns in order.
+// Len is the number of columns s takes, one a code point.
+func (s Segment) Len() int { return utf8.RuneCountInString(s.Text) }
+
+// Row is a row of a board: its role, and its segments from column 0.
 type Row struct {
-	Index    int
 	Role     Role
 	Segments []Segment
 }
 
-// Count is a row count record: it sets the page's height, removing
-// rows from it on and growing a shorter page with blank rows.
-type Count int
-
-// blank is the one segment of a blank row: forty spaces in the
-// default colours, with no link.
-var blank = Segment{End: Width, Text: strings.Repeat(" ", Width)}
-
-// Blank returns the blank row at index.
-func Blank(index int) Row {
-	return Row{Index: index, Segments: []Segment{blank}}
+// Board is what a header states, and the rows from the top: row 1 of
+// the format is Rows[0]. The height is the number of rows.
+type Board struct {
+	Width    uint8
+	Language Language
+	AsOf     uint32 // Unix time the data is from; 0 not stated
+	ValidFor uint16 // minutes from AsOf; 0 not stated
+	Rows     []Row
 }
 
-// IsBlank reports whether r is blank. A row of spaces on another
-// background, carrying a link or a role, is content.
-func (r Row) IsBlank() bool {
-	return r.Role == None && len(r.Segments) == 1 && r.Segments[0] == blank
+// Add puts a row below the others, in the one form a writer sends. What
+// a writer may not send is an error, and adds nothing.
+func (b *Board) Add(r Row) error {
+	if len(b.Rows) == MaxRows {
+		return fmt.Errorf("raster: more than %d rows", MaxRows)
+	}
+	r, err := r.form(int(b.Width))
+	if err != nil {
+		return fmt.Errorf("raster: row %d: %w", len(b.Rows)+1, err)
+	}
+	b.Rows = append(b.Rows, r)
+	return nil
 }
 
-// Tap returns the link a tap on column col reaches: the one there,
-// or, on a row with a single link, that one wherever the tap lands,
-// a link of three columns being narrower than a thumb.
-func (r Row) Tap(col int) (link Segment, ok bool) {
-	links := 0
+// Shown returns what a screen shows of Rows[i]: segments that fill the
+// width exactly, the last one cut where the row is longer, and spaces on
+// its ground after it where the row is shorter. A rule has none.
+func (b *Board) Shown(i int) []Segment {
+	r, left := b.Rows[i], int(b.Width)
+	if r.Role == Rule {
+		return nil
+	}
+	var out []Segment
+	var ground Color
 	for _, s := range r.Segments {
-		if !s.IsLink() {
-			continue
+		if left == 0 {
+			return out
 		}
-		if s.Start <= col && col < s.End {
-			return s, true
-		}
-		link, links = s, links+1
+		s.Text = first(s.Text, left)
+		left -= s.Len()
+		out, ground = append(out, s), s.BG
 	}
-	if links != 1 {
-		return Segment{}, false
+	if left > 0 {
+		out = append(out, Segment{Text: strings.Repeat(" ", left), BG: ground})
 	}
-	return link, true
+	return out
 }
 
-// Text returns the row's Width code points.
-func (r Row) Text() string {
-	var b strings.Builder
-	for _, s := range r.Segments {
-		b.WriteString(s.Text)
+// Line returns the text Shown has, for a log or a test.
+func (b *Board) Line(i int) string {
+	var s strings.Builder
+	for _, g := range b.Shown(i) {
+		s.WriteString(g.Text)
 	}
-	return b.String()
+	return s.String()
 }
 
-// Check reports whether c is a valid row count.
-func (c Count) Check() error {
-	if c < 0 || c > 255 {
-		return fmt.Errorf("raster: row count %d outside 0 to 255", int(c))
-	}
-	return nil
-}
-
-// Check reports whether r is a valid row in its one canonical form:
-// segments cover the row in order; a segment with no visible glyph
-// is in the default foreground; two plain segments that meet on one
-// background differ in foreground, each holds a glyph, and the later
-// starts on one; two links that meet differ in target. Of the text it
-// asks only what needs no Unicode table: forty code points of UTF-8,
-// no control character among them. That each takes one column, in NFC,
-// is for Columns and a Draft to see to, where the text is written.
-func (r Row) Check() error {
-	if r.Index < 0 || r.Index > MaxRow {
-		return fmt.Errorf("raster: row %d outside 0 to %d", r.Index, MaxRow)
-	}
-	if err := r.check(); err != nil {
-		return fmt.Errorf("raster: row %d: %w", r.Index, err)
-	}
-	return nil
-}
-
-func (r Row) check() error {
-	if len(r.Segments) == 0 {
-		return fmt.Errorf("no segments")
-	}
-	col := 0
-	for i, s := range r.Segments {
-		if s.Start != col || s.End <= s.Start || s.End > Width {
-			return fmt.Errorf("segment %d: columns %d to %d do not continue from %d within the row", i, s.Start, s.End, col)
+// ANSI returns the board for a terminal, to look at one without a
+// renderer: the colours are the terminal's own eight, and a link is
+// underlined.
+func (b *Board) ANSI() string {
+	var out strings.Builder
+	for i, r := range b.Rows {
+		if r.Role == Rule {
+			out.WriteString(strings.Repeat("─", int(b.Width)))
 		}
-		n, err := checkText(s.Text)
-		if err != nil {
-			return fmt.Errorf("segment %d: text: column %d: %w", i, s.Start+n, err)
-		}
-		if n != s.End-s.Start {
-			return fmt.Errorf("segment %d: %d code points of text for %d columns", i, n, s.End-s.Start)
-		}
-		if s.IsLink() {
-			if _, err := CheckTarget(s.Target); err != nil {
-				return fmt.Errorf("segment %d: target: %w", i, err)
+		for _, s := range b.Shown(i) {
+			out.WriteString("\x1b[0") // every segment from the terminal's defaults
+			if s.Bold {
+				out.WriteString(";1")
 			}
-		}
-		if !hasGlyph(s.Text) && s.FG != Default {
-			return fmt.Errorf("segment %d: no glyph, so its foreground must be default, not %s", i, s.FG)
-		}
-		if i > 0 {
-			if err := checkMeet(r.Segments[i-1], s); err != nil {
-				return fmt.Errorf("segment %d: %w", i, err)
+			if s.Target != "" {
+				out.WriteString(";4")
 			}
-		}
-		col = s.End
-	}
-	if col != Width {
-		return fmt.Errorf("segments end at column %d, not %d", col, Width)
-	}
-	return nil
-}
-
-// checkMeet checks the boundary between adjacent segments a and b. A
-// boundary where the target or the background changes shows at its
-// exact column. One where only the foreground changes does not, as a
-// space shows no foreground, so it is pinned to the glyph that
-// starts b, with a glyph in a.
-func checkMeet(a, b Segment) error {
-	switch {
-	case a.IsLink() && b.IsLink():
-		if a.Target == b.Target {
-			return fmt.Errorf("adjoins a link to the same target")
-		}
-	case a.IsLink() || b.IsLink() || a.BG != b.BG:
-	case a.FG == b.FG:
-		return fmt.Errorf("same colours as the segment before it")
-	case !hasGlyph(a.Text):
-		return fmt.Errorf("follows a segment of spaces on the same background")
-	case b.Text[0] == ' ':
-		return fmt.Errorf("changes only the foreground but starts on a space")
-	}
-	return nil
-}
-
-// hasGlyph reports whether s holds anything but U+0020.
-func hasGlyph(s string) bool {
-	return strings.TrimLeft(s, " ") != ""
-}
-
-// checkText returns the number of code points in s if each is valid
-// UTF-8 and not a control character, a set Unicode has fixed for
-// good; on an error, the number before the one at fault.
-func checkText(s string) (n int, err error) {
-	for i, c := range s {
-		if c == utf8.RuneError {
-			if _, size := utf8.DecodeRuneInString(s[i:]); size == 1 {
-				return n, fmt.Errorf("invalid UTF-8")
+			if s.FG != Default {
+				fmt.Fprintf(&out, ";%d", 30+s.FG)
 			}
-		}
-		if unicode.IsControl(c) {
-			return n, fmt.Errorf("control character %U", c)
-		}
-		n++
-	}
-	return n, nil
-}
-
-// setText gives each segment its columns' part of text, the row's
-// code points in order. The parts share text's one string.
-func setText(segs []Segment, text string) {
-	for i := range segs {
-		n := 0
-		for range segs[i].End - segs[i].Start {
-			_, size := utf8.DecodeRuneInString(text[n:])
-			n += size
-		}
-		segs[i].Text, text = text[:n], text[n:]
-	}
-}
-
-// CheckTarget reports whether t is a link target: 1 to MaxTarget
-// bytes of a URI reference as RFC 3986 writes it, ASCII from its
-// unreserved and reserved sets, anything else percent-encoded (the
-// grammar's structure is the application's). On an error, at is the
-// byte of t where it goes wrong, for a producer that reports a
-// position.
-func CheckTarget(t string) (at int, err error) {
-	if len(t) == 0 || len(t) > MaxTarget {
-		return 0, fmt.Errorf("%d bytes, not 1 to %d", len(t), MaxTarget)
-	}
-	for i := 0; i < len(t); i++ {
-		c := t[i]
-		switch {
-		case c == '%':
-			if i+2 >= len(t) || !isHex(t[i+1]) || !isHex(t[i+2]) {
-				return i, fmt.Errorf("%% not followed by two hex digits")
+			if s.BG != Default {
+				fmt.Fprintf(&out, ";%d", 40+s.BG)
 			}
-			i += 2
-		case !isURIChar(c):
-			r, _ := utf8.DecodeRuneInString(t[i:])
-			return i, fmt.Errorf("%q is not allowed in a URI reference; percent-encode it", r)
+			out.WriteString("m" + s.Text + "\x1b[0m")
 		}
+		out.WriteByte('\n')
 	}
-	return 0, nil
+	return out.String()
 }
 
-func isHex(c byte) bool {
-	return '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
-}
-
-// isURIChar reports whether c is in RFC 3986's unreserved or
-// reserved sets.
-func isURIChar(c byte) bool {
-	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' ||
-		strings.IndexByte("-._~:/?#[]@!$&'()*+,;=", c) >= 0
+// first returns the first n code points of s, or s if it has fewer.
+func first(s string, n int) string {
+	for i := range s {
+		if n == 0 {
+			return s[:i]
+		}
+		n--
+	}
+	return s
 }

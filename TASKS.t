@@ -54,17 +54,17 @@ publishes, and WriteFile has no such step. That would be a second consumer's
 demand on durable, decided if it comes. Trigger: the next change to qsl/log.go.
 
 .term quietcasting binding of raster
-Raster's records (RASTER.t, "Records": a row record whole, and the row count)
-are the unit the radio carries, unchanged: a slot holds whole records, packed
-first-fit by a scheduler, and a receiver applies every slot's records in slot
-order, a station sending whole pages (FF 00, rows, FF H) so a receiver holding
-anything is correct. The slot counts measured on 2026-09-14 -- a departures
-screen in seven 238-byte slots, a weather screen in eight -- were for the first
-raster's row record and are to be measured again for this one. Open: which rows
-a station carries, a row published in two slots (a publisher error, or slot
-order decides), and how a whole page spans slots without a receiver showing half
-of one. Tessera, the former binding, is in the attic (~/repos/_attic/tessera,
-2026-09-14). Trigger: the first raster to go out over quietcasting.
+Raster's records (RASTER.t, "Bytes": the header, and a row whole) are the unit
+the radio carries, unchanged: a slot holds whole records, packed first-fit by a
+scheduler, and a receiver applies every slot's records in slot order, a station
+sending whole boards so a receiver holding anything is correct. The slot counts
+measured on 2026-09-14 -- a departures screen in seven 238-byte slots, a weather
+screen in eight -- were for the first raster's row record and are to be measured
+again for this one. Open: which rows a station carries, a row published in two
+slots (a publisher error, or slot order decides), and how a whole page spans
+slots without a receiver showing half of one. Tessera, the former binding, is in
+the attic (~/repos/_attic/tessera, 2026-09-14). Trigger: the first raster to go
+out over quietcasting.
 .term pictograms redrawn from Noto Sans Symbols
 JuliaMono draws its pictograms (sun, moon, cloud, the marks ● ○ ★ ✓ ✗, the
 faces) at about two thirds of cap height, which is why the weather set was
@@ -82,9 +82,9 @@ records the two donors and the box. Trigger: the first board that wants a
 pictogram.
 .term QR codes: a primitive and a CLI verb, not a command
 A raster carries a QR code as half blocks, one module a column and two a row on
-a white bar with a two-module quiet zone (RASTER.t, "Cells"; a version-2 code is
-29 by 15 cells and scans from a screen, tried 2026-09-14). The encoder is a
-primitive, typeset/qr: text in, rows of ▀ ▄ █ out, standard library only,
+a white bar with a two-module quiet zone (▀ ▄ █ are in its list; a version-2
+code is 29 by 15 cells and scans from a screen, tried 2026-09-14). The encoder
+is a primitive, typeset/qr: text in, rows of ▀ ▄ █ out, standard library only,
 known-answer tests against a reference encoder; composers call it and emit the
 rows as content, and "raster qr TEXT" prints the source lines for a hand author,
 with a .rem beside them naming the target. Decided against a .qr command: the

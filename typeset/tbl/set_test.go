@@ -4,19 +4,22 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
 	"repani.com/typeset/raster"
 )
 
-// put sets rows on p under one full format, and relative ones after it
-// where rows are under those: a string is a format, a Row a row.
-func put(p *raster.Page, lines ...any) error {
+// put sets rows on b under one full format, and relative ones after it
+// where rows are under those: a string is a format, a Row a row, and a
+// raster.Role what they are on the board, if not text.
+func put(b *raster.Board, lines ...any) error {
 	var (
-		fs Formats
-		fm Format
-		t  Table
+		role raster.Role
+		fs   Formats
+		fm   Format
+		t    Table
 	)
 	for i, l := range lines {
 		switch l := l.(type) {
@@ -26,6 +29,8 @@ func put(p *raster.Page, lines ...any) error {
 				return err
 			}
 			fm = f
+		case raster.Role:
+			role = l
 		case Row:
 			l.Line = i + 1
 			if err := t.Add(fm, l); err != nil {
@@ -33,7 +38,7 @@ func put(p *raster.Page, lines ...any) error {
 			}
 		}
 	}
-	return Set(p, &t)
+	return Set(b, role, &t)
 }
 
 func cells(texts ...string) Row {
@@ -65,9 +70,9 @@ func TestSetDepartures(t *testing.T) {
 	}
 	plain := func(s string) Cell { return Cell{Text: s} }
 	red, green, yellow := raster.Red, raster.Green, raster.Yellow
-	var p raster.Page
+	b := raster.Board{Width: 40, Language: raster.English}
 	for _, table := range [][]any{
-		{"w/b 22L 17R", cells("LARNACA DEPARTURES", "Sun 15 Nov 22:41"), Row{Kind: Blank}},
+		{raster.Title, "w/b 22L 17R", cells("LARNACA DEPARTURES", "Sun 15 Nov 22:41"), Row{Kind: Blank}},
 		{
 			"5L 14L 7L *L", "c", header("TIME", "DESTINATION", "FLIGHT", "STATUS"), "",
 			status("22:50", "Athens", "A3 903", coloured(red, "Gate closed")),
@@ -85,13 +90,13 @@ func TestSetDepartures(t *testing.T) {
 			Row{Kind: Rule},
 		},
 		{"*L", Row{Cells: []Cell{coloured(yellow, "Security queue about 15 min.")}}},
-		{"19L *R", Row{Cells: []Cell{{Text: "Arrivals", Target: "arrivals"}, {Text: "Paphos departures", Target: "paphos"}}}},
+		{raster.Footer, "19L *R", Row{Cells: []Cell{{Text: "Arrivals", Target: "arrivals"}, {Text: "Paphos departures", Target: "paphos"}}}},
 	} {
-		if err := put(&p, table...); err != nil {
+		if err := put(&b, table...); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got, err := raster.Append(nil, p.Records()...)
+	got, err := b.Append(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,9 +105,7 @@ func TestSetDepartures(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got, want) {
-		for i := range p.Height() {
-			t.Logf("%d %s |%s|", i, p.Row(i).Role, p.Row(i).Text())
-		}
+		t.Logf("\n%s", b.ANSI())
 		t.Error("not the saved sample")
 	}
 }
@@ -110,24 +113,26 @@ func TestSetDepartures(t *testing.T) {
 // A program's values are text whatever they hold, and a value changed
 // is an update of its row alone.
 func TestSetValues(t *testing.T) {
-	page := func(status string) *raster.Page {
-		p := new(raster.Page)
-		if err := put(p, "5L *L 12L", cells("22:50", "Paphos | crew", status), cells("23:10", "@home", ":r Gate 4")); err != nil {
+	board := func(status string) *raster.Board {
+		b := &raster.Board{Width: 40}
+		if err := put(b, "5L *L 12L", cells("22:50", "Paphos | crew", status), cells("23:10", "@home", ":r Gate 4")); err != nil {
 			t.Fatal(err)
 		}
-		return p
+		return b
 	}
-	old, now := page("On time"), page("Cancelled")
+	old, now := board("On time"), board("Cancelled")
 	for i, want := range []string{
 		"22:50 Paphos | crew         Cancelled   ",
 		"23:10 @home                 :r Gate 4   ",
 	} {
-		if got := now.Row(i).Text(); got != want {
+		if got := now.Line(i); got != want {
 			t.Errorf("row %d: %q, want %q", i, got, want)
 		}
 	}
-	if up := now.Since(old); len(up) != 1 || up[0].(raster.Row).Index != 0 {
-		t.Errorf("update %v, want row 0 alone", up)
+	whole, _ := now.Append(nil)
+	up, err := now.AppendUpdate(nil, old)
+	if first := whole[11 : 11+len(up)]; err != nil || len(up) == 0 || !bytes.Equal(up, first) || whole[11+len(up)] != 2 {
+		t.Errorf("update % x, %v, want row 1 alone", up, err)
 	}
 }
 
@@ -137,42 +142,43 @@ func TestSetValues(t *testing.T) {
 func TestSetRoles(t *testing.T) {
 	total := cells("total")
 	total.Role = Total
-	h, l, n := raster.Heading, raster.Header, raster.None
+	h, l, n, f := raster.Heading, raster.Labels, raster.Text, raster.Footer
 	for _, c := range []struct {
 		name  string
 		lines []any
 		want  []raster.Role
 	}{
 		{"headings", []any{"*L 8R", header("NICOSIA"), header("NAME", "PHONE"), header("NAME", ""), "L S", header("PAPHOS")}, []raster.Role{h, l, l, h}},
-		{"wrapped", []any{"10L", header("storms blow inland"), total}, []raster.Role{h, h, h, raster.Total}},
+		{"wrapped", []any{"10L", header("storms blow inland"), total}, []raster.Role{h, h, h, n}},
 		{"wrapped header", []any{"6L *L", header("Isolated", "storms")}, []raster.Role{l, l}},
+		{"a footer", []any{raster.Footer, "*L 8R", header("A", "B"), cells("a", "b"), Row{Kind: Blank}, Row{Kind: Rule}, cells("c")}, []raster.Role{l, f, n, raster.Rule, f}},
 		{"continued", []any{"6L *L 8R", header("Athens", "Gate closed and boarding complete", "22:50"), "L ^ R", cells("Pafos", "23:05")}, []raster.Role{l, n}},
 	} {
-		var p raster.Page
-		if err := put(&p, c.lines...); err != nil {
+		b := raster.Board{Width: 40}
+		if err := put(&b, c.lines...); err != nil {
 			t.Errorf("%s: %v", c.name, err)
 			continue
 		}
-		if p.Height() != len(c.want) {
-			t.Errorf("%s: height %d, want %d", c.name, p.Height(), len(c.want))
+		if len(b.Rows) != len(c.want) {
+			t.Errorf("%s: height %d, want %d", c.name, len(b.Rows), len(c.want))
 			continue
 		}
 		for i, want := range c.want {
-			if got := p.Row(i).Role; got != want {
-				t.Errorf("%s: row %d %q: role %v, want %v", c.name, i, p.Row(i).Text(), got, want)
+			if got := b.Rows[i].Role; got != want {
+				t.Errorf("%s: row %d %q: role %v, want %v", c.name, i, b.Line(i), got, want)
 			}
 		}
 	}
 }
 
-// A page's words break only where they are marked, unless the table
+// A board's words break only where they are marked, unless the table
 // has a hyphenator.
 func TestSetUnhyphenated(t *testing.T) {
-	var p raster.Page
-	if err := put(&p, "28L", cells("Santa Costanza, Via Nomentana: concerto")); err != nil {
+	b := raster.Board{Width: 40}
+	if err := put(&b, "28L", cells("Santa Costanza, Via Nomentana: concerto")); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.TrimSpace(p.Row(0).Text()); got != "Santa Costanza, Via" {
+	if got := strings.TrimSpace(b.Line(0)); got != "Santa Costanza, Via" {
 		t.Errorf("row 0 %q", got)
 	}
 }
@@ -193,24 +199,52 @@ func TestSetRefuses(t *testing.T) {
 		kind  error
 		line  int
 	}{
-		{"a note", []any{"5L 5L", cells("a", "b"), note}, ErrPage, 3},
-		{"256 rows", full(256), ErrPage, 257},
+		{"a note", []any{"5L 5L", cells("a", "b"), note}, ErrBoard, 3},
+		{"256 rows", full(256), ErrBoard, 257},
 		{"too wide", []any{"30L 30L", cells("a", "b")}, ErrFit, 1},
 		{"too many cells", []any{"5L 5L", cells("a", "b", "c")}, ErrCells, 2},
 	} {
-		var (
-			p raster.Page
-			e *Error
-		)
-		if err := put(&p, c.lines...); !errors.As(err, &e) || !errors.Is(err, c.kind) || e.Line != c.line {
+		var e *Error
+		b := raster.Board{Width: 40, Rows: make([]raster.Row, 1, 9)}
+		if c.line > 9 {
+			b.Rows = nil
+		}
+		had := len(b.Rows)
+		if err := put(&b, c.lines...); !errors.As(err, &e) || !errors.Is(err, c.kind) || e.Line != c.line {
 			t.Errorf("%s: %v, want %v at line %d", c.name, err, c.kind, c.line)
 		}
+		if len(b.Rows) != had {
+			t.Errorf("%s: %d rows left on a board of %d", c.name, len(b.Rows), had)
+		}
 	}
-	var p raster.Page
-	if err := put(&p, "5L", cells("東京")); err == nil {
-		t.Error("a wide code point was set")
+	b := raster.Board{Width: 40}
+	if err := put(&b, "5L", cells("東京")); !errors.Is(err, ErrBoard) {
+		t.Errorf("a character not in the list: %v", err)
 	}
-	if err := put(&p, full(255)...); err != nil || p.Height() != 255 {
-		t.Errorf("255 rows: %v, height %d", err, p.Height())
+	if err := put(&b, full(255)...); err != nil || len(b.Rows) != 255 {
+		t.Errorf("255 rows: %v, height %d", err, len(b.Rows))
+	}
+}
+
+// A table is laid on the width its board has.
+func TestSetWidth(t *testing.T) {
+	for width, want := range map[uint8]string{20: "Athens         22:50", 24: "Athens             22:50"} {
+		b := raster.Board{Width: width}
+		if err := put(&b, "*L 5R", cells("Athens", "22:50")); err != nil || b.Line(0) != want {
+			t.Errorf("width %d: %q, %v, want %q", width, b.Line(0), err, want)
+		}
+	}
+}
+
+// Bold is a cell's own; a no-break space holds its words together and is
+// a space on the board, and a letter typed with its accent apart is one.
+func TestSetText(t *testing.T) {
+	b := raster.Board{Width: 12}
+	if err := put(&b, "*L", Row{Cells: []Cell{{Text: "Gate\u00a04 Cafe\u0301", Bold: true}}}); err != nil {
+		t.Fatal(err)
+	}
+	want := []raster.Segment{{Text: "Gate 4 Café", Bold: true}}
+	if got := b.Rows[0].Segments; !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v, want %+v", got, want)
 	}
 }

@@ -1,51 +1,49 @@
-0 none |METRO B1                           22:41|
+22 rows of 40, Italian, as of 0, valid for 0
+1 title |METRO B1                           22:41|
   0 40 white on blue
-1 none |                                        |
-  0 40 default on default
-2 header |STAZIONE           DIREZIONE       TRENO|
+2 text |                                        |
+3 labels |STAZIONE           DIREZIONE       TRENO|
   0 40 cyan on default
-3 none |Libia              Jonio           2 min|
+4 text |Libia              Jonio           2 min|
   0 35 default on default
   35 40 green on default
-4 none |                                   9 min|
+5 text |                                   9 min|
   0 40 default on default
-5 none |Libia              Laurentina      4 min|
+6 text |Libia              Laurentina      4 min|
   0 35 default on default
   35 40 green on default
-6 none |                                  11 min|
+7 text |                                  11 min|
   0 40 default on default
-7 none |Annibaliano        Jonio           1 min|
+8 text |Annibaliano        Jonio           1 min|
   0 35 default on default
   35 40 green on default
-8 none |                                   8 min|
+9 text |                                   8 min|
   0 40 default on default
-9 none |Annibaliano        Laurentina      5 min|
+10 text |Annibaliano        Laurentina      5 min|
   0 35 default on default
   35 40 green on default
-10 none |                                  12 min|
+11 text |                                  12 min|
   0 40 default on default
-11 none |────────────────────────────────────────|
-  0 40 default on default
-12 heading |ASCENSORI E SCALE MOBILI                |
-  0 40 cyan on default
-13 none |Libia              Tutti in funzione    |
+12 rule
+13 heading |ASCENSORI E SCALE MOBILI                |
+  0 24 cyan on default
+14 text |Libia              Tutti in funzione    |
   0 19 default on default
-  19 40 green on default
-14 none |Annibaliano        Scala mobile uscita  |
+  19 36 green on default
+15 text |Annibaliano        Scala mobile uscita  |
   0 19 default on default
-  19 40 red on default
-15 none |                   Nomentana ferma      |
-  0 40 red on default
-16 none |Conca d'Oro        Ascensore in         |
+  19 38 red on default
+16 text |                   Nomentana ferma      |
+  0 34 red on default
+17 text |Conca d'Oro        Ascensore in         |
   0 19 default on default
-  19 40 yellow on default
-17 none |                   manutenzione fino    |
+  19 31 yellow on default
+18 text |                   manutenzione fino    |
+  0 36 yellow on default
+19 text |                   20/11                |
+  0 24 yellow on default
+20 rule
+21 text |Ultimo treno da Libia: 23:30, poi il bus|
   0 40 yellow on default
-18 none |                   20/11                |
-  0 40 yellow on default
-19 none |────────────────────────────────────────|
-  0 40 default on default
-20 none |Ultimo treno da Libia: 23:30, poi il bus|
-  0 40 yellow on default
-21 none |nMB. Venerdì sciopero.                  |
-  0 40 yellow on default
+22 text |nMB. Venerdì sciopero.                  |
+  0 22 yellow on default

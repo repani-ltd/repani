@@ -5,7 +5,6 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
-	"repani.com/typeset/raster"
 	"repani.com/typeset/wrap"
 )
 
@@ -30,11 +29,13 @@ const (
 
 // Cell is one cell of a data row: its content, its colours from a :
 // mark (each half set or unset), and its link target from an @ mark
-// ("" for none). Col is the source column the cell starts at, after
-// its leading spaces, for errors a host reports later.
+// ("" for none). Bold is for a program that builds cells, for a board:
+// the language has no mark for it. Col is the source column the cell
+// starts at, after its leading spaces, for errors a host reports later.
 type Cell struct {
 	Text   string
 	Code   Code
+	Bold   bool
 	Target string
 	Col    int
 }
@@ -141,10 +142,10 @@ func parseCell(s string, col int) (Cell, error) {
 	}
 	// The content in NFC, its spaces collapsed as the breaker splits
 	// words, so a clipped, a numeric and a wrapped cell show the same
-	// text; and every code point one column, raster's rule, so a box
-	// is as wide on a raster as in a document.
+	// text; and every code point one column, so a box is as wide as
+	// its text.
 	s = strings.Join(wrap.Fields(norm.NFC.String(s)), " ")
-	if _, err := raster.Columns(s); err != nil {
+	if err := checkColumns(s); err != nil {
 		return Cell{}, errAt(0, col, ErrText, "%v", err)
 	}
 	c.Text = s
@@ -152,13 +153,12 @@ func parseCell(s string, col int) (Cell, error) {
 }
 
 // checkTarget reports whether t, starting at source column col, is a
-// link target as raster defines one (raster.CheckTarget), at the
-// column where it goes wrong.
+// link target, at the column where it goes wrong.
 func checkTarget(t string, col int) error {
 	if t == "" {
 		return errAt(0, col, ErrTarget, "@ with no target")
 	}
-	if at, err := raster.CheckTarget(t); err != nil {
+	if at, err := checkURI(t); err != nil {
 		return errAt(0, col+runes(t[:at]), ErrTarget, "%v", err)
 	}
 	return nil

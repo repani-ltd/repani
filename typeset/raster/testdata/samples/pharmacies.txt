@@ -1,42 +1,40 @@
-0 none |DUTY PHARMACIES               Sun 15 Nov|
+17 rows of 40, English, as of 0, valid for 0
+1 title |DUTY PHARMACIES               Sun 15 Nov|
   0 40 white on blue
-1 none |                                        |
-  0 40 default on default
-2 none |Open tonight until 08:00.               |
-  0 40 default on default
-3 none |                                        |
-  0 40 default on default
-4 heading |NICOSIA                                 |
-  0 40 cyan on default
-5 none |Andreou, Makariou Ave 41        22000101|
+2 text |                                        |
+3 text |Open tonight until 08:00.               |
+  0 25 default on default
+4 text |                                        |
+5 heading |NICOSIA                                 |
+  0 7 cyan on default
+6 text |Andreou, Makariou Ave 41        22000101|
   0 32 default on default
   32 40 default on default tel:+35722000101
-6 none |Georgiou, Strovolos             22000102|
+7 text |Georgiou, Strovolos             22000102|
   0 32 default on default
   32 40 default on default tel:+35722000102
-7 none |Ioannou, Aglantzia              22000103|
+8 text |Ioannou, Aglantzia              22000103|
   0 32 default on default
   32 40 default on default tel:+35722000103
-8 heading |LIMASSOL                                |
-  0 40 cyan on default
-9 none |Charalambous, Agiou Andreou 7   25000201|
+9 heading |LIMASSOL                                |
+  0 8 cyan on default
+10 text |Charalambous, Agiou Andreou 7   25000201|
   0 32 default on default
   32 40 default on default tel:+35725000201
-10 none |Nikolaou, Germasogeia           25000202|
+11 text |Nikolaou, Germasogeia           25000202|
   0 32 default on default
   32 40 default on default tel:+35725000202
-11 heading |LARNACA                                 |
-  0 40 cyan on default
-12 none |Petrou, Ermou 12                24000301|
+12 heading |LARNACA                                 |
+  0 7 cyan on default
+13 text |Petrou, Ermou 12                24000301|
   0 32 default on default
   32 40 default on default tel:+35724000301
-13 heading |PAPHOS                                  |
-  0 40 cyan on default
-14 none |Kyriakou, Kato Paphos           26000401|
+14 heading |PAPHOS                                  |
+  0 6 cyan on default
+15 text |Kyriakou, Kato Paphos           26000401|
   0 32 default on default
   32 40 default on default tel:+35726000401
-15 none |────────────────────────────────────────|
-  0 40 default on default
-16 none |Out of hours medicines line         1430|
+16 rule
+17 text |Out of hours medicines line         1430|
   0 32 default on default
   32 40 default on default tel:1430

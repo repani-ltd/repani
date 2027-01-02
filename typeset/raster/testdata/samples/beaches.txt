@@ -1,56 +1,55 @@
-0 none |BEACHES                 Sun 15 Nov 17:00|
+16 rows of 40, English, as of 0, valid for 0
+1 title |BEACHES                 Sun 15 Nov 17:00|
   0 40 white on blue
-1 none |                                        |
-  0 40 default on default
-2 header |BEACH             FLAG    WATER       UV|
+2 text |                                        |
+3 labels |BEACH             FLAG    WATER       UV|
   0 40 cyan on default
-3 none |Fig Tree Bay      Green     23°        5|
+4 text |Fig Tree Bay      Green     23°        5|
   0 18 default on default
   18 28 green on default
   28 39 default on default
   39 40 yellow on default
-4 none |Nissi             Green     23°        5|
+5 text |Nissi             Green     23°        5|
   0 18 default on default
   18 28 green on default
   28 39 default on default
   39 40 yellow on default
-5 none |Mackenzie         Yellow    22°        5|
+6 text |Mackenzie         Yellow    22°        5|
   0 18 default on default
   18 28 yellow on default
   28 39 default on default
   39 40 yellow on default
-6 none |Lady's Mile       Yellow    22°        5|
+7 text |Lady's Mile       Yellow    22°        5|
   0 18 default on default
   18 28 yellow on default
   28 39 default on default
   39 40 yellow on default
-7 none |Governor's        Red       22°        5|
+8 text |Governor's        Red       22°        5|
   0 18 default on default
   18 28 red on default
   28 39 default on default
   39 40 yellow on default
-8 none |Coral Bay         Green     23°        6|
+9 text |Coral Bay         Green     23°        6|
   0 18 default on default
   18 28 green on default
   28 39 default on default
   39 40 yellow on default
-9 none |Lara              Red       22°        6|
+10 text |Lara              Red       22°        6|
   0 18 default on default
   18 28 red on default
   28 39 default on default
   39 40 yellow on default
-10 none |Pachyammos        Red       21°        4|
+11 text |Pachyammos        Red       21°        4|
   0 18 default on default
   18 28 red on default
   28 39 default on default
   39 40 yellow on default
-11 none |────────────────────────────────────────|
-  0 40 default on default
-12 none |Green calm, yellow take care, red       |
-  0 40 default on default
-13 none |no swimming.                            |
-  0 40 default on default
-14 none |Lifeguards are off season since 31 Oct: |
-  0 40 yellow on default
-15 none |no beach is watched.                    |
-  0 40 yellow on default
+12 rule
+13 text |Green calm, yellow take care, red       |
+  0 33 default on default
+14 text |no swimming.                            |
+  0 12 default on default
+15 text |Lifeguards are off season since 31 Oct: |
+  0 39 yellow on default
+16 text |no beach is watched.                    |
+  0 20 yellow on default

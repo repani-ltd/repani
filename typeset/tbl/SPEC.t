@@ -11,20 +11,20 @@ for a program that builds their rows itself. It reads FORMAT lines (a column
 spec) and ROW lines, keeps the current format, and lays rows out as lines of
 placed cells on a monospace grid. It imports `repani.com/typeset/wrap` with
 `repani.com/typeset/wrap/hyphen` for cell line breaking,
-`repani.com/typeset/raster` for the rule a cell's text keeps and for the page
-Set sets, and `repani.com/typeset/format` to cut text, and nothing above them.
-The host -- pica, or a program that makes pages -- recognises its own
-directives, hands tbl the spec text and the rows, as lines or as cells, supplies
-the measure, and renders what tbl lays out.
+`repani.com/typeset/raster` for the colours and for the board Set sets, and
+`repani.com/typeset/format` to cut text, and nothing above them. The host --
+pica, or a program that makes boards -- recognises its own directives, hands tbl
+the spec text and the rows, as lines or as cells, supplies the measure, and
+renders what tbl lays out.
 
 # Conventions
 
 .item TEXT is UTF-8. Widths and columns count code points: one code point, one
 column. A cell's content is taken in NFC with each run of breaking spaces
 (wrap.Fields) made one space, and every code point in it must take one column by
-raster's rule (raster.Columns): no control, combining or zero-width code point,
-nothing wide. So a cell is one width on every grid, and clipped, numeric and
-wrapped cells show the same text.
+tbl's rule: no control, combining or zero-width code point, nothing wide. So a
+cell is one width on every grid, and clipped, numeric and wrapped cells show the
+same text.
 .item INDEXES in the API count from zero: a grid column, a cell, a format
 column. A stretch of grid columns is start to end, the end exclusive.
 .item SOURCE POSITIONS in errors count from one, the column in code points:
@@ -286,19 +286,26 @@ sets a P column in a proportional face may break that cell again with
 
 # Setting on a raster
 
-`Set` lays a table out on the measure 40 and sets its rows below those a raster
-page has (`repani/typeset/raster`, RASTER.t), in order. A program builds the
-rows of Cells, whose text is only text: a `|`, a `:` or an `@` in it is shown.
+`Set(board, role, table)` lays a table out on a raster board's width and sets
+its rows below those the board has (`repani/typeset/raster`, RASTER.t), in
+order. A program builds the rows of Cells, whose text is only text: a `|`, a `:`
+or an `@` in it is shown. A cell can be bold, for which the language has no
+mark. The board's width, language and times are its own, and the program states
+them there.
 
-.item A DATA ROW is as many raster rows as it has lines. Each starts as spaces
-on the row's background; each placed cell is put at its start column, its text
-in its colours, linked to its target if it has one. Its ROLE, on every line, is
-the data row's -- header 1, total 2, none 0 -- but a header row of ONE CELL,
-whose box is the whole row, is a heading, 3: it labels no column.
-.item A RULE ROW is one raster row of ─ in the default colours, role none, and a
-BLANK ROW is raster's blank row.
-.item A NOTE ROW is an error, as a raster has no role for one, and so is a row
-past a page's 255. The rows set before an error stay on the page.
+.item A DATA ROW is as many board rows as it has lines: its placed cells at
+their start columns, in their colours, bold and links, and spaces on the row's
+background between them and to the width. Each has the ROLE given: text, or
+title or footer for the table that opens or closes the board. A total row is
+such a row too, as a board has no role of its own for it.
+.item A HEADER ROW is labels, and one of ONE CELL, whose box is the whole row, a
+heading: it labels no column.
+.item A RULE ROW is the board's rule, and a BLANK ROW its blank row.
+.item A no-break space holds its words together in the layout, and is a space on
+the board.
+.item A NOTE ROW is an error, as a board has no role for one, and so is a
+character a board cannot hold, or a row past its 255. On an error the board is
+as it was.
 
 # What a host decides
 
@@ -322,7 +329,7 @@ a format, with no data row above, over part of a box above, or leaving a column
 in no box; a second `*`; columns that cannot fit the width; a bad or repeated
 mark; cell text a grid cannot show; a bad target; more cells than groups; a note
 row with no row above; a cell with a digit in it wider than its N box; a row a
-raster page cannot hold. A row built of cells has the line its program gave it.
+raster board cannot hold. A row built of cells has the line its program gave it.
 
 Rationale, history and the choices weighed: `~/repos/_attic/board-2/DESIGN.t`.
 

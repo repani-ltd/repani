@@ -1,50 +1,49 @@
-0 none |QUIETCAST NICOSIA       Sun 15 Nov 22:41|
+15 rows of 40, English, as of 0, valid for 0
+1 title |QUIETCAST NICOSIA       Sun 15 Nov 22:41|
   0 40 white on blue
-1 none |                                        |
-  0 40 default on default
-2 header |PAGE BOARD                       UPDATED|
+2 text |                                        |
+3 labels |PAGE BOARD                       UPDATED|
   0 40 cyan on default
-3 none | 100 Weather alert                 21:30|
+4 text | 100 Weather alert                 21:30|
   0 5 yellow on default
   5 27 default on default alert
   27 40 yellow on default
-4 none | 110 Neighbourhood                 18:00|
+5 text | 110 Neighbourhood                 18:00|
   0 5 default on default
   5 27 default on default community
   27 40 default on default
-5 none | 120 Power, water, roads           20:15|
+6 text | 120 Power, water, roads           20:15|
   0 5 default on default
   5 27 default on default outages
   27 40 default on default
-6 none | 130 Duty pharmacies               08:00|
+7 text | 130 Duty pharmacies               08:00|
   0 5 default on default
   5 27 default on default pharmacies
   27 40 default on default
-7 none | 300 Weather                       21:00|
+8 text | 300 Weather                       21:00|
   0 5 default on default
   5 27 default on default weather
   27 40 default on default
-8 none | 310 Marine forecast               18:30|
+9 text | 310 Marine forecast               18:30|
   0 5 default on default
   5 27 default on default marine
   27 40 default on default
-9 none | 320 Beaches                       17:00|
+10 text | 320 Beaches                       17:00|
   0 5 default on default
   5 27 default on default beaches
   27 40 default on default
-10 none | 400 Departures LCA                22:40|
+11 text | 400 Departures LCA                22:40|
   0 5 default on default
   5 27 default on default departures
   27 40 default on default
-11 none | 410 Buses Solomou Sq              22:41|
+12 text | 410 Buses Solomou Sq              22:41|
   0 5 default on default
   5 27 default on default buses
   27 40 default on default
-12 none | 500 Fuel and money                09:00|
+13 text | 500 Fuel and money                09:00|
   0 5 default on default
   5 27 default on default prices
   27 40 default on default
-13 none |────────────────────────────────────────|
-  0 40 default on default
-14 none |The carousel turns every 20 seconds.    |
-  0 40 default on default
+14 rule
+15 text |The carousel turns every 20 seconds.    |
+  0 36 default on default

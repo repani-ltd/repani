@@ -1,43 +1,41 @@
-0 none |MERCATO VIA CHIANA            Lun 16 Nov|
+19 rows of 40, Italian, as of 0, valid for 0
+1 title |MERCATO VIA CHIANA            Lun 16 Nov|
   0 40 white on green
-1 none |                                        |
-  0 40 default on default
-2 none |Lun-Sab 7:00-14:00, mar e ven anche     |
-  0 40 default on default
-3 none |16:30-19:30.                            |
-  0 40 default on default
-4 none |                                        |
-  0 40 default on default
-5 header |DI STAGIONE             €/KG        IERI|
+2 text |                                        |
+3 text |Lun-Sab 7:00-14:00, mar e ven anche     |
+  0 35 default on default
+4 text |16:30-19:30.                            |
+  0 12 default on default
+5 text |                                        |
+6 labels |DI STAGIONE             €/KG        IERI|
   0 40 cyan on default
-6 none |Carciofi romaneschi        2,50    -0,30|
+7 text |Carciofi romaneschi        2,50    -0,30|
   0 35 default on default
   35 40 green on default
-7 none |Puntarelle                 4,00    -0,50|
+8 text |Puntarelle                 4,00    -0,50|
   0 35 default on default
   35 40 green on default
-8 none |Broccoletti                3,20     0,00|
+9 text |Broccoletti                3,20     0,00|
   0 40 default on default
-9 none |Cicoria                    2,80     0,00|
+10 text |Cicoria                    2,80     0,00|
   0 40 default on default
-10 none |Castagne                   6,50    +0,50|
+11 text |Castagne                   6,50    +0,50|
   0 35 default on default
   35 40 red on default
-11 none |Mandarini                  2,20    -0,20|
+12 text |Mandarini                  2,20    -0,20|
   0 35 default on default
   35 40 green on default
-12 none |Funghi porcini            22,00    +2,00|
+13 text |Funghi porcini            22,00    +2,00|
   0 35 default on default
   35 40 red on default
-13 none |────────────────────────────────────────|
-  0 40 default on default
-14 heading |DAI BANCHI                              |
-  0 40 cyan on default
-15 none |Box 14: abbacchio per la domenica,      |
-  0 40 default on default
-16 none |prenota entro venerdì.                  |
-  0 40 default on default
-17 none |Box 3: puntarelle già tagliate.         |
-  0 40 default on default
-18 none |Box 21 chiuso fino a giovedì.           |
-  0 40 yellow on default
+14 rule
+15 heading |DAI BANCHI                              |
+  0 10 cyan on default
+16 text |Box 14: abbacchio per la domenica,      |
+  0 34 default on default
+17 text |prenota entro venerdì.                  |
+  0 22 default on default
+18 text |Box 3: puntarelle già tagliate.         |
+  0 31 default on default
+19 text |Box 21 chiuso fino a giovedì.           |
+  0 29 yellow on default

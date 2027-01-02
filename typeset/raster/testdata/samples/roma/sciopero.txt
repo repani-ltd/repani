@@ -1,50 +1,47 @@
-0 none |SCIOPERO TRASPORTI            Ven 20 Nov|
+21 rows of 40, Italian, as of 0, valid for 0
+1 title |SCIOPERO TRASPORTI            Ven 20 Nov|
   0 40 white on red
-1 none |                                        |
+2 text |                                        |
+3 text |Sciopero di 24 ore di bus, tram, metro e|
   0 40 default on default
-2 none |Sciopero di 24 ore di bus, tram, metro e|
-  0 40 default on default
-3 none |ferrovie urbane ATAC.                   |
-  0 40 default on default
-4 none |                                        |
-  0 40 default on default
-5 heading |FASCE DI GARANZIA                       |
-  0 40 cyan on default
-6 none |Inizio-8:29      Servizio regolare      |
+4 text |ferrovie urbane ATAC.                   |
+  0 21 default on default
+5 text |                                        |
+6 heading |FASCE DI GARANZIA                       |
+  0 17 cyan on default
+7 text |Inizio-8:29      Servizio regolare      |
   0 17 default on default
-  17 40 green on default
-7 none |8:30-16:59       A rischio              |
+  17 34 green on default
+8 text |8:30-16:59       A rischio              |
   0 17 default on default
-  17 40 red on default
-8 none |17:00-19:59      Servizio regolare      |
+  17 26 red on default
+9 text |17:00-19:59      Servizio regolare      |
   0 17 default on default
-  17 40 green on default
-9 none |20:00-fine       A rischio              |
+  17 34 green on default
+10 text |20:00-fine       A rischio              |
   0 17 default on default
-  17 40 red on default
-10 none |────────────────────────────────────────|
-  0 40 default on default
-11 heading |LE LINEE IN QUARTIERE                   |
-  0 40 cyan on default
-12 none |Metro B1         Libia e Annibaliano    |
+  17 26 red on default
+11 rule
+12 heading |LE LINEE IN QUARTIERE                   |
+  0 21 cyan on default
+13 text |Metro B1         Libia e Annibaliano    |
   0 17 default on default
-  17 40 yellow on default
-13 none |                 a rischio              |
-  0 40 yellow on default
-14 none |Bus 38, 63, 80   Corse ridotte          |
+  17 36 yellow on default
+14 text |                 a rischio              |
+  0 26 yellow on default
+15 text |Bus 38, 63, 80   Corse ridotte          |
   0 17 default on default
-  17 40 yellow on default
-15 none |Tram 3, 19       Corse ridotte          |
+  17 30 yellow on default
+16 text |Tram 3, 19       Corse ridotte          |
   0 17 default on default
-  17 40 yellow on default
-16 none |Notturni         Regolari               |
+  17 30 yellow on default
+17 text |Notturni         Regolari               |
   0 17 default on default
-  17 40 green on default
-17 none |────────────────────────────────────────|
-  0 40 default on default
-18 none |Taxi: attese lunghe, prenota            |
-  0 40 default on default
-19 none |per tempo. Bici e monopattini           |
-  0 40 default on default
-20 none |in sharing funzionano.                  |
-  0 40 default on default
+  17 25 green on default
+18 rule
+19 text |Taxi: attese lunghe, prenota            |
+  0 28 default on default
+20 text |per tempo. Bici e monopattini           |
+  0 29 default on default
+21 text |in sharing funzionano.                  |
+  0 22 default on default

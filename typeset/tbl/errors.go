@@ -37,7 +37,7 @@ var (
 	ErrNote           = errors.New("tbl: note row with no row above")
 	ErrNumber         = errors.New("tbl: a number wider than its box")
 	ErrText           = errors.New("tbl: cell text a grid cannot show")
-	ErrPage           = errors.New("tbl: a row a raster page cannot hold")
+	ErrBoard          = errors.New("tbl: a row a raster board cannot hold")
 )
 
 // errAt returns an Error of kind at line and col, with detail. The

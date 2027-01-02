@@ -1,43 +1,41 @@
-0 none |RIFIUTI AMA                   Lun 16 Nov|
+19 rows of 40, Italian, as of 0, valid for 0
+1 title |RIFIUTI AMA                   Lun 16 Nov|
   0 40 yellow on red
-1 none |                                        |
-  0 40 default on default
-2 header |CASSONETTO     COSA CI VA               |
-  0 40 cyan on default
-3 none |Bianco         Carta e cartone          |
+2 text |                                        |
+3 labels |CASSONETTO     COSA CI VA               |
+  0 25 cyan on default
+4 text |Bianco         Carta e cartone          |
   0 15 white on default
-  15 40 default on default
-4 none |Blu            Plastica e metalli       |
+  15 30 default on default
+5 text |Blu            Plastica e metalli       |
   0 15 blue on default
-  15 40 default on default
-5 none |Verde          Vetro                    |
+  15 33 default on default
+6 text |Verde          Vetro                    |
   0 15 green on default
-  15 40 default on default
-6 none |Marrone        Organico, sacchetto      |
+  15 20 default on default
+7 text |Marrone        Organico, sacchetto      |
+  0 34 default on default
+8 text |               compostabile             |
+  0 27 default on default
+9 text |Grigio         Tutto il resto           |
+  0 29 default on default
+10 rule
+11 heading |RACCOLTA STRAORDINARIA, 8:00-13:00      |
+  0 34 cyan on default
+12 text |Sab 21  Piazza Istria: ingombranti, RAEE|
   0 40 default on default
-7 none |               compostabile             |
-  0 40 default on default
-8 none |Grigio         Tutto il resto           |
-  0 40 default on default
-9 none |────────────────────────────────────────|
-  0 40 default on default
-10 heading |RACCOLTA STRAORDINARIA, 8:00-13:00      |
-  0 40 cyan on default
-11 none |Sab 21  Piazza Istria: ingombranti, RAEE|
-  0 40 default on default
-12 none |Dom 22  Piazza Verbano: abiti, piccoli  |
-  0 40 default on default
-13 none |        elettrodomestici                |
-  0 40 default on default
-14 none |────────────────────────────────────────|
-  0 40 default on default
-15 none |Cassonetto pieno in Via Chiana 74:      |
-  0 40 yellow on default
-16 none |segnalato alle 7:00.                    |
-  0 40 yellow on default
-17 none |Ritiro ingombranti a casa,     800867035|
+13 text |Dom 22  Piazza Verbano: abiti, piccoli  |
+  0 38 default on default
+14 text |        elettrodomestici                |
+  0 24 default on default
+15 rule
+16 text |Cassonetto pieno in Via Chiana 74:      |
+  0 34 yellow on default
+17 text |segnalato alle 7:00.                    |
+  0 20 yellow on default
+18 text |Ritiro ingombranti a casa,     800867035|
   0 30 default on default
   30 40 default on default tel:800867035
-18 none |gratis                                  |
+19 text |gratis                                  |
   0 30 default on default
   30 40 default on default tel:800867035

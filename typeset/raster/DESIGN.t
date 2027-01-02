@@ -230,47 +230,47 @@ plain text dump does nothing with them, as it cannot add rows.
 
 # The Go package
 
-A row in Go is its segments, each with its columns, text, colours and target, so
-a renderer reads a row's Segments and has everything it draws and reports.
+Rewritten on 2027-01-02 for the new format. A BOARD is what its header states,
+as plain fields, and its rows; a ROW is a role and segments. There are no
+records, pages or drafts in the API: a program adds rows, and Append writes the
+board, or AppendUpdate what changed since another. A READER takes the bytes and
+holds the board. Shown is a row as a screen has it, cut and filled to the width,
+so that no renderer does that sum for itself.
 
-A producer writes a row as a DRAFT: it puts text at a column, in a foreground
-and a background, linked or not, in any order and overwriting as it likes, and
-Row derives the canonical segments and refuses a link in two colours. Put
-returns the column after the text, so a producer counts only where text starts.
-No producer computes segments or counts link columns: the renderer test's own
-hand-counted link clipped https://repani.com to https://repani.c, and no check
-can catch that, since a shorter link is valid.
+Add brings a row to the one form, so a program gives its segments as they come,
+spaces and all, and no producer computes segments or counts link columns. The
+renderer test's own hand-counted link once clipped https://repani.com to
+https://repani.c, and no check can catch that, since a shorter link is valid.
 
-A row answers two questions for a renderer: Tap, which link a tap reaches, so
-that every one follows the same rule, and ANSI, the row for a terminal, whose
-eight colours are the palette in the same order -- a page can be looked at
-before any renderer exists.
+THE PACKAGE STAYS LIGHT. It is all a renderer or a program imports, so it takes
+the standard library alone, and a test holds it to that: with a list of
+characters, it needs none of Unicode's tables.
 
-THE PACKAGE STAYS LIGHT. It is all a renderer or a program producer imports, so
-it imports nothing that typesets: a test fails if its dependencies reach
-typeset/tbl, typeset/wrap or pica. What sets text on rows, tbl's Set, imports
-raster, never the reverse. The dependency runs one way only, so the concepts a
-page shares with its producers are raster's and theirs by import: tbl's colours
-are raster.Color, its placed cell is raster.Segment, and its cell text and link
-targets keep raster's rules through Columns and CheckTarget. `golang.org/x/text`
-is raster's one dependency outside the standard library, for NFC and width, and
-only a Draft and Columns use it.
+WHO STATES WHAT. What holds of the whole board -- width, language, as of, valid
+for -- is the Board's, and a table never hears of it but for the width it is
+laid on. What a table's rows are on the board -- text, title, footer -- is said
+to tbl's Set with the table, which cannot know it. Labels, headings and rules it
+does know. What one cell is -- colours, bold, a link -- is the Cell's. Set stays
+in tbl, as laying a table out is all it does: raster cannot hold it without
+taking the line breaker with it, and a package of its own would be board again,
+with one user. Pica's language is untouched: a title, a footer and bold have no
+mark there, and its rule for a cell's text, wider than a board's list, is tbl's.
 
-THE SAMPLES are 23 whole pages in `testdata/samples`, each in its bytes and as a
-listing of its rows, segments and links. They were board's samples, compiled by
-it on the day it was retired, and hold the format still: a change that reads or
-writes one of them otherwise fails TestSamples, and a reader in another language
-can be held to the same files. Their words, names and telephone numbers are made
-up, but for the numbers of public services.
+THE SAMPLES are 23 whole boards in `testdata/samples`, each in its bytes and as
+a listing of its rows, segments and links. They were board's samples, converted
+to this format by a program that shares no code with the package, their text,
+colours and links held to the old ones column by column. Their first rows were
+made titles, their rows of ─ rules, and a last row of links to other boards a
+footer; the language is stated, and no time. Their words, names and telephone
+numbers are made up, but for the numbers of public services.
 
 # To settle before the format is frozen
 
-Notes from 2027-01-02, when thea became raster's first real user. RASTER.t
-states the new format since the same day, with its tests in
-`testdata/vectors.json`. THE GO CODE HERE AND THE SAMPLES STILL HAVE THE OLD
-ONE, whose text is in git before that. What is marked AGREED Pavlos has asked
-for or said yes to; the rest is Claude's proposal. The names are the new ones,
-and the rest of this document still has the old.
+Notes from 2027-01-02, when thea became raster's first real user. RASTER.t, its
+tests in `testdata/vectors.json`, the Go code and the samples have the new
+format since the same day. What is marked AGREED Pavlos has asked for or said
+yes to; the rest is Claude's proposal. The names are the new ones; the sections
+above, but for The Go package, are of the format before, and have its names.
 
 .term what RASTER.t settles that was not discussed (Claude's, for Pavlos to confirm)
 Numbers are little-endian, as in ROW and krypta. A malformed input is refused
@@ -280,7 +280,9 @@ old decoder refused any other. A row past the height is skipped. A row is at
 most 255 columns in any case, which bounds what a reader holds. A target is any
 ASCII from 21 to 7E, where it was checked against RFC 3986, since raster does
 not interpret it. Every box line and block joins its neighbours, where seventeen
-were named, as the list now has the double lines.
+were named, as the list now has the double lines. That a tap anywhere on a row
+with one link reaches it is no longer the format's, and is a renderer's to do:
+thea's page does.
 .term what a colour says
 Advice to who makes a board, and not the format's. RED is stop: closed,
 cancelled, danger. YELLOW is take care: late, changed, a warning. GREEN is fine:

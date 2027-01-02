@@ -1,77 +1,81 @@
 package tbl
 
 import (
+	"errors"
 	"strings"
+	"unicode/utf8"
 
+	"golang.org/x/text/unicode/norm"
 	"repani.com/typeset/raster"
 )
 
-// Set lays table t out on raster's forty columns and sets its rows
-// below page p's (SPEC.t, Setting on a raster). It is how a program
-// with values to show makes a page: it builds the rows from Cells,
-// whose text is only text, so a value holding a | or starting with an
-// @ is shown and never read. On an error p may hold some of the rows.
-func Set(p *raster.Page, t *Table) error {
-	_, laid, err := t.Layout(raster.Width)
+// Set lays table t out on board b's width and sets its rows below those
+// b has (SPEC.t, Setting on a raster). role is what its rows of cells
+// are on the board, which a table cannot know of itself: raster.Text, or
+// raster.Title or raster.Footer for the table that opens or closes it.
+// Header rows, rules and blank rows are what they are.
+//
+// It is how a program with values to show makes a board: it builds the
+// rows from Cells, whose text is only text, so a value holding a | or
+// starting with an @ is shown and never read. What the board says of
+// itself, its width, language and times, are b's own fields. On an error
+// b is as it was.
+func Set(b *raster.Board, role raster.Role, t *Table) error {
+	_, laid, err := t.Layout(int(b.Width))
 	if err != nil {
 		return err
 	}
+	had := len(b.Rows)
 	for k, e := range t.entries {
-		if err := set(p, e.row.Line, laid[k]); err != nil {
-			return err
+		if err := set(b, role, laid[k]); err != nil {
+			b.Rows = b.Rows[:had]
+			return errAt(e.row.Line, 1, ErrBoard, "%v", err)
 		}
 	}
 	return nil
 }
 
-// set sets a laid-out row, from source line n: a data row's lines, or
-// a rule or a blank row.
-func set(p *raster.Page, n int, lr LaidRow) error {
+// set sets a laid-out row: a data row's lines, or a rule or a blank row.
+func set(b *raster.Board, role raster.Role, lr LaidRow) error {
 	switch {
 	case lr.Kind == Blank:
-		return add(p, n, raster.Blank(p.Height()), nil)
+		return b.Add(raster.Row{})
 	case lr.Kind == Rule:
-		return add(p, n, raster.Row{Index: p.Height(), Segments: rule}, nil)
+		return b.Add(raster.Row{Role: raster.Rule})
 	case lr.Role == Note:
-		return errAt(n, 1, ErrPage, "a note row, which a raster has no role for")
-	}
-	role := roles[lr.Role]
-	if role == raster.Header && len(lr.Boxes) == 1 {
+		return errors.New("a note row, which a board has no role for")
+	case lr.Role == Header && len(lr.Boxes) == 1:
 		role = raster.Heading // one cell across the row labels no column
+	case lr.Role == Header:
+		role = raster.Labels
 	}
 	for _, line := range lr.Lines {
-		d := raster.NewDraft(lr.BG)
-		for _, b := range line {
-			if _, err := d.Put(b.Start, b.Text, b.FG, b.BG, b.Target); err != nil {
-				return &Error{Line: n, Col: 1, Err: err}
-			}
-		}
-		row, err := d.Row(p.Height())
-		row.Role = role
-		if err := add(p, n, row, err); err != nil {
+		if err := b.Add(raster.Row{Role: role, Segments: segments(line, lr.BG, int(b.Width))}); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// add sets the page's next row, from source line n, unless err says
-// it could not be drafted.
-func add(p *raster.Page, n int, row raster.Row, err error) error {
-	switch {
-	case p.Height() > raster.MaxRow:
-		return errAt(n, 1, ErrPage, "more than %d rows", raster.MaxRow+1)
-	case err == nil:
-		err = p.Apply(row)
+// segments is a line of boxes as a row's segments, what no box covers
+// being spaces on ground. The text is in NFC, which the board's
+// characters are, and a no-break space, which has done its work in the
+// layout, is a space.
+func segments(line []Placed, ground raster.Color, width int) []raster.Segment {
+	var out []raster.Segment
+	col := 0
+	to := func(end int) {
+		if end > col {
+			out = append(out, raster.Segment{Text: strings.Repeat(" ", end-col), BG: ground})
+		}
 	}
-	if err != nil {
-		return &Error{Line: n, Col: 1, Err: err}
+	for _, p := range line {
+		to(p.Start)
+		s := p.Segment
+		s.Text = strings.ReplaceAll(norm.NFC.String(s.Text), "\u00a0", " ")
+		s.Text += strings.Repeat(" ", max(0, p.End-p.Start-utf8.RuneCountInString(s.Text)))
+		out, col = append(out, s), p.End
 	}
-	return nil
+	to(width)
+	return out
 }
-
-// rule is a rule row's one segment.
-var rule = []raster.Segment{{End: raster.Width, Text: strings.Repeat("─", raster.Width)}}
-
-// roles maps a data row's role to its raster role; a note has none.
-var roles = map[Role]raster.Role{None: raster.None, Header: raster.Header, Total: raster.Total}

@@ -1,47 +1,45 @@
-0 none |IN QUARTIERE                   16-22 Nov|
+23 rows of 40, Italian, as of 0, valid for 0
+1 title |IN QUARTIERE                   16-22 Nov|
   0 40 white on magenta
-1 none |                                        |
+2 text |                                        |
+3 text |Mar 18:00   Biblioteca Villa Leopardi:  |
+  0 38 default on default
+4 text |            lettura per bambini,        |
+  0 32 default on default
+5 text |            ingresso libero             |
+  0 27 default on default
+6 text |Gio 21:00   Consiglio del Municipio II, |
+  0 39 default on default
+7 text |            diretta online              |
+  0 26 default on default
+8 text |Sab 10:30   Visita guidata al Coppedè,  |
+  0 38 default on default
+9 text |            ritrovo Piazza Mincio       |
+  0 33 default on default
+10 text |Sab 15:00   Catacombe di Priscilla, Via |
+  0 39 default on default
+11 text |            Salaria 430: visita         |
+  0 31 default on default
+12 text |Dom 9:00    Mercatino dell'usato,       |
+  0 33 default on default
+13 text |            Piazza Verbano              |
+  0 26 default on default
+14 text |Dom 11:00   Santa Costanza, Via         |
+  0 31 default on default
+15 text |            Nomentana: concerto d'organo|
   0 40 default on default
-2 none |Mar 18:00   Biblioteca Villa Leopardi:  |
-  0 40 default on default
-3 none |            lettura per bambini,        |
-  0 40 default on default
-4 none |            ingresso libero             |
-  0 40 default on default
-5 none |Gio 21:00   Consiglio del Municipio II, |
-  0 40 default on default
-6 none |            diretta online              |
-  0 40 default on default
-7 none |Sab 10:30   Visita guidata al Coppedè,  |
-  0 40 default on default
-8 none |            ritrovo Piazza Mincio       |
-  0 40 default on default
-9 none |Sab 15:00   Catacombe di Priscilla, Via |
-  0 40 default on default
-10 none |            Salaria 430: visita         |
-  0 40 default on default
-11 none |Dom 9:00    Mercatino dell'usato,       |
-  0 40 default on default
-12 none |            Piazza Verbano              |
-  0 40 default on default
-13 none |Dom 11:00   Santa Costanza, Via         |
-  0 40 default on default
-14 none |            Nomentana: concerto d'organo|
-  0 40 default on default
-15 none |────────────────────────────────────────|
-  0 40 default on default
-16 heading |CERCO E OFFRO                           |
-  0 40 cyan on default
-17 none |Ripetizioni di latino, liceo Giulio     |
-  0 40 default on default
-18 none |Cesare, zona Corso Trieste.             |
-  0 40 default on default
-19 none |Trovate chiavi con portachiavi rosso,   |
-  0 40 default on default
-20 none |Via Nemorense: al bar all'angolo.       |
-  0 40 default on default
-21 none |────────────────────────────────────────|
-  0 40 default on default
-22 none |Proponi un evento               Scrivici|
+16 rule
+17 heading |CERCO E OFFRO                           |
+  0 13 cyan on default
+18 text |Ripetizioni di latino, liceo Giulio     |
+  0 35 default on default
+19 text |Cesare, zona Corso Trieste.             |
+  0 27 default on default
+20 text |Trovate chiavi con portachiavi rosso,   |
+  0 37 default on default
+21 text |Via Nemorense: al bar all'angolo.       |
+  0 33 default on default
+22 rule
+23 footer |Proponi un evento               Scrivici|
   0 23 default on default
   23 40 default on default eventi-proponi

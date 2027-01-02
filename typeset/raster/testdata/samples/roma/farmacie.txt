@@ -1,41 +1,39 @@
-0 none |FARMACIE DI TURNO             Dom 15 Nov|
+17 rows of 40, Italian, as of 0, valid for 0
+1 title |FARMACIE DI TURNO             Dom 15 Nov|
   0 40 yellow on red
-1 none |                                        |
-  0 40 default on default
-2 none |Aperte stanotte fino alle 8:30.         |
-  0 40 default on default
-3 none |                                        |
-  0 40 default on default
-4 heading |APERTE 24 ORE                           |
-  0 40 cyan on default
-5 none |Viale Libia 52                0600000101|
+2 text |                                        |
+3 text |Aperte stanotte fino alle 8:30.         |
+  0 31 default on default
+4 text |                                        |
+5 heading |APERTE 24 ORE                           |
+  0 13 cyan on default
+6 text |Viale Libia 52                0600000101|
   0 30 default on default
   30 40 default on default tel:+390600000101
-6 none |Piazza Annibaliano 8          0600000102|
+7 text |Piazza Annibaliano 8          0600000102|
   0 30 default on default
   30 40 default on default tel:+390600000102
-7 heading |DI TURNO FINO ALLE 22:00                |
-  0 40 cyan on default
-8 none |Via Nemorense 141             0600000103|
+8 heading |DI TURNO FINO ALLE 22:00                |
+  0 24 cyan on default
+9 text |Via Nemorense 141             0600000103|
   0 30 default on default
   30 40 default on default tel:+390600000103
-9 none |Corso Trieste 77              0600000104|
+10 text |Corso Trieste 77              0600000104|
   0 30 default on default
   30 40 default on default tel:+390600000104
-10 none |Via Tripoli 30                0600000105|
+11 text |Via Tripoli 30                0600000105|
   0 30 default on default
   30 40 default on default tel:+390600000105
-11 heading |DOMENICA MATTINA                        |
-  0 40 cyan on default
-12 none |Piazza Istria 2               0600000106|
+12 heading |DOMENICA MATTINA                        |
+  0 16 cyan on default
+13 text |Piazza Istria 2               0600000106|
   0 30 default on default
   30 40 default on default tel:+390600000106
-13 none |────────────────────────────────────────|
-  0 40 default on default
-14 none |Di notte la farmacia ha il campanello:  |
-  0 40 default on default
-15 none |si serve dallo sportello.               |
-  0 40 default on default
-16 none |Guardia medica                    116117|
+14 rule
+15 text |Di notte la farmacia ha il campanello:  |
+  0 38 default on default
+16 text |si serve dallo sportello.               |
+  0 25 default on default
+17 text |Guardia medica                    116117|
   0 30 default on default
   30 40 default on default tel:116117

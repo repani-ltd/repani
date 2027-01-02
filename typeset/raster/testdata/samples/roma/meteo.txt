@@ -1,40 +1,36 @@
-0 none |METEO ROMA              Dom 15 Nov 21:00|
+19 rows of 40, Italian, as of 0, valid for 0
+1 title |METEO ROMA              Dom 15 Nov 21:00|
   0 40 white on blue
-1 none |                                        |
-  0 40 default on default
-2 header |MAX         Lun   Mar   Mer   Gio   Ven |
-  0 40 cyan on default
-3 none |Roma        19°   18°   14°   15°   17° |
-  0 40 default on default
-4 none |Ostia       19°   19°   15°   16°   18° |
-  0 40 default on default
-5 none |Castelli    15°   14°   10°   11°   13° |
-  0 40 default on default
-6 none |────────────────────────────────────────|
-  0 40 default on default
-7 header |MIN         Lun   Mar   Mer   Gio   Ven |
-  0 40 cyan on default
-8 none |Roma        10°   11°    9°    6°    7° |
-  0 40 default on default
-9 none |────────────────────────────────────────|
-  0 40 default on default
-10 header |PIOGGIA     Lun   Mar   Mer   Gio   Ven |
-  0 40 cyan on default
-11 none |Roma        10%   40%   90%   30%   10% |
+2 text |                                        |
+3 labels |MAX         Lun   Mar   Mer   Gio   Ven |
+  0 39 cyan on default
+4 text |Roma        19°   18°   14°   15°   17° |
+  0 39 default on default
+5 text |Ostia       19°   19°   15°   16°   18° |
+  0 39 default on default
+6 text |Castelli    15°   14°   10°   11°   13° |
+  0 39 default on default
+7 rule
+8 labels |MIN         Lun   Mar   Mer   Gio   Ven |
+  0 39 cyan on default
+9 text |Roma        10°   11°    9°    6°    7° |
+  0 39 default on default
+10 rule
+11 labels |PIOGGIA     Lun   Mar   Mer   Gio   Ven |
+  0 39 cyan on default
+12 text |Roma        10%   40%   90%   30%   10% |
   0 24 default on default
   24 30 red on default
-  30 40 default on default
-12 none |────────────────────────────────────────|
+  30 39 default on default
+13 rule
+14 text |Vento          SW 15 Umidità         78%|
   0 40 default on default
-13 none |Vento          SW 15 Umidità         78%|
+15 text |Alba            7:00 Tramonto      16:52|
   0 40 default on default
-14 none |Alba            7:00 Tramonto      16:52|
-  0 40 default on default
-15 none |────────────────────────────────────────|
-  0 40 default on default
-16 none |Mercoledì allerta gialla: temporali     |
+16 rule
+17 text |Mercoledì allerta gialla: temporali     |
+  0 35 yellow on default
+18 text |forti dalla mattina, prendi l'ombrello e|
   0 40 yellow on default
-17 none |forti dalla mattina, prendi l'ombrello e|
-  0 40 yellow on default
-18 none |lascia lo scooter a casa.               |
-  0 40 yellow on default
+19 text |lascia lo scooter a casa.               |
+  0 25 yellow on default

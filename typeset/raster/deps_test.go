@@ -6,21 +6,15 @@ import (
 	"testing"
 )
 
-// The raster package is what every renderer imports, so it stays
-// free of the authoring side: the table language and the line
-// breaker with its hyphenation patterns belong to the compilers
-// that produce rasters (tbl's Set, pica). This fails the tests the
-// day an import drags them in.
+// The raster package is what every renderer imports, so it takes only
+// the standard library: the table language, the line breaker and
+// Unicode's tables belong to the programs that make boards.
 func TestRasterStaysLight(t *testing.T) {
-	out, err := exec.Command("go", "list", "-deps", ".").Output()
+	out, err := exec.Command("go", "list", "-deps", "-f", "{{if not .Standard}}{{.ImportPath}}{{end}}", ".").Output()
 	if err != nil {
 		t.Skipf("go list unavailable: %v", err)
 	}
-	for _, dep := range strings.Fields(string(out)) {
-		for _, banned := range []string{"repani.com/typeset/tbl", "repani.com/typeset/wrap", "repani.com/pica"} {
-			if dep == banned || strings.HasPrefix(dep, banned+"/") {
-				t.Errorf("repani.com/typeset/raster depends on %s", dep)
-			}
-		}
+	if got := strings.Fields(string(out)); len(got) != 1 {
+		t.Errorf("raster depends on %s", got)
 	}
 }

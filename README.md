@@ -35,16 +35,15 @@ directory is one project; its import path is `repani.com/<dir>/...`.
              monospace grid: columns fitted to a measure, cells
              aligned left, right, centred or on the decimal
              point, for a document or set on a raster
-             (`SPEC.t`); `typeset/raster`, rows of forty
-             columns, each row a record of segments -- stretches
-             in one foreground, one background and a link target
-             or none -- and a role, plus a row count, applied in
-             order to a page (`RASTER.t`; a terminal view, other
-             renderers to come)
+             (`SPEC.t`); `typeset/raster`, a board of text in
+             bytes: rows of segments in eight colours, bold and
+             links, whole or as updates, with test cases for a
+             reader or writer in any language (`RASTER.t`; a
+             terminal view, other renderers to come)
 
 krypta, golay and every member of typeset are primitive packages: stdlib, other
-primitives and well-known external packages only (raster uses
-golang.org/x/text), no protocol knowledge, append-only (see
+primitives and well-known external packages only (tbl uses
+golang.org/x/text, raster the standard library alone), no protocol knowledge, append-only (see
 CLAUDE.md).
 
 Build and test everything: `go build ./... && go test ./...`.

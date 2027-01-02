@@ -1,46 +1,43 @@
-0 none |FUEL AND MONEY          Mon 16 Nov 09:00|
+19 rows of 40, English, as of 0, valid for 0
+1 title |FUEL AND MONEY          Mon 16 Nov 09:00|
   0 40 white on blue
-1 none |                                        |
-  0 40 default on default
-2 header |FUEL, EUR/LITRE    AVG              WEEK|
+2 text |                                        |
+3 labels |FUEL, EUR/LITRE    AVG              WEEK|
   0 40 cyan on default
-3 none |Unleaded 95          1.389        -0.012|
+4 text |Unleaded 95          1.389        -0.012|
   0 34 default on default
   34 40 green on default
-4 none |Unleaded 98          1.502        -0.010|
+5 text |Unleaded 98          1.502        -0.010|
   0 34 default on default
   34 40 green on default
-5 none |Diesel               1.452        +0.006|
+6 text |Diesel               1.452        +0.006|
   0 34 default on default
   34 40 red on default
-6 none |Heating oil          1.118         0.000|
+7 text |Heating oil          1.118         0.000|
   0 40 default on default
-7 none |LPG autogas          0.789        -0.004|
+8 text |LPG autogas          0.789        -0.004|
   0 34 default on default
   34 40 green on default
-8 none |────────────────────────────────────────|
-  0 40 default on default
-9 header |EXCHANGE, PER EUR  RATE              DAY|
+9 rule
+10 labels |EXCHANGE, PER EUR  RATE              DAY|
   0 40 cyan on default
-10 none |US dollar            1.0874        -0.3%|
+11 text |US dollar            1.0874        -0.3%|
   0 35 default on default
   35 40 red on default
-11 none |Pound sterling       0.8412        +0.1%|
+12 text |Pound sterling       0.8412        +0.1%|
   0 35 default on default
   35 40 green on default
-12 none |Swiss franc          0.9536         0.0%|
+13 text |Swiss franc          0.9536         0.0%|
   0 40 default on default
-13 none |────────────────────────────────────────|
-  0 40 default on default
-14 none |Gold, USD/oz        2648.10        +0.4%|
+14 rule
+15 text |Gold, USD/oz        2648.10        +0.4%|
   0 35 default on default
   35 40 green on default
-15 none |Brent, USD            71.20        -0.4%|
+16 text |Brent, USD            71.20        -0.4%|
   0 35 default on default
   35 40 red on default
-16 none |────────────────────────────────────────|
-  0 40 default on default
-17 none |Fuel: station average, Cyprus. Rates:   |
-  0 40 default on default
-18 none |ECB reference, 16:00 Fri.               |
-  0 40 default on default
+17 rule
+18 text |Fuel: station average, Cyprus. Rates:   |
+  0 37 default on default
+19 text |ECB reference, 16:00 Fri.               |
+  0 25 default on default

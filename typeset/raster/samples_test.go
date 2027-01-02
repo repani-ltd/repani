@@ -13,11 +13,10 @@ import (
 
 var update = flag.Bool("update", false, "write the samples' listings anew from their bytes")
 
-// The samples are 23 whole pages, each in its bytes (.raster) and as a
+// The samples are 23 whole boards, each in its bytes (.raster) and as a
 // listing of what they say (.txt), for a reader in any language to be
-// held to. The bytes are never written anew: they are what the format
-// was when they were made, so a change that would read or write one
-// differently fails here.
+// held to. The bytes are not written anew here, so a change that would
+// read or write one differently fails.
 func TestSamples(t *testing.T) {
 	n := 0
 	err := filepath.WalkDir("testdata/samples", func(path string, _ fs.DirEntry, err error) error {
@@ -29,28 +28,23 @@ func TestSamples(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		recs, err := Decode(b)
-		if err != nil {
+		var r Reader
+		if err := r.Read(b); err != nil {
 			t.Errorf("%s: %v", path, err)
 			return nil
 		}
-		var p Page
-		if err := p.Apply(recs...); err != nil {
-			t.Errorf("%s: %v", path, err)
-			return nil
-		}
-		if again, err := Append(nil, p.Records()...); err != nil || !bytes.Equal(again, b) {
-			t.Errorf("%s: encodes to other bytes (%v)", path, err)
+		if again, err := r.Board().Append(nil); err != nil || !bytes.Equal(again, b) {
+			t.Errorf("%s: written again is other bytes (%v)", path, err)
 		}
 		listing := strings.TrimSuffix(path, ".raster") + ".txt"
 		if *update {
-			return os.WriteFile(listing, []byte(list(&p)), 0o644)
+			return os.WriteFile(listing, []byte(list(r.Board())), 0o644)
 		}
 		want, err := os.ReadFile(listing)
 		if err != nil {
 			return err
 		}
-		if got := list(&p); got != string(want) {
+		if got := list(r.Board()); got != string(want) {
 			t.Errorf("%s reads as\n%s\nwant\n%s", path, got, want)
 		}
 		return nil
@@ -63,21 +57,29 @@ func TestSamples(t *testing.T) {
 	}
 }
 
-// list says what a page holds: for each row its number, its role and
-// its text between bars, then a line for each segment, its start and
-// end, its colours and its target if it is a link.
-func list(p *Page) string {
-	var b strings.Builder
-	for i := range p.Height() {
-		r := p.Row(i)
-		fmt.Fprintf(&b, "%d %s |%s|\n", i, r.Role, r.Text())
+// list says what a board holds: its header, then for each row its
+// number, its role and what it shows between bars, and a line for each
+// segment, its start and end, its colours, bold, and its target.
+func list(b *Board) string {
+	var out strings.Builder
+	fmt.Fprintf(&out, "%d rows of %d, %s, as of %d, valid for %d\n", len(b.Rows), b.Width, b.Language, b.AsOf, b.ValidFor)
+	for i, r := range b.Rows {
+		fmt.Fprintf(&out, "%d %s", i+1, r.Role)
+		if r.Role != Rule {
+			fmt.Fprintf(&out, " |%s|", b.Line(i))
+		}
+		out.WriteByte('\n')
+		col := 0
 		for _, s := range r.Segments {
-			fmt.Fprintf(&b, "  %d %d %s on %s", s.Start, s.End, s.FG, s.BG)
-			if s.IsLink() {
-				b.WriteString(" " + s.Target)
+			fmt.Fprintf(&out, "  %d %d %s on %s", col, col+s.Len(), s.FG, s.BG)
+			if col += s.Len(); s.Bold {
+				out.WriteString(" bold")
 			}
-			b.WriteByte('\n')
+			if s.Target != "" {
+				out.WriteString(" " + s.Target)
+			}
+			out.WriteByte('\n')
 		}
 	}
-	return b.String()
+	return out.String()
 }

@@ -42,7 +42,7 @@ type entry struct {
 // resolved here and nowhere else -- the alignment and clip of its first
 // column (a note's cells L and wrapping, whatever their columns), its
 // colours (the cell's mark, else the format's row code, else the
-// column's; 0 where none is set) and its link. A continuing box keeps
+// column's; 0 where none is set), bold and its link. A continuing box keeps
 // the settings of the cell that began it. A host that draws rules draws
 // none between the rows a box covers.
 type RowBox struct {
@@ -53,6 +53,7 @@ type RowBox struct {
 	Align     byte
 	Clip      bool
 	FG, BG    raster.Color
+	Bold      bool
 	Target    string
 }
 
@@ -121,7 +122,7 @@ func resolve(f Format, r Row, i int, b Box, k int) RowBox {
 	}
 	c := r.Cells[i]
 	code := c.Code.Over(f.Row.Over(col.Code))
-	return RowBox{Box: b, Top: k, Rows: 1, Cell: i, Align: col.Align, Clip: col.Clip, FG: code.FG, BG: code.BG, Target: c.Target}
+	return RowBox{Box: b, Top: k, Rows: 1, Cell: i, Align: col.Align, Clip: col.Clip, FG: code.FG, BG: code.BG, Bold: c.Bold, Target: c.Target}
 }
 
 // boxAt is the index among boxes of the one at b's columns; rowBoxes
@@ -184,10 +185,12 @@ type LaidRow struct {
 }
 
 // Placed is one cell's box on one line: grid columns Start to End
-// (exclusive), Text of exactly End - Start code points, resolved
-// colours, and the cell's link target or "" -- a raster segment, so
-// Set puts a line of boxes on a page's row as they stand.
-type Placed = raster.Segment
+// (exclusive), and as a segment its Text of exactly End - Start code
+// points, its resolved colours, bold, and link target or "".
+type Placed struct {
+	Start, End int
+	raster.Segment
+}
 
 // groups returns the format's groups as column ranges: a column that
 // is neither S nor ^ begins one, and each S column after it joins it.
@@ -523,7 +526,7 @@ func (t *Table) Layout(measure int) (*Grid, []LaidRow, error) {
 				for i, b := range e.boxes {
 					p := Placed{
 						Start: grid.spans[b.First].Start, End: grid.spans[b.Last].End,
-						FG: b.FG, BG: b.BG, Target: b.Target,
+						Segment: raster.Segment{FG: b.FG, BG: b.BG, Bold: b.Bold, Target: b.Target},
 					}
 					// A box that runs down to this row has set the
 					// lines of the rows above from its top.
