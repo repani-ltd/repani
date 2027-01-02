@@ -214,9 +214,10 @@ as Until does: an or reads no further than a side that holds.
 
 A literal is a number, a quoted string, true, false or none. Numbers
 are ints and decs, added, subtracted and compared exactly. A field of
-any other type compares with fields of that type, a date with a date,
-but a bin with nothing. No day or time is written in a check, and no
-f64 compared with a number: their bounds are rules on the field.
+any other type compares with fields of that type, a date with a date;
+bools and bins by == and != alone. No day or time is written in a
+check, and no f64 compared with a number: their bounds are rules on the
+field.
 
 Of a list, len counts, sum adds, distinct holds when no value repeats,
 and any and all read truth (none, false, 0, "" and [] are false). The
@@ -328,10 +329,11 @@ changes as it likes, and they with it.
 	lookup = name "[" [ expr ] "]" { "." name }
 	rel    = "==" | "!=" | "<" | "<=" | ">" | ">="
 
-Each constraint fits its term: a pattern a str's, a comparison any base
-type's but a bool's or a bin's, len a row's or a list's, bytes a str's
-or a bin's, scale a dec's. Its literal is a value of the term's type,
-written as in Values, a str quoted; a cell may leave a str bare.
+Each constraint fits its term: a pattern a str's, != any base type's,
+the other comparisons any but a bool's or a bin's, len a row's or a
+list's, bytes a str's or a bin's, scale a dec's. Its literal is a value
+of the term's type, written as in Values, a str quoted; a cell may
+leave a str bare.
 
 # The rec CLI
 

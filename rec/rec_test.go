@@ -332,6 +332,20 @@ func fixCases() []fixCase {
 		// a character named by its code point, \u{200b}, a zero-width space
 		{"a code point named", "a s:str /[^\\u{200b}]+/ at a\n", "a", row.Row{"a", "a\xe2\x80\x8bb"}, nil, "does not match /[^\\u{200b}]+/"},
 		{"a code point named, absent", "a s:str /[^\\u{200b}]+/ at a\n", "a", row.Row{"a", "ab"}, nil, ""},
+		// a bin and a bool have no order, but one is another or is not
+		{"bins alike", "a b:bin c:bin at a\n  check C: b == c\n", "a", row.Row{"a", []byte{1, 2}, []byte{1, 2}}, nil, ""},
+		{"bins alike, not to be", "a b:bin c:bin at a\n  check C: b != c\n", "a", row.Row{"a", []byte{1, 2}, []byte{1, 2}}, nil, "a: C (b != c) does not hold: b is 0x0102, c is 0x0102"},
+		{"bins of two lengths", "a b:bin c:bin at a\n  check C: b == c\n", "a", row.Row{"a", []byte{1, 2}, []byte{1}}, nil, "a: C (b == c)"},
+		{"bins of one length", "a b:bin c:bin at a\n  check C: b == c\n", "a", row.Row{"a", []byte{1, 2}, []byte{1, 3}}, nil, "a: C (b == c)"},
+		{"a bin and none", "a b:bin c:bin? at a\n  check C: b == c\n", "a", row.Row{"a", []byte{}, nil}, nil, "a: C (b == c)"},
+		{"a bin twice in a list", "a l:[x:bin] at a\n  check C: distinct l\n", "a", row.Row{"a", row.Row{[]byte{1}, []byte{2}, []byte{1}}}, nil, "a: C (distinct l)"},
+		{"bins apart in a list", "a l:[x:bin] at a\n  check C: distinct l\n", "a", row.Row{"a", row.Row{[]byte{1}, []byte{2}, []byte{}}}, nil, ""},
+		{"a bin in a set", "a b:bin in (0x01 0x02) at a\n", "a", row.Row{"a", []byte{2}}, nil, ""},
+		{"a bin in no set", "a b:bin in (0x01 0x02) at a\n", "a", row.Row{"a", []byte{3}}, nil, "a.b: 0x03 is not in 0x01 0x02"},
+		{"a bin that is not one", "a b:bin != 0x at a\n", "a", row.Row{"a", []byte{1}}, nil, ""},
+		{"a bin that is", "a b:bin != 0x at a\n", "a", row.Row{"a", []byte{}}, nil, "a.b: 0x is not != 0x"},
+		{"a bool that is not one", "a b:bool != false at a\n", "a", row.Row{"a", true}, nil, ""},
+		{"a bool that is", "a b:bool != false at a\n", "a", row.Row{"a", false}, nil, "a.b: false is not != false"},
 	}
 }
 

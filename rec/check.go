@@ -1,6 +1,7 @@
 package rec
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -395,6 +396,7 @@ func (s *Schema) lintCheck(r *recType, c *check) {
 			switch {
 			case r.fields[n]:
 				c.keyed = c.keyed || !r.own[n]
+				s.lintPath(say, "", everyField(r), e.names)
 			case s.recs[n] != nil:
 				say("%s is no field of %s; a record is %s[key], or %s[] for one under a key with no hole", n, r.name, n, n)
 			case n == "today" || n == "now":
@@ -420,10 +422,116 @@ func (s *Schema) lintCheck(r *recType, c *check) {
 			if e.key != nil {
 				walk(e.key)
 			}
+			s.lintPath(say, shown(xLook{e.table, e.key, nil}), everyField(t), e.names)
 		}
 		s.lintKinds(r, c, x)
 	}
 	walk(c.x)
+}
+
+// lintPath follows a check's path by the types, as path does along a
+// record: names, one after another, from the fields ps of what at shows. A
+// name that is no field there would read as none on every record, and a sum
+// of it as 0, so it is refused.
+func (s *Schema) lintPath(say func(string, ...any), at string, ps []*pos, names []string) {
+	for i, n := range names {
+		var ts []*typ // n's, one for each record of a union that has it
+		var has []string
+		eachField(ps, func(p *pos) {
+			if p.name == n {
+				ts = append(ts, p.typ)
+			}
+			if !slices.Contains(has, p.name) {
+				has = append(has, p.name)
+			}
+		})
+		if ts == nil {
+			hint := ""
+			if m := near(n, has); m != "" {
+				hint = "; did you mean " + m + "?"
+			}
+			say("%s has no field %s; it has %s%s", at, n, cmp.Or(strings.Join(has, ", "), "none"), hint)
+		}
+		at = strings.TrimPrefix(at+"."+n, ".")
+		ps = nil
+		for _, t := range ts {
+			ps = append(ps, s.inside(t)...)
+		}
+		if rest := names[i+1:]; len(rest) > 0 && ps == nil {
+			say("%s", s.pastValue(ts[0], at, rest))
+		}
+	}
+}
+
+// pastValue is for a path that goes on, by rest, past a value, which has no
+// fields: at shows the value, of type t.
+func (s *Schema) pastValue(t *typ, at string, rest []string) string {
+	path := strings.Join(rest, ".")
+	t, _, cs := s.flatten(t, nil)
+	if t.list != nil {
+		return fmt.Sprintf("%s is a list of values, not of rows, and is named alone; write %s, not %s.%s", at, at, at, path)
+	}
+	hint := fmt.Sprintf("write %s, not %s.%s", at, at, path)
+	for _, bc := range cs {
+		for _, e := range bc.c.elems {
+			if r := s.recs[e.table]; r != nil && e.field == "" {
+				eachField(everyField(r), func(p *pos) {
+					if p.name == rest[0] {
+						hint = fmt.Sprintf("it names %s record: write %s[%s].%s", article(r.name), r.name, at, path)
+					}
+				})
+			}
+		}
+	}
+	return fmt.Sprintf("%s is %s, which has no fields; %s", at, article(kindName(t)), hint)
+}
+
+// inside is the fields a path goes on to in a value of type t: a row's or a
+// carried record's, those of each record of a union, and of a list its
+// elements'. A base value has none.
+func (s *Schema) inside(t *typ) []*pos {
+	t, _, _ = s.flatten(t, nil)
+	switch {
+	case s.recs[t.ref] != nil:
+		return s.recs[t.ref].pos
+	case t.row != nil:
+		return t.row
+	case len(t.list) == 1 && t.list[0].alts == nil: // the item itself
+		return s.inside(t.list[0].typ)
+	}
+	ps := t.list
+	for _, m := range t.union {
+		ps = append(ps, s.inside(m)...)
+	}
+	return ps
+}
+
+// everyField is a record's fields under its key, which may declare one.
+func everyField(r *recType) []*pos {
+	ps := slices.Clone(r.pos)
+	for _, k := range r.keys {
+		own := k.hole == ""
+		eachField(r.pos, func(p *pos) { own = own || p.name == k.hole })
+		if t := k.typ; !own {
+			if t == nil {
+				t = named(k.hole)
+			}
+			ps = append(ps, &pos{name: k.hole, typ: t})
+		}
+	}
+	return ps
+}
+
+// eachField calls f with each field among ps, in a group or not.
+func eachField(ps []*pos, f func(*pos)) {
+	for _, p := range ps {
+		for _, a := range p.alts {
+			eachField(a, f)
+		}
+		if p.name != "" {
+			f(p)
+		}
+	}
 }
 
 // runCheck evaluates a check on a decoded record.

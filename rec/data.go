@@ -36,26 +36,18 @@ func (s *Schema) Data(files ...File) ([]Stored, error) {
 	}
 	st := &dataState{State: s.State(bodies), d: d}
 	var out []Stored
-	var doubt []dataErr // failures that lean on a record itself at fault
 	for _, e := range d.recs {
 		if e.row == nil {
 			continue
 		}
-		st.leans = false
-		r, errs := d.judge(e, st)
-		switch {
-		case errs == nil:
+		if r := d.judge(e, st); r != nil {
 			out = append(out, Stored{e.key, r})
-		case st.leans:
-			doubt = append(doubt, errs...)
-		default:
-			d.errs = append(d.errs, errs...)
 		}
 	}
 	// A fault is told once, not wherever it is named; but records whose
 	// only fault is each other's are still at fault.
 	if len(d.errs) == 0 {
-		d.errs = doubt
+		d.errs = d.doubt
 	}
 	if len(d.errs) > 0 {
 		return nil, d.err()
@@ -88,9 +80,16 @@ func (st *dataState) Get(t string, k any) *Record {
 	return r
 }
 
+// Each reads the records there are, then, when f still wants one, asks for
+// each the files have: one at fault may be what it looks for.
 func (st *dataState) Each(t string, f func(*Record) bool) {
+	more := true
+	st.State.Each(t, func(r *Record) bool {
+		more = f(r)
+		return more
+	})
 	for _, e := range st.d.recs {
-		if e.rc != nil && e.rc.name == t {
+		if more && e.rc != nil && e.rc.name == t {
 			var k any
 			if h := e.rc.keys[0].hole; h != "" {
 				k = e.vals[h]
@@ -98,7 +97,6 @@ func (st *dataState) Each(t string, f func(*Record) bool) {
 			st.Get(t, k)
 		}
 	}
-	st.State.Each(t, f)
 }
 
 // data is the reading of some .data files.
@@ -108,6 +106,7 @@ type data struct {
 	recs  []*dataRec
 	keys  map[string]line // where each key is
 	errs  []dataErr
+	doubt []dataErr // failures that lean on a record or a field itself at fault
 }
 
 type line struct{ file, n int } // n from 1
@@ -687,40 +686,69 @@ func (d *data) whole(e *dataRec) bool {
 	return true
 }
 
-// judge decodes a record, live. Decode is the check; the walk before it, by
-// Decode's own steps, finds the line of each field at fault, and the walk
-// after every check that does not hold.
-func (d *data) judge(e *dataRec, st State) (*Record, []dataErr) {
-	sc := &scope{map[string]any{}, nil}
-	v := view{d.s, st}
-	var errs []dataErr
+// judge decodes a record, live: Decode is the check. One it refuses is nil,
+// and is walked by Decode's own steps past the first failure: each field at
+// its line, the key, then, when none of these has a fault of its own, every
+// check. A failure that leans on a fault elsewhere goes in doubt and hides
+// no other: the checks still run, and read that field as the file has it.
+func (d *data) judge(e *dataRec, st *dataState) *Record {
+	r, refused := d.s.Decode(e.key, e.row, st, true)
+	if refused == nil {
+		return r
+	}
+	r = &Record{e.rc.name, map[string]any{}}
+	sc, v := &scope{r.Fields, nil}, view{d.s, st}
+	own, leant := len(d.errs), len(d.doubt)
+	tell := func(at line, err error) {
+		if st.leans {
+			d.doubt = append(d.doubt, dataErr{at, err})
+		} else {
+			d.fail(at, err)
+		}
+	}
+	bad := map[string]bool{}
 	for i, p := range e.rc.pos {
-		if _, err := v.decodePos([]*pos{p}, e.row[i+1:i+2], 0, sc, nil, true, e.rc.name); err != nil {
-			f := fieldOf(p)
-			if h := d.judgeHint(e, f, e.row[i+1], sc); h != "" {
+		f, item := fieldOf(p), e.row[i+1]
+		st.leans = scaledBy(f.typ, bad)
+		if _, err := v.decodePos([]*pos{p}, row.Row{item}, 0, sc, nil, true, e.rc.name); err != nil {
+			if h := d.judgeHint(e, f, item, sc); h != "" {
 				said, _, _ := strings.Cut(err.Error(), "; did you mean")
 				err = errors.New(said + "; " + h)
 			}
-			errs = append(errs, dataErr{e.from[f.name], err})
+			tell(e.from[f.name], err)
+			bad[f.name] = true
+			if l, ok := item.(row.Row); ok {
+				item = []any(l)
+			}
+			r.Fields[f.name] = item
 		}
 	}
-	if errs != nil {
-		return nil, errs
-	}
-	r, err := d.s.Decode(e.key, e.row, st, true)
-	var ce *CheckError
-	if !errors.As(err, &ce) {
-		if err != nil {
-			errs = []dataErr{{e.at, err}}
+	if h := e.rc.keys[0].hole; h != "" {
+		st.leans = false
+		if err := v.keyFields(e.rc, e.key, sc, true); err != nil && !bad[h] {
+			tell(e.at, err)
 		}
-		return r, errs
+		r.Fields[h] = e.vals[h]
 	}
-	for _, c := range e.rc.checks { // r is whole: a check alone refused it
-		if err := v.runCheck(e.rc, c, r); err != nil {
-			errs = append(errs, dataErr{e.at, err})
+	if len(d.errs) == own {
+		for _, c := range e.rc.checks {
+			st.leans = false
+			if err := v.runCheck(e.rc, c, r); err != nil {
+				tell(e.at, err)
+			}
 		}
 	}
-	return nil, errs
+	if len(d.errs) == own && len(d.doubt) == leant {
+		d.fail(e.at, refused) // Decode's word stands, whatever the walk finds
+	}
+	return nil
+}
+
+// scaledBy: a type's scale is looked up by one of the fields in bad.
+func scaledBy(t *typ, bad map[string]bool) bool {
+	return slices.ContainsFunc(t.args, func(a string) bool { return bad[a] }) ||
+		slices.ContainsFunc(t.cons, func(c *cons) bool { return bad[c.key] }) ||
+		len(t.list) == 1 && scaledBy(t.list[0].typ, bad)
 }
 
 // fieldOf is the field of an x?, or p itself.

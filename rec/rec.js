@@ -1354,8 +1354,10 @@ export class Schema {
           break;
         case "path": {
           const n = x.names[0];
-          if (r.fields.has(n)) c.keyed = c.keyed || !r.own.has(n);
-          else if (this.recs.has(n)) say(`${n} is no field of ${r.name}; a record is ${n}[key], or ${n}[] for one under a key with no hole`);
+          if (r.fields.has(n)) {
+            c.keyed = c.keyed || !r.own.has(n);
+            this.lintPath(say, "", everyField(r), x.names);
+          } else if (this.recs.has(n)) say(`${n} is no field of ${r.name}; a record is ${n}[key], or ${n}[] for one under a key with no hole`);
           else if (n === "today" || n === "now") say(`${n} is no field of ${r.name}; a check reads no clock: leave the check out`);
           else say(`${n} is no field of ${r.name}; it has ${has()}, and a string is quoted, ${quote(n)}`);
           break;
@@ -1368,12 +1370,82 @@ export class Schema {
           if (x.key && !t.keys[0].hole) say(`${T} has one record, ${T}[]; it takes no key`);
           if (!this.immutable(T)) c.live = true;
           if (x.key) walk(x.key);
+          this.lintPath(say, shown({ ...x, names: [] }), everyField(t), x.names);
           break;
         }
       }
       this.lintKinds(r, x, say);
     };
     walk(c.x);
+  }
+
+  // lintPath follows a check's path by the types, as path does along a
+  // record: names, one after another, from the fields ps of what at shows. A
+  // name that is no field there would read as none on every record, and a sum
+  // of it as 0, so it is refused.
+  lintPath(say, at, ps, names) {
+    names.forEach((n, i) => {
+      const ts = []; // n's, one for each record of a union that has it
+      const has = new Set();
+      eachField(ps, (p) => {
+        if (p.name === n) ts.push(p.typ);
+        has.add(p.name);
+      });
+      if (!ts.length) {
+        const m = near(n, has);
+        say(`${at} has no field ${n}; it has ${[...has].join(", ") || "none"}${m && `; did you mean ${m}?`}`);
+      }
+      at = at ? `${at}.${n}` : n;
+      ps = ts.flatMap((t) => this.inside(t));
+      const rest = names.slice(i + 1);
+      if (rest.length && !ps.length) say(this.pastValue(ts[0], at, rest));
+    });
+  }
+
+  // pastValue is for a path that goes on, by rest, past a value, which has
+  // no fields: at shows the value, of type t.
+  pastValue(t, at, rest) {
+    const [term, , cs] = this.flatten(t, null);
+    const path = rest.join(".");
+    if (term.list) return `${at} is a list of values, not of rows, and is named alone; write ${at}, not ${at}.${path}`;
+    let hint = `write ${at}, not ${at}.${path}`;
+    for (const { c } of cs) {
+      for (const e of c.elems ?? []) {
+        const r = this.recs.get(e.table);
+        if (r && !e.field) eachField(everyField(r), (p) => { if (p.name === rest[0]) hint = `it names ${article(r.name)} record: write ${r.name}[${at}].${path}`; });
+      }
+    }
+    return `${at} is ${article(kindName(term))}, which has no fields; ${hint}`;
+  }
+
+  // inside is the fields a path goes on to in a value of type t: a row's or
+  // a carried record's, those of each record of a union, and of a list its
+  // elements'. A base value has none.
+  inside(t) {
+    const [term] = this.flatten(t, null);
+    if (this.recs.has(term.ref)) return this.recs.get(term.ref).pos;
+    if (term.row) return term.row;
+    if (term.list?.length === 1 && !term.list[0].alts) return this.inside(term.list[0].typ); // the item itself
+    return term.list ?? (term.union ?? []).flatMap((m) => this.inside(m));
+  }
+}
+
+// everyField is a record's fields under its key, which may declare one.
+function everyField(r) {
+  const ps = [...r.pos];
+  for (const k of r.keys) {
+    let own = !k.hole;
+    eachField(r.pos, (p) => { own = own || p.name === k.hole; });
+    if (!own) ps.push({ name: k.hole, typ: k.typ ?? named(k.hole), alts: null });
+  }
+  return ps;
+}
+
+// eachField calls f with each field among ps, in a group or not.
+function eachField(ps, f) {
+  for (const p of ps) {
+    for (const a of p.alts ?? []) eachField(a, f);
+    if (p.name) f(p);
   }
 }
 
@@ -1407,6 +1479,7 @@ function text(v) {
 function eq(a, b) {
   try { return compare(a, b) === 0; } catch { /* not of one ordered kind */ }
   if (a === null || typeof a === "boolean") return a === b;
+  if (a instanceof Uint8Array && b instanceof Uint8Array) return a.length === b.length && a.every((x, i) => x === b[i]);
   return false;
 }
 
@@ -1532,9 +1605,11 @@ class View {
       if (!CMP[c.op](compare(got, parseInt(c.lit, 10)))) throw err(`${got} ${what}, not ${c.op} ${c.lit}`);
     } else if (c.op) {
       const lit = literal(base, c.lit);
-      let r;
-      try { r = compare(item, lit); } catch (e) { throw err(e.message); }
-      if (!CMP[c.op](r)) throw err(`${text(item)} is not ${c.op} ${c.lit}`);
+      let holds = !eq(item, lit);
+      if (c.op !== "!=") { // a bool and a bin have no order, but are another or not
+        try { holds = CMP[c.op](compare(item, lit)); } catch (e) { throw err(e.message); }
+      }
+      if (!holds) throw err(`${text(item)} is not ${c.op} ${c.lit}`);
     } else if (c.isScale) {
       const n = this.scaleOf(bc, sc);
       if (!(item instanceof row.Decimal) || item.scale !== n) throw err(`${text(item)} is not at scale ${n}: it has ${plural(n, "digit")} after the point`);

@@ -98,7 +98,8 @@ func TestSpecExamples(t *testing.T) {
 
 // TestSpecValues: the table of values has every base type, and what it
 // writes reads, as ROW's own reader has it, to the Go type it names. A
-// schema takes the same text: as a bound, of the types that have them.
+// schema takes the same text: after != of any type, and as a bound of the
+// types that have them.
 func TestSpecValues(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(example(t, "type  what it is")), "\n")
 	written, inGo := strings.Index(lines[0], "written"), strings.Index(lines[0], "in Go")
@@ -127,6 +128,10 @@ func TestSpecValues(t *testing.T) {
 			_, err = schemaOf(t, "t  f:"+typ+" >= "+lit+" <= "+lit+"  at t").Data(File{Name: "t.data", Text: "t\n  f " + v})
 			if bounded := typ != "bool" && typ != "bin"; bounded != (err == nil) {
 				t.Errorf("%s has bounds, %t: %v", typ, bounded, err)
+			}
+			_, err = schemaOf(t, "t  f:"+typ+" != "+lit+"  at t").Data(File{Name: "t.data", Text: "t\n  f " + v})
+			if !strings.Contains(errText(err), " is not != ") {
+				t.Errorf("%s != %s, of %s itself: %v", typ, lit, v, err)
 			}
 		}
 	}

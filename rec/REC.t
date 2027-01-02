@@ -18,8 +18,8 @@ before a space or the line's end, outside a string.
 
 A schema is one or more files read together, in order, as one: an app's own
 file, say, and a generated file of rows beside it. A name is declared once
-across them all; an error names its file and line, and every one is told. Which stream a schema is for
-is the program's to say, not the file's.
+across them all; an error names its file and line, and every one is told. Which
+stream a schema is for is the program's to say, not the file's.
 
 .pre
 file       = { typedef | record }
@@ -109,12 +109,14 @@ and \u without braces, which the two read apart, are refused
 
 A dec is held by a program as ROW's decimal, whatever its scale. "in T" is T's
 key; "in T.f" the values of f in T's records. Values compare as in 8.1: numbers
-by value, strings by their characters' code points.
+by value, strings by their characters' code points. A bool and a bin have no
+order, but two of one type are the same or not, a bin byte for byte.
 
 # 6. Keys
 
 The templates of one record type do not overlap: no prefix is a prefix of
-another's. The field a hole names is of a base type. Record types may share a template; item 0 tells them apart.
+another's. The field a hole names is of a base type. Record types may share a
+template; item 0 tells them apart.
 
 # 7. Holding and rows
 
@@ -174,7 +176,8 @@ settlement currency:
 check SettledHome: settle == none or settle.cur == settle[].code
 .end
 
-A name that is no field is an error naming the lookup, not another meaning. A
+A name that is no field is an error naming the lookup, not another meaning; so
+is one further along a path, each name being followed along the types (8.2). A
 lookup that finds no record is none, and so is one by a none key; a comparison
 of none with an ordered value fails the check, naming why.
 
@@ -209,6 +212,12 @@ the file: two fields, or a field and a literal, of types that never compare (a
 date and a utc; an f64 and a number), + or - on what is no number, a list's
 function on a single value, and a date or a time written out, 2027-01-31 being
 no subtraction. (TestHints)
+
+So is a path with a name that is no field where it stands: one a row, or the
+record looked up, does not have, or any past a value. It would read as none on
+every record, and a sum along it as 0. A list of values, split:[share:dec], is
+therefore named alone: sum split, not sum split.share. Of a union, a field of
+any one of its records will do. (TestHints)
 
 # 9. Checking
 
@@ -311,8 +320,9 @@ decoded live against the state they make, whatever their order: domains, checks
 and lookups all run. (TestData, TestDataErrors)
 .item D7 EVERY FAULT, WHERE IT IS. Each line that does not read is told, and
 each field the record lacks; then, of a record that reads, each field's failure
-at its line, or, its fields sound, each check's at the record's. A record that fails only because one it names
-is at fault is not told beside it. (TestDataErrors)
+at its line, or, its fields sound, each check's at the record's. What fails only
+because a record or a field it names is at fault is not told beside it, and
+hides no other fault. (TestDataErrors)
 
 No statement here is a schema's, so C11 does not bind a .data file: a program's
 configuration changes as it likes. A program's own state, written by it and read

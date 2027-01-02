@@ -1,6 +1,7 @@
 package rec
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"regexp"
@@ -94,9 +95,12 @@ func eq(a, b any) bool {
 	if r, err := compare(a, b); err == nil {
 		return r == 0
 	}
-	switch a.(type) {
+	switch x := a.(type) {
 	case nil, bool:
 		return a == b
+	case []byte:
+		y, ok := b.([]byte)
+		return ok && bytes.Equal(x, y)
 	}
 	return false
 }
@@ -290,11 +294,15 @@ func (v view) constrain(bc bcons, base string, item any, sc *scope, live bool) e
 		if err != nil {
 			return err
 		}
-		r, err := compare(item, lit)
-		if err != nil {
-			return err
+		holds := !eq(item, lit)
+		if c.op != "!=" { // a bool and a bin have no order, but are another or not
+			r, err := compare(item, lit)
+			if err != nil {
+				return err
+			}
+			holds = cmpOK[c.op](r)
 		}
-		if !cmpOK[c.op](r) {
+		if !holds {
 			return fmt.Errorf("%s is not %s %s", text(item), c.op, c.lit)
 		}
 	case c.isScale:

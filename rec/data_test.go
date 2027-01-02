@@ -28,6 +28,21 @@ p       x:int                        at p/{i:str} once
 q       x:int                        at q/{i:str} once
         check P: p[i].x == x
 either  (x:int | y:str)              at either
+member  = str in crew
+crew    head:str in crew? size:int >= 0      at crew/{id:str}
+        check NotSelf: head == none or head != id
+        check Small: size < 5
+        check Less: head == none or size < crew[head].size
+seat    n:int > 0                    at seat/{member}
+        check Few: n < 5 or member == "chair"
+post    boss:str in crew             at post/{role}
+word    = str /[a-z]+/
+tool    id:word n:int                at tool/{id:word}
+chip    mac:bin                      at chip/{id:str}
+        check Mac: unique mac
+ccy     digits:int >= 0              at ccy/{code:str} once
+pot     cur:str in ccy sums:[x:dec scale ccy[cur].digits] n:int > 0   at pot/{id:str}
+        check Most: sum sums <= 9
 `
 
 func dataOf(t *testing.T, files ...File) ([]Stored, error) {
@@ -155,6 +170,24 @@ func TestDataErrors(t *testing.T) {
 		{"records at fault by each other", "p a\n x 1\nq a\n x 2\n", []string{"1: p: Q", "3: q: P"}},
 		// b is at fault, so nothing is said of a, which names it
 		{"one fault told once", "unit a\n partner b\n names\nunit b\n partner b\n nams\n", []string{"6: unit has no field nams"}},
+		{"one fault told once, a key's", "crew a\n head none\n size 9\nseat a\n n 1\n", []string{"1: crew: Small"}},
+		{"one fault told once, a lookup's", "crew a\n head none\n size -1\ncrew b\n head a\n size 1\n", []string{"3: crew.size: -1"}},
+		{"one fault told once, a scale's", "ccy EUR\n digits -2\npot a\n cur EUR\n sums 1.50\n n 1\n", []string{"2: ccy.digits: -2"}},
+		{"one fault told once, a scale's field's", "ccy EUR\n digits 2\npot a\n cur EUX\n sums 1.50\n n 1\n", []string{"4: pot.cur: EUX is not in ccy; did you mean EUR?"}},
+		// what leans on another's fault hides none of a record's own
+		{"itself named, and a check", "crew a\n head a\n size 1\ncrew b\n head none\n size 2\nseat a\n n 1\n", []string{"1: crew: NotSelf"}},
+		{"each other named, and a check each", "crew a\n head b\n size 9\ncrew b\n head a\n size 8\n", []string{"1: crew: Small", "4: crew: Small"}},
+		{"one at fault named, and a field", "crew a\n head b\n size -1\ncrew b\n head none\n size 9\n", []string{"3: crew.size: -1", "4: crew: Small"}},
+		{"one at fault named, and a check", "crew a\n head b\n size 9\ncrew b\n head none\n size x\n", []string{"1: crew: Small", "6: size: x is not an int"}},
+		{"one at fault named, held once, and a field", "ccy EUR\n digits -2\npot a\n cur EUR\n sums 1.50\n n -1\n", []string{"2: ccy.digits: -2", "6: pot.n: -1"}},
+		{"a scale's at fault, and a check of its list", "ccy EUR\n digits -2\npot a\n cur EUR\n sums 5.00 6.00\n n 1\n", []string{"2: ccy.digits: -2", "3: pot: Most (sum sums <= 9) does not hold: sum sums is 11.00"}},
+		{"a key's at fault, and a check of it", "crew a\n head none\n size 9\nseat a\n n 9\n", []string{"1: crew: Small", `4: seat: Few (n < 5 or member == "chair") does not hold: n is 9, member is "a"`}},
+		{"one at fault named, and a key", "crew a\n head none\n size 9\npost zz\n boss a\n", []string{"1: crew: Small", "4: post key role: zz is not in"}},
+		{"a key and its field, of one rule", "tool A\n n 1\n", []string{"1: tool.id: "}},
+		{"a field, and so no check", "crew a\n head a\n size -1\n", []string{"3: crew.size: -1 is not >= 0"}},
+		{"a key-only field, and a field", "seat a\n n 0\n", []string{"1: seat key member: a is not in crew", "2: seat.n: 0 is not > 0"}},
+		{"two alike, and another at fault", "chip a\n mac 0x0a\nchip b\n mac 0x0a\nchip c\n mac x\n", []string{"1: chip: Mac", "3: chip: Mac", "6: mac: x is not a bin"}},
+		{"bins alike", "chip a\n mac 0x0a\nchip b\n mac 0x0A\nchip c\n mac 0x0b\n", []string{"1: chip: Mac", "3: chip: Mac"}},
 	} {
 		got, err := dataOf(t, File{"x.data", c.text})
 		if err == nil || got != nil {
