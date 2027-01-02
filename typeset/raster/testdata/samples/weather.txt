@@ -1,0 +1,45 @@
+0 none |WEATHER                 Sun 15 Nov 21:00|
+  0 40 white on blue
+1 none |                                        |
+  0 40 default on default
+2 header |HIGH        Mon   Tue   Wed   Thu   Fri |
+  0 40 cyan on default
+3 none |Nicosia     24°   22°   18°   20°   23° |
+  0 40 default on default
+4 none |Limassol    24°   23°   19°   21°   23° |
+  0 40 default on default
+5 none |Larnaca     23°   22°   19°   21°   22° |
+  0 40 default on default
+6 none |Paphos      23°   22°   19°   20°   22° |
+  0 40 default on default
+7 none |Troodos     13°   11°    6°    9°   12° |
+  0 40 default on default
+8 none |────────────────────────────────────────|
+  0 40 default on default
+9 header |RAIN        Mon   Tue   Wed   Thu   Fri |
+  0 40 cyan on default
+10 none |Nicosia      0%   20%   70%   30%    0% |
+  0 24 default on default
+  24 30 yellow on default
+  30 40 default on default
+11 none |Coast        0%   30%   80%   30%   10% |
+  0 24 default on default
+  24 30 yellow on default
+  30 40 default on default
+12 none |Troodos     10%   40%   90%   50%   10% |
+  0 24 default on default
+  24 30 red on default
+  30 40 default on default
+13 none |────────────────────────────────────────|
+  0 40 default on default
+14 none |Wind now        NW 3 Humidity        58%|
+  0 40 default on default
+15 none |Pressure        1016 Dust            Low|
+  0 37 default on default
+  37 40 green on default
+16 none |────────────────────────────────────────|
+  0 40 default on default
+17 none |Wednesday: thunderstorms likely         |
+  0 40 yellow on default
+18 none |inland, hail on Troodos.                |
+  0 40 yellow on default

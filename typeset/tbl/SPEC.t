@@ -1,19 +1,21 @@
 TBL -- THE TABLE LANGUAGE
-.date 2026-12-27
+.date 2027-01-02
 .by Pavlos Christoforou
 .rights All rights reserved © repani.com
 .rem The technical specification of repani.com/typeset/tbl. Rationale and
-.rem history live in repani-lab/board/DESIGN.t.
+.rem history live in ~/repos/_attic/board-2/DESIGN.t.
 
-Package `repani.com/typeset/tbl` parses and lays out the table language that
-pica's table blocks and board's documents share, both written with `.fmt`. It
-reads FORMAT lines (a column spec) and ROW lines, keeps the current format, and
-lays rows out as lines of placed cells on a monospace grid. It imports
-`repani.com/typeset/wrap` with `repani.com/typeset/wrap/hyphen` for cell line
-breaking, `repani.com/typeset/raster` for the rule a cell's text keeps, and
-`repani.com/typeset/format` to cut text, and nothing above them. The host --
-pica or board -- recognises its own directives, hands tbl the spec text and the
-row lines, supplies the measure, and renders what tbl lays out.
+Package `repani.com/typeset/tbl` parses and lays out the table language of
+pica's table blocks, written with `.fmt`, and sets the same tables on a raster
+for a program that builds their rows itself. It reads FORMAT lines (a column
+spec) and ROW lines, keeps the current format, and lays rows out as lines of
+placed cells on a monospace grid. It imports `repani.com/typeset/wrap` with
+`repani.com/typeset/wrap/hyphen` for cell line breaking,
+`repani.com/typeset/raster` for the rule a cell's text keeps and for the page
+Set sets, and `repani.com/typeset/format` to cut text, and nothing above them.
+The host -- pica, or a program that makes pages -- recognises its own
+directives, hands tbl the spec text and the rows, as lines or as cells, supplies
+the measure, and renders what tbl lays out.
 
 # Conventions
 
@@ -61,8 +63,8 @@ repeated (`rr`) is an error.
 
 # Format lines
 
-A format line is the spec text a host hands over: what follows `.fmt`, in board
-and in pica alike. It is a sequence of tokens separated by spaces:
+A format line is the spec text a host hands over: what follows `.fmt` in pica, a
+string in a program. It is a sequence of tokens separated by spaces:
 
 .pre
 spec      = [rowcode] [narrow] {column}
@@ -189,12 +191,12 @@ set, else the format's row code if set, else the box's first column if set, else
 # Layout
 
 `Layout` takes one TABLE -- the rows from a full format to the next full format,
-each with the resolved format it is under -- and the MEASURE (board 40, pica its
-document width). A gap of 1 parts the columns, but see fitting. It returns the
-GRID the rows are laid on -- each column's span and each N column's decimal
-metrics, for a host that draws numbers itself -- and, per row, its kind, role,
-resolved row colours, lines of placed cells and its boxes. `Format.Boxes` gives
-the first and last column of each cell of a row of n cells.
+each with the resolved format it is under -- and the MEASURE (a raster's 40,
+pica's document width). A gap of 1 parts the columns, but see fitting. It
+returns the GRID the rows are laid on -- each column's span and each N column's
+decimal metrics, for a host that draws numbers itself -- and, per row, its kind,
+role, resolved row colours, lines of placed cells and its boxes. `Format.Boxes`
+gives the first and last column of each cell of a row of n cells.
 
 A table's STRUCTURE needs no measure: `Add` resolves it as each row comes, and
 `Table.Boxes` gives a row's boxes in column order, the same ones `Layout` hands
@@ -227,17 +229,17 @@ fitting is its full format's, so every row of a table shares one grid.
 .term wrapping
 A cell whose box column is neither clip nor N is broken to the box's width by
 `wrap.Cell` with the table's HYPHENATOR, which its host chooses: pica
-`hyphen.Default`, board none, so that its words break only at marks of their own
-(`hyphen.Own`). It is Knuth-Plass with hyphenation at the cell penalty, a word
-wider than the box broken at its hyphenation points where one fits and cut where
-none does, every line at most the box's width, empty text one empty line. A clip
-cell is one line, cut to the box's width. A number in an N cell is one line,
-aligned on the column's point; an N cell whose box is a span or a join is
-aligned as R. A cell with a digit in it that is wider than its N box is an
-error, "CHF 1,250.00" as much as "1,250.00": cut or broken, it would read as
-another number. Words in an N cell, and a header's label, wrap when they are
-wider than the box, set right. A note row's cells are L and wrap, whatever their
-columns.
+`hyphen.Default`, a page read at a glance none, so that its words break only at
+marks of their own (`hyphen.Own`). It is Knuth-Plass with hyphenation at the
+cell penalty, a word wider than the box broken at its hyphenation points where
+one fits and cut where none does, every line at most the box's width, empty text
+one empty line. A clip cell is one line, cut to the box's width. A number in an
+N cell is one line, aligned on the column's point; an N cell whose box is a span
+or a join is aligned as R. A cell with a digit in it that is wider than its N
+box is an error, "CHF 1,250.00" as much as "1,250.00": cut or broken, it would
+read as another number. Words in an N cell, and a header's label, wrap when they
+are wider than the box, set right. A note row's cells are L and wrap, whatever
+their columns.
 .term height
 A data row is as many lines as its tallest cell; a shorter cell's missing lines
 are empty. A box that rows below continue does not count towards the height of
@@ -278,16 +280,32 @@ resolved colours; the host fills them. Blank and rule rows have no lines; the
 host draws them across the width.
 
 Every host breaks cells with the same breaker, so a cell breaks the same on a
-board and in a pica document but for the words pica hyphenates. A host that sets
-a P column in a proportional face may break that cell again with `typeset/wrap`
-under its own measurer; its monospace layout is still tbl's.
+raster and in a pica document but for the words pica hyphenates. A host that
+sets a P column in a proportional face may break that cell again with
+`typeset/wrap` under its own measurer; its monospace layout is still tbl's.
+
+# Setting on a raster
+
+`Set` lays a table out on the measure 40 and sets its rows below those a raster
+page has (`repani/typeset/raster`, RASTER.t), in order. A program builds the
+rows of Cells, whose text is only text: a `|`, a `:` or an `@` in it is shown.
+
+.item A DATA ROW is as many raster rows as it has lines. Each starts as spaces
+on the row's background; each placed cell is put at its start column, its text
+in its colours, linked to its target if it has one. Its ROLE, on every line, is
+the data row's -- header 1, total 2, none 0 -- but a header row of ONE CELL,
+whose box is the whole row, is a heading, 3: it labels no column.
+.item A RULE ROW is one raster row of ─ in the default colours, role none, and a
+BLANK ROW is raster's blank row.
+.item A NOTE ROW is an error, as a raster has no role for one, and so is a row
+past a page's 255. The rows set before an error stay on the page.
 
 # What a host decides
 
 .item Which lines are its directives, where a table starts and ends, and how a
 full format starts a new table.
 .item What it renders for a role, a rule row and a blank row, and which roles it
-accepts: board refuses notes; pica sets them under their row. A refusal is an
+accepts: Set refuses notes; pica sets them under their row. A refusal is an
 error at the row, never a silent drop.
 .item Whether it renders colours and links at all.
 .item The measure, and any check its medium needs on the text.
@@ -303,9 +321,10 @@ with a code or `!`; a ^ in a full format, with a code or `!`, in every column of
 a format, with no data row above, over part of a box above, or leaving a column
 in no box; a second `*`; columns that cannot fit the width; a bad or repeated
 mark; cell text a grid cannot show; a bad target; more cells than groups; a note
-row with no row above; a cell with a digit in it wider than its N box.
+row with no row above; a cell with a digit in it wider than its N box; a row a
+raster page cannot hold. A row built of cells has the line its program gave it.
 
-Rationale, history and the choices weighed: `repani-lab/board/DESIGN.t`.
+Rationale, history and the choices weighed: `~/repos/_attic/board-2/DESIGN.t`.
 
 .width 48
 .cols 2

@@ -1,5 +1,5 @@
 RASTER -- ROWS OF SEGMENTS
-.date 2026-12-27
+.date 2027-01-02
 .by Pavlos Christoforou
 .rights All rights reserved © repani.com
 .rem The format specification of repani.com/typeset/raster. Normative
@@ -88,6 +88,13 @@ A theme gives each index three colours: as text on the page, which is background
 0; as text on any other background; and as a background. One colour cannot serve
 for all three: 7 is white on a blue bar, and on a light page white text is not
 there to read. There is no black.
+
+What a colour says is the producer's, and nothing checks it, but a reader learns
+one meaning for each. RED is stop: closed, cancelled, danger. YELLOW is take
+care: late, changed, a warning. GREEN is fine: open, on time, now. CYAN is a
+label: a header or a heading. A thing with a colour of its own, a flag or a bin,
+may be in it. The words always say what the colour does, for a screen or an eye
+without it.
 
 # The text
 

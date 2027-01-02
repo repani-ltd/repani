@@ -1,0 +1,46 @@
+0 none |ALLERTA GIALLA: TEMPORALI               |
+  0 40 blue on yellow
+1 none |                                        |
+  0 40 default on default
+2 none |Quando   Mer 18 Nov, 8:00-24:00         |
+  0 40 default on default
+3 none |Dove     Roma e tutto il Lazio          |
+  0 40 default on default
+4 none |Cosa     Pioggia forte, grandine, vento |
+  0 40 default on default
+5 none |────────────────────────────────────────|
+  0 40 default on default
+6 heading |MERCOLEDÌ CHIUSE PER VENTO              |
+  0 40 cyan on default
+7 none |Villa Ada                               |
+  0 40 default on default
+8 none |Villa Torlonia                          |
+  0 40 default on default
+9 none |Villa Borghese                          |
+  0 40 default on default
+10 none |Parchi e giardini con alberi alti       |
+  0 40 default on default
+11 none |────────────────────────────────────────|
+  0 40 default on default
+12 header |ANIENE                  LIVELLO   SOGLIA|
+  0 40 cyan on default
+13 none |Ponte Salario            2,10 m   4,50 m|
+  0 25 default on default
+  25 34 green on default
+  34 40 default on default
+14 none |Ponte Nomentano          1,85 m   4,00 m|
+  0 25 default on default
+  25 34 green on default
+  34 40 default on default
+15 none |────────────────────────────────────────|
+  0 40 default on default
+16 none |Evita sottopassi e lungofiume. Non      |
+  0 40 default on default
+17 none |parcheggiare sotto gli alberi.          |
+  0 40 default on default
+18 none |EMERGENZE                     Chiama 112|
+  0 23 white on red
+  23 40 white on red tel:112
+19 none |Roma Capitale                     060606|
+  0 23 default on default
+  23 40 default on default tel:060606

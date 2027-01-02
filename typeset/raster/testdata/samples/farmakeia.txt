@@ -1,0 +1,42 @@
+0 none |ΕΦΗΜΕΡΕΥΟΝΤΑ ΦΑΡΜΑΚΕΙΑ        Κυρ 27 Δεκ|
+  0 40 white on blue
+1 none |                                        |
+  0 40 default on default
+2 none |Ανοιχτά απόψε ως τις 08:00.             |
+  0 40 default on default
+3 none |                                        |
+  0 40 default on default
+4 heading |ΛΕΥΚΩΣΙΑ                                |
+  0 40 cyan on default
+5 none |Ανδρέου, Λεωφ. Μακαρίου 41      22000101|
+  0 32 default on default
+  32 40 default on default tel:+35722000101
+6 none |Γεωργίου, Στρόβολος             22000102|
+  0 32 default on default
+  32 40 default on default tel:+35722000102
+7 none |Ιωάννου, Αγλαντζιά              22000103|
+  0 32 default on default
+  32 40 default on default tel:+35722000103
+8 heading |ΛΕΜΕΣΟΣ                                 |
+  0 40 cyan on default
+9 none |Χαραλάμπους, Αγίου Ανδρέου 7    25000201|
+  0 32 default on default
+  32 40 default on default tel:+35725000201
+10 none |Νικολάου, Γερμασόγεια           25000202|
+  0 32 default on default
+  32 40 default on default tel:+35725000202
+11 heading |ΛΑΡΝΑΚΑ                                 |
+  0 40 cyan on default
+12 none |Πέτρου, Ερμού 12                24000301|
+  0 32 default on default
+  32 40 default on default tel:+35724000301
+13 heading |ΠΑΦΟΣ                                   |
+  0 40 cyan on default
+14 none |Κυριάκου, Κάτω Πάφος            26000401|
+  0 32 default on default
+  32 40 default on default tel:+35726000401
+15 none |────────────────────────────────────────|
+  0 40 default on default
+16 none |Γραμμή φαρμάκων εκτός ωραρίου       1430|
+  0 32 default on default
+  32 40 default on default tel:1430

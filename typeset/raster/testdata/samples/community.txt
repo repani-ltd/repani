@@ -1,0 +1,37 @@
+0 none |AGLANTZIA NEIGHBOURHOOD       Mon 16 Nov|
+  0 40 white on green
+1 none |                                        |
+  0 40 default on default
+2 heading |THIS WEEK                               |
+  0 40 cyan on default
+3 none |Tue 19:00   Residents' meeting, hall    |
+  0 40 default on default
+4 none |Thu 16-20   Blood drive, hall           |
+  0 40 default on default
+5 none |Sat 08-13   Farmers' market, Athalassa  |
+  0 40 default on default
+6 none |Sat 10:00   Clean-up walk from church   |
+  0 40 default on default
+7 none |Sun 18:00   Choir, St George, free      |
+  0 40 default on default
+8 none |────────────────────────────────────────|
+  0 40 default on default
+9 heading |BINS                                    |
+  0 40 cyan on default
+10 none |Mon         General waste               |
+  0 40 default on default
+11 none |Wed         Recycling, blue bags        |
+  0 12 default on default
+  12 40 blue on default
+12 none |Fri         Glass and garden            |
+  0 12 default on default
+  12 40 green on default
+13 none |────────────────────────────────────────|
+  0 40 default on default
+14 none |Water off Wed 09:00-13:00: Lefkonos     |
+  0 40 yellow on default
+15 none |and Kyprou streets.                     |
+  0 40 yellow on default
+16 none |Found: grey cat, by the bakery  22000901|
+  0 32 default on default
+  32 40 default on default tel:+35722000901

@@ -1,0 +1,33 @@
+0 none |BUSES SOLOMOU SQUARE               22:41|
+  0 40 white on blue
+1 none |                                        |
+  0 40 default on default
+2 header |LINE TO                              DUE|
+  0 40 cyan on default
+3 none |140  University via Aglantzia        now|
+  0 37 default on default
+  37 40 green on default
+4 none |11   Strovolos, Kalispera          2 min|
+  0 35 default on default
+  35 40 green on default
+5 none |258  Lakatamia, Tseri              6 min|
+  0 40 default on default
+6 none |20   Kaimakli, Pallouriotissa      9 min|
+  0 40 default on default
+7 none |150  Latsia                       14 min|
+  0 40 default on default
+8 none |140  University via Aglantzia     18 min|
+  0 40 default on default
+9 none |N1   Night bus: Engomi             23:30|
+  0 35 default on default
+  35 40 yellow on default
+10 none |────────────────────────────────────────|
+  0 40 default on default
+11 none |Line 11 diverted around Makariou        |
+  0 40 yellow on default
+12 none |Ave on Monday night.                    |
+  0 40 yellow on default
+13 none |Eleftheria Square            Airport bus|
+  0 19 default on default buses-eleftheria
+  19 20 default on default
+  20 40 default on default buses-airport

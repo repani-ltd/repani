@@ -1,0 +1,43 @@
+0 none |LARNACA DEPARTURES      Sun 15 Nov 22:41|
+  0 40 white on blue
+1 none |                                        |
+  0 40 default on default
+2 header |TIME  DESTINATION    FLIGHT  STATUS     |
+  0 40 cyan on default
+3 none |22:50 Athens         A3 903  Gate closed|
+  0 29 default on default
+  29 40 red on default
+4 none |22:55 Tel Aviv       CY 712  Boarding 9 |
+  0 29 default on default
+  29 40 green on default
+5 none |23:10 London Gatwick U2 8266 Exp 23:40  |
+  0 29 default on default
+  29 40 yellow on default
+6 none |23:25 Dubai          EK 110  Boarding 4 |
+  0 29 default on default
+  29 40 green on default
+7 none |23:40 Beirut         ME 264  Gate 14    |
+  0 40 default on default
+8 none |23:55 Frankfurt      LH 1309 Gate 6     |
+  0 40 default on default
+9 none |00:10 Kraków         FR 2915 Check-in 7 |
+  0 40 default on default
+10 none |00:30 Doha           QR 248  Check-in 11|
+  0 40 default on default
+11 none |00:45 Bucharest      W4 3612 Cancelled  |
+  0 29 default on default
+  29 40 red on default
+12 none |01:05 Manchester     LS 1772 Check-in 3 |
+  0 40 default on default
+13 none |06:00 Heraklion      A3 7101 Opens 04:00|
+  0 40 default on default
+14 none |06:15 Thessaloniki   CY 302  Opens 04:15|
+  0 40 default on default
+15 none |────────────────────────────────────────|
+  0 40 default on default
+16 none |Security queue about 15 min.            |
+  0 40 yellow on default
+17 none |Arrivals               Paphos departures|
+  0 19 default on default arrivals
+  19 20 default on default
+  20 40 default on default paphos

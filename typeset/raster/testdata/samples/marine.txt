@@ -1,0 +1,45 @@
+0 none |MARINE FORECAST         06:00 Mon 16 Nov|
+  0 40 white on blue
+1 none |Issued 05:30, valid to 18:00.           |
+  0 40 default on default
+2 none |                                        |
+  0 40 default on default
+3 none |GALE WARNING: north coast, from 14:00.  |
+  0 40 white on red
+4 none |                                        |
+  0 40 default on default
+5 header |AREA       WIND    SEA             WAVES|
+  0 40 cyan on default
+6 none |Paphos     NW 4    Slight           0.8m|
+  0 40 default on default
+7 none |Limassol   W 3-4   Slight           0.6m|
+  0 40 default on default
+8 none |Larnaca    W 3     Smooth           0.4m|
+  0 40 default on default
+9 none |Famagusta  NW 4    Slight           0.9m|
+  0 40 default on default
+10 none |Kyrenia    NW 7    Rough            2.5m|
+  0 11 default on default
+  11 40 red on default
+11 none |Akamas     NW 5-6  Moderate         1.8m|
+  0 11 default on default
+  11 40 yellow on default
+12 none |────────────────────────────────────────|
+  0 40 default on default
+13 none |Sea temp        23° Sunrise        06:28|
+  0 40 default on default
+14 none |Air temp        21° Sunset         16:44|
+  0 40 default on default
+15 none |Visibility     Good UV index           5|
+  0 39 default on default
+  39 40 yellow on default
+16 none |────────────────────────────────────────|
+  0 40 default on default
+17 heading |HARBOUR NOTICES                         |
+  0 40 cyan on default
+18 none |Limassol old port: dredging at the inner|
+  0 40 default on default
+19 none |basin, keep 50 m clear.                 |
+  0 40 default on default
+20 none |Latsi: fuel pontoon closed Mon and Tue. |
+  0 40 default on default

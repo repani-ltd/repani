@@ -1,0 +1,51 @@
+0 none |METRO B1                           22:41|
+  0 40 white on blue
+1 none |                                        |
+  0 40 default on default
+2 header |STAZIONE           DIREZIONE       TRENO|
+  0 40 cyan on default
+3 none |Libia              Jonio           2 min|
+  0 35 default on default
+  35 40 green on default
+4 none |                                   9 min|
+  0 40 default on default
+5 none |Libia              Laurentina      4 min|
+  0 35 default on default
+  35 40 green on default
+6 none |                                  11 min|
+  0 40 default on default
+7 none |Annibaliano        Jonio           1 min|
+  0 35 default on default
+  35 40 green on default
+8 none |                                   8 min|
+  0 40 default on default
+9 none |Annibaliano        Laurentina      5 min|
+  0 35 default on default
+  35 40 green on default
+10 none |                                  12 min|
+  0 40 default on default
+11 none |────────────────────────────────────────|
+  0 40 default on default
+12 heading |ASCENSORI E SCALE MOBILI                |
+  0 40 cyan on default
+13 none |Libia              Tutti in funzione    |
+  0 19 default on default
+  19 40 green on default
+14 none |Annibaliano        Scala mobile uscita  |
+  0 19 default on default
+  19 40 red on default
+15 none |                   Nomentana ferma      |
+  0 40 red on default
+16 none |Conca d'Oro        Ascensore in         |
+  0 19 default on default
+  19 40 yellow on default
+17 none |                   manutenzione fino    |
+  0 40 yellow on default
+18 none |                   20/11                |
+  0 40 yellow on default
+19 none |────────────────────────────────────────|
+  0 40 default on default
+20 none |Ultimo treno da Libia: 23:30, poi il bus|
+  0 40 yellow on default
+21 none |nMB. Venerdì sciopero.                  |
+  0 40 yellow on default

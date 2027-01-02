@@ -1,0 +1,31 @@
+0 none |YELLOW WARNING: THUNDERSTORMS           |
+  0 40 blue on yellow
+1 none |                                        |
+  0 40 default on default
+2 none |When      Wed 18 Nov, 11:00 to 20:00    |
+  0 40 default on default
+3 none |Where     Inland and Troodos; coasts    |
+  0 40 default on default
+4 none |          later                         |
+  0 40 default on default
+5 none |What      Heavy rain, up to 40 mm an    |
+  0 40 default on default
+6 none |          hour; hail on high ground     |
+  0 40 default on default
+7 none |────────────────────────────────────────|
+  0 40 default on default
+8 heading |WHAT TO DO                              |
+  0 40 cyan on default
+9 none |Keep away from riverbeds and fords.     |
+  0 40 default on default
+10 none |Do not drive through flowing water.     |
+  0 40 default on default
+11 none |Secure loose things on balconies.       |
+  0 40 default on default
+12 none |────────────────────────────────────────|
+  0 40 default on default
+13 none |EMERGENCY                       Call 112|
+  0 25 white on red
+  25 40 white on red tel:112
+14 none |Issued 21:30                  Next 06:00|
+  0 40 default on default

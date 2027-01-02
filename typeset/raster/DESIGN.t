@@ -12,8 +12,10 @@ and never aired, its TASKS entry asked for a second design rather than fixes,
 and it is in `~/repos/_attic/raster` with its history. The second was worked out
 in repani-lab/board from 2026-10-02 and replaced it in place on 2026-10-04:
 "successors are new protocols" guards frozen specs, and the first was not one.
-Its first producer is board's table language (repani-lab/board), compiled to
-rows; any producer may set any content on rows.
+Its first producer was board, a table language written as text and compiled to
+rows, retired on 2027-01-02: nobody wrote it, and a program sets its values
+through the Go API (`typeset/tbl`, Set). Any producer may set any content on
+rows.
 
 # Foundations
 
@@ -85,6 +87,10 @@ a warning in bold red must stay red where bold is not known. The price is that 8
 to 255 can carry styles and never colours. A Draft refuses one, so no producer
 writes it by mistake, and a renderer looks its theme up by Drawn, never by the
 byte.
+.item COLOURS HAVE ONE MEANING EACH, a custom RASTER.t states and nothing
+checks, settled 2026-12-27 for board and here since it went. The samples had
+used yellow for a warning, a delay and the word Power, and cyan for a heading
+and a cold Wednesday, so neither could be learnt.
 .item A SEGMENT replaced, on 2026-10-04, three separate things -- foreground
 runs, link spans, and one background per row -- each a list or a field with its
 own rule, whose product every renderer computed: a renderer draws stretches of
@@ -242,19 +248,39 @@ before any renderer exists.
 
 THE PACKAGE STAYS LIGHT. It is all a renderer or a program producer imports, so
 it imports nothing that typesets: a test fails if its dependencies reach
-typeset/tbl, typeset/wrap, pica or board. Compilers that set text on rows --
-board's language -- import those and raster, never the reverse. The dependency
-runs one way only, so the concepts a page shares with its producers are raster's
-and theirs by import: tbl's colours are raster.Color, its placed cell is
-raster.Segment, and its cell text and link targets keep raster's rules through
-Columns and CheckTarget. `golang.org/x/text` is raster's one dependency outside
-the standard library, for NFC and width, and only a Draft and Columns use it.
+typeset/tbl, typeset/wrap or pica. What sets text on rows, tbl's Set, imports
+raster, never the reverse. The dependency runs one way only, so the concepts a
+page shares with its producers are raster's and theirs by import: tbl's colours
+are raster.Color, its placed cell is raster.Segment, and its cell text and link
+targets keep raster's rules through Columns and CheckTarget. `golang.org/x/text`
+is raster's one dependency outside the standard library, for NFC and width, and
+only a Draft and Columns use it.
+
+THE SAMPLES are 23 whole pages in `testdata/samples`, each in its bytes and as a
+listing of its rows, segments and links. They were board's samples, compiled by
+it on the day it was retired, and hold the format still: a change that reads or
+writes one of them otherwise fails TestSamples, and a reader in another language
+can be held to the same files. Their words, names and telephone numbers are made
+up, but for the numbers of public services.
 
 # What is open
 
 .term reference renderers
 A JavaScript renderer (canvas and layer) and a Go one (PDF, PNG), held together
-by a fixture as lz4s's two are. Both draw a row's segments.
+by a fixture as lz4s's two are. Both draw a row's segments. Until they come a
+row can be looked at on a terminal (Row.ANSI).
+
+.term glyphs
+Which code points every renderer draws. Proposed, not ratified: WGL4, in a
+registry beside RASTER.t that only grows by appending. Decided 2026-12-27: start
+with a simpler tier, whose renderer folds Greek to Latin letters, one for one so
+that the column grid holds. Its table is `greeklish` in `~/repos/_attic/board-2`
+and its reasons are in the DESIGN.t there. It is a renderer's fallback, never
+the format's: a raster carries Greek.
+
+.term a page's language
+No page says what language it is in; a screen reader would ask. Where it would
+be said, the page or its container, is open.
 
 .term PUBLISH for raster pages
 PUBLISH (repani-lab/publish) names raster pages, carries a geometry line and
@@ -283,8 +309,8 @@ whole page starting `FE W`. Fitting W columns to a screen stays the renderer's.
 
 .item The first raster, retired 2026-10-04: `~/repos/_attic/raster`; its only
 consumer, pica's cell writer: `~/repos/_attic/pica-cell`.
-.item The design's working history: repani-lab/board, its DESIGN.t and commits
-from 2026-10-02.
+.item The design's working history, and board's language and compiler:
+`~/repos/_attic/board-2`, its DESIGN.t and commits from 2026-10-02.
 .item The first board, with the corpus measurements behind forty columns:
 `~/repos/_attic/board`.
 .item The nine mock boards the record was settled from:

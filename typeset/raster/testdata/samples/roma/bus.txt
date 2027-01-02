@@ -1,0 +1,38 @@
+0 none |BUS PIAZZA ISTRIA                  22:41|
+  0 40 white on blue
+1 none |                                        |
+  0 40 default on default
+2 header |LINEA VERSO                       ARRIVA|
+  0 40 cyan on default
+3 none |63    Largo Arenula                  ora|
+  0 37 default on default
+  37 40 green on default
+4 none |38    Termini                      3 min|
+  0 35 default on default
+  35 40 green on default
+5 none |80    Piazza Venezia               7 min|
+  0 40 default on default
+6 none |86    Termini                     12 min|
+  0 40 default on default
+7 none |63    Largo Arenula               18 min|
+  0 40 default on default
+8 none |38    Termini                     26 min|
+  0 34 default on default
+  34 40 yellow on default
+9 none |nMB   Notturno per Laurentina      23:55|
+  0 35 default on default
+  35 40 yellow on default
+10 none |────────────────────────────────────────|
+  0 40 default on default
+11 none |Linea 63 deviata in Via Nemorense per   |
+  0 40 yellow on default
+12 none |lavori in Via Tripoli.                  |
+  0 40 yellow on default
+13 none |Bus in ritardo per il traffico su       |
+  0 40 yellow on default
+14 none |Viale Regina Margherita.                |
+  0 40 yellow on default
+15 none |Piazza Annibaliano         Corso Trieste|
+  0 19 default on default bus-annibaliano
+  19 20 default on default
+  20 40 default on default bus-corso

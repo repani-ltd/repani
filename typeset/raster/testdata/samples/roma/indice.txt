@@ -1,0 +1,50 @@
+0 none |QUARTIERE TRIESTE       Dom 15 Nov 22:41|
+  0 40 yellow on red
+1 none |                                        |
+  0 40 default on default
+2 header | PAG PANNELLO                       AGG.|
+  0 40 cyan on default
+3 none | 100 Allerta e avvisi              21:30|
+  0 5 yellow on default
+  5 27 default on default avvisi
+  27 40 yellow on default
+4 none | 101 Sciopero venerdì              18:00|
+  0 5 red on default
+  5 27 default on default sciopero
+  27 40 default on default
+5 none | 110 Strade e lavori               20:15|
+  0 5 default on default
+  5 27 default on default strade
+  27 40 default on default
+6 none | 120 Rifiuti AMA                   07:00|
+  0 5 default on default
+  5 27 default on default rifiuti
+  27 40 default on default
+7 none | 130 Farmacie di turno             08:00|
+  0 5 default on default
+  5 27 default on default farmacie
+  27 40 default on default
+8 none | 200 Metro B1                      22:41|
+  0 5 default on default
+  5 27 default on default metro
+  27 40 default on default
+9 none | 210 Bus Piazza Istria             22:41|
+  0 5 default on default
+  5 27 default on default bus
+  27 40 default on default
+10 none | 300 Meteo Roma                    21:00|
+  0 5 default on default
+  5 27 default on default meteo
+  27 40 default on default
+11 none | 400 Mercato Via Chiana            07:30|
+  0 5 default on default
+  5 27 default on default mercato
+  27 40 default on default
+12 none | 500 In quartiere                  12:00|
+  0 5 default on default
+  5 27 default on default eventi
+  27 40 default on default
+13 none |────────────────────────────────────────|
+  0 40 default on default
+14 none |Il carosello gira ogni 20 secondi.      |
+  0 40 default on default

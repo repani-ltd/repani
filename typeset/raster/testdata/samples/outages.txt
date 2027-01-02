@@ -1,0 +1,36 @@
+0 none |POWER, WATER, ROADS     Sun 15 Nov 20:15|
+  0 40 white on blue
+1 none |                                        |
+  0 40 default on default
+2 header |WHAT   WHEN        WHERE                |
+  0 40 cyan on default
+3 none |Power  Mon 08-12   Strovolos: Tseriou,  |
+  0 40 default on default
+4 none |                   Kafkasou             |
+  0 40 default on default
+5 none |Power  Tue 09-14   Dali industrial area |
+  0 40 default on default
+6 none |Water  Wed 09-13   Aglantzia: Lefkonos, |
+  0 40 default on default
+7 none |                   Kyprou               |
+  0 40 default on default
+8 none |Water  Thu 22-05   Limassol: Agios      |
+  0 40 default on default
+9 none |                   Athanasios           |
+  0 40 default on default
+10 none |Road   Now-Fri     A1 exit 11 closed,   |
+  0 40 default on default
+11 none |                   use 12               |
+  0 40 default on default
+12 none |Road   Mon 21-05   Makariou Ave, one    |
+  0 40 default on default
+13 none |                   lane each way        |
+  0 40 default on default
+14 none |────────────────────────────────────────|
+  0 40 default on default
+15 none |Report a power fault                1800|
+  0 32 default on default
+  32 40 default on default tel:1800
+16 none |Report a water fault            22000500|
+  0 32 default on default
+  32 40 default on default tel:+35722000500

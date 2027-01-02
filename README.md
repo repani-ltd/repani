@@ -31,10 +31,11 @@ directory is one project; its import path is `repani.com/<dir>/...`.
              `typeset/wrap`, line breaking: Knuth-Plass, and
              `typeset/wrap/hyphen`, its optional Knuth-Liang
              hyphenation, English and Greek;
-             `typeset/tbl`, the table language pica and board
-             share, and its monospace grid: columns fitted to a
-             measure, cells aligned left, right, centred or on the
-             decimal point (`SPEC.t`); `typeset/raster`, rows of forty
+             `typeset/tbl`, pica's table language and its
+             monospace grid: columns fitted to a measure, cells
+             aligned left, right, centred or on the decimal
+             point, for a document or set on a raster
+             (`SPEC.t`); `typeset/raster`, rows of forty
              columns, each row a record of segments -- stretches
              in one foreground, one background and a link target
              or none -- and a role, plus a row count, applied in

@@ -186,7 +186,7 @@ type LaidRow struct {
 // Placed is one cell's box on one line: grid columns Start to End
 // (exclusive), Text of exactly End - Start code points, resolved
 // colours, and the cell's link target or "" -- a raster segment, so
-// a board's line of boxes is its row's segments as they stand.
+// Set puts a line of boxes on a page's row as they stand.
 type Placed = raster.Segment
 
 // groups returns the format's groups as column ranges: a column that
@@ -448,7 +448,7 @@ func longest(s string) int {
 	return most
 }
 
-// Layout lays the table out on a measure -- board's 40, a document's
+// Layout lays the table out on a measure -- a raster's 40, a document's
 // width for pica -- and returns the grid it laid the rows on and the
 // rows. A host that draws numbers itself, anchored on the point in a
 // proportional face, reads its N geometry from the grid.

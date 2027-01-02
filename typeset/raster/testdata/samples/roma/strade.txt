@@ -1,0 +1,37 @@
+0 none |STRADE E LAVORI         Dom 15 Nov 20:15|
+  0 40 yellow on red
+1 none |                                        |
+  0 40 default on default
+2 heading |PULIZIA STRADE: DIVIETO DI SOSTA        |
+  0 40 cyan on default
+3 none |Lun 7-10    Via Nemorense, numeri pari  |
+  0 40 default on default
+4 none |Mar 7-10    Via Chiana, numeri dispari  |
+  0 40 default on default
+5 none |Gio 7-10    Viale Libia, da Via Tripoli |
+  0 40 default on default
+6 none |Cartello giallo vuol dire rimozione:    |
+  0 40 yellow on default
+7 none |sposta l'auto la sera prima.            |
+  0 40 yellow on default
+8 none |────────────────────────────────────────|
+  0 40 default on default
+9 header |COSA    QUANDO      DOVE                |
+  0 40 cyan on default
+10 none |Chiusa  fino 30/11  Via Tripoli,        |
+  0 8 red on default
+  8 40 default on default
+11 none |                    lavori Acea         |
+  0 40 default on default
+12 none |Corsia  Lun-Ven     Corso Trieste, fibra|
+  0 8 yellow on default
+  8 40 default on default
+13 none |Acqua   Mer 9-15    Via Tagliamento,    |
+  0 40 default on default
+14 none |                    Via Ombrone         |
+  0 40 default on default
+15 none |────────────────────────────────────────|
+  0 40 default on default
+16 none |Guasto acqua, Acea             800130335|
+  0 30 default on default
+  30 40 default on default tel:800130335

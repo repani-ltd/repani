@@ -706,11 +706,11 @@ prose with JuliaMono tables and code, judged acceptable on the page.
 # 16. The breaker is a primitive: wrap (decided 2026-10-04)
 
 Driver: the table language moved below pica into repani.com/typeset/tbl, shared
-with board (repani-lab/board, DESIGN.t), and a cell must break the same in both;
-tbl cannot import pica, which imports it. So the breaker moved where §12 put the
-grid: wrap.go and hyphen.go, with the embedded pattern sets, are
-repani.com/typeset/wrap, under the primitive rule (stdlib only, no document or
-font). It holds the Measurer and Line, the ragged and justified Knuth-Plass
+with board (now `~/repos/_attic/board-2`, DESIGN.t), and a cell must break the
+same in both; tbl cannot import pica, which imports it. So the breaker moved
+where §12 put the grid: wrap.go and hyphen.go, with the embedded pattern sets,
+are repani.com/typeset/wrap, under the primitive rule (stdlib only, no document
+or font). It holds the Measurer and Line, the ragged and justified Knuth-Plass
 breakers, the cell breaker with its hard cut, and Token for callers that style
 words. What stayed is what is pica's syntax: _emphasis_, tokenized in pica and
 handed over as Tokens. Pica keeps every exported name -- Measurer, Line and Mono

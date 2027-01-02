@@ -1,0 +1,46 @@
+0 none |FUEL AND MONEY          Mon 16 Nov 09:00|
+  0 40 white on blue
+1 none |                                        |
+  0 40 default on default
+2 header |FUEL, EUR/LITRE    AVG              WEEK|
+  0 40 cyan on default
+3 none |Unleaded 95          1.389        -0.012|
+  0 34 default on default
+  34 40 green on default
+4 none |Unleaded 98          1.502        -0.010|
+  0 34 default on default
+  34 40 green on default
+5 none |Diesel               1.452        +0.006|
+  0 34 default on default
+  34 40 red on default
+6 none |Heating oil          1.118         0.000|
+  0 40 default on default
+7 none |LPG autogas          0.789        -0.004|
+  0 34 default on default
+  34 40 green on default
+8 none |────────────────────────────────────────|
+  0 40 default on default
+9 header |EXCHANGE, PER EUR  RATE              DAY|
+  0 40 cyan on default
+10 none |US dollar            1.0874        -0.3%|
+  0 35 default on default
+  35 40 red on default
+11 none |Pound sterling       0.8412        +0.1%|
+  0 35 default on default
+  35 40 green on default
+12 none |Swiss franc          0.9536         0.0%|
+  0 40 default on default
+13 none |────────────────────────────────────────|
+  0 40 default on default
+14 none |Gold, USD/oz        2648.10        +0.4%|
+  0 35 default on default
+  35 40 green on default
+15 none |Brent, USD            71.20        -0.4%|
+  0 35 default on default
+  35 40 red on default
+16 none |────────────────────────────────────────|
+  0 40 default on default
+17 none |Fuel: station average, Cyprus. Rates:   |
+  0 40 default on default
+18 none |ECB reference, 16:00 Fri.               |
+  0 40 default on default

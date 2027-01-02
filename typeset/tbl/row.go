@@ -142,7 +142,7 @@ func parseCell(s string, col int) (Cell, error) {
 	// The content in NFC, its spaces collapsed as the breaker splits
 	// words, so a clipped, a numeric and a wrapped cell show the same
 	// text; and every code point one column, raster's rule, so a box
-	// is as wide on a board as in a document.
+	// is as wide on a raster as in a document.
 	s = strings.Join(wrap.Fields(norm.NFC.String(s)), " ")
 	if _, err := raster.Columns(s); err != nil {
 		return Cell{}, errAt(0, col, ErrText, "%v", err)

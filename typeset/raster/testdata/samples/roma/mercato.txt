@@ -1,0 +1,43 @@
+0 none |MERCATO VIA CHIANA            Lun 16 Nov|
+  0 40 white on green
+1 none |                                        |
+  0 40 default on default
+2 none |Lun-Sab 7:00-14:00, mar e ven anche     |
+  0 40 default on default
+3 none |16:30-19:30.                            |
+  0 40 default on default
+4 none |                                        |
+  0 40 default on default
+5 header |DI STAGIONE             €/KG        IERI|
+  0 40 cyan on default
+6 none |Carciofi romaneschi        2,50    -0,30|
+  0 35 default on default
+  35 40 green on default
+7 none |Puntarelle                 4,00    -0,50|
+  0 35 default on default
+  35 40 green on default
+8 none |Broccoletti                3,20     0,00|
+  0 40 default on default
+9 none |Cicoria                    2,80     0,00|
+  0 40 default on default
+10 none |Castagne                   6,50    +0,50|
+  0 35 default on default
+  35 40 red on default
+11 none |Mandarini                  2,20    -0,20|
+  0 35 default on default
+  35 40 green on default
+12 none |Funghi porcini            22,00    +2,00|
+  0 35 default on default
+  35 40 red on default
+13 none |────────────────────────────────────────|
+  0 40 default on default
+14 heading |DAI BANCHI                              |
+  0 40 cyan on default
+15 none |Box 14: abbacchio per la domenica,      |
+  0 40 default on default
+16 none |prenota entro venerdì.                  |
+  0 40 default on default
+17 none |Box 3: puntarelle già tagliate.         |
+  0 40 default on default
+18 none |Box 21 chiuso fino a giovedì.           |
+  0 40 yellow on default
