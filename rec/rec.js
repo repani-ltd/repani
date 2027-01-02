@@ -67,7 +67,7 @@ function lexer(src, patterns, open) {
       while (j < src.length && src[j] !== c && src[j] !== "\n") { if (src[j] === "\\") j++; j++; }
       if (j >= src.length || src[j] !== c) {
         const w = /^.[^ \t\n)\]]*/.exec(src.slice(i))[0];
-        open(i, `the ${c === "/" ? "pattern" : "string"} ${w} has no closing ${c}`, "write " + w + c);
+        open(i, `the ${c === "/" ? "pattern" : "string"} ${w} has no closing ${c}`, "write " + (c === "/" ? "/" + unanchored(w.slice(1)) : w) + c);
       }
       push(c === '"' ? { k: "s", s: src.slice(i, j + 1) } : { k: "p", s: src.slice(i + 1, j) });
       i = j + 1;
@@ -380,6 +380,7 @@ class Parser {
     const q = s.indexOf("(?");
     if (q >= 0 && !s.startsWith("(?:", q)) this.fail(`pattern /${s}/ uses (?, which Go and JavaScript read apart`);
     if (/\\[1-9]/.test(s)) this.fail(`pattern /${s}/ has a backreference`);
+    if (s.startsWith("^")) this.note(this.peek().i, `the pattern /${s}/ starts with ^, and a pattern matches the whole value`, wholeHint(s));
     try { return new RegExp("^(?:" + s + ")$", "su"); } catch (e) { this.fail(`pattern /${s}/: ${e.message}`); }
   }
 }
@@ -467,7 +468,7 @@ function ruleAhead(p) {
 function rule(p) {
   const t = p.peek(), v = p.ahead(1);
   let n = 2;
-  if (t.k === "p") n = 1;
+  if (t.k === "p") return `/${unanchored(t.s)}/`;
   else if (t.s === "len" || t.s === "bytes") n = 3;
   else if (t.s === "in" && (v.k !== "n" || !p.known.has(v.s))) return "in " + choice(p, p.i + 1);
   return p.text(p.i, Math.min(p.i + n, p.t.length - 1));
@@ -549,20 +550,46 @@ function keyLike(p) {
   return i > 0 ? `at ${n}/{${p.t[i].s}}` : `at ${n}/{id}, id being a field`;
 }
 
+const SWALLOWS = / ([a-z][a-z0-9_]*:|at )/;
+
 // swallowed is the hint when a pattern before the failure holds what looks
 // like the fields after it: its closing / was left out.
 function swallowed(p) {
   for (const t of p.t.slice(0, p.i)) {
-    if (t.k !== "p" || !/ ([a-z][a-z0-9_]*:|at )/.test(t.s)) continue;
+    if (t.k !== "p" || !SWALLOWS.test(t.s)) continue;
     const [w] = words(t.s);
-    return `the pattern /${w} has no closing / and runs on into what follows: write /${w}/`;
+    return `the pattern /${w} has no closing / and runs on into what follows: write /${unanchored(w)}/`;
   }
   return "";
 }
 
+// unanchored is a pattern without the ^ it starts with, as it is to be
+// written: one that said no end goes on to any, unless it ends in a count.
+const COUNTED = /(^|[^\\])[*+?}]$/;
+function unanchored(s) {
+  if (!s.startsWith("^")) return s;
+  s = s.replace(/^\^+/, "");
+  if (s === "$") return ".{0}";
+  if (s.endsWith("$") && !s.endsWith("\\$")) return s.slice(0, -1);
+  if (s.endsWith(".*") || s.endsWith(".+")) return s;
+  if (s.includes("|")) return `(?:${s}).*`;
+  return COUNTED.test(s) ? s : s + ".*";
+}
+
+// wholeHint is for a pattern that starts with ^: the pattern to write.
+function wholeHint(s) {
+  if (SWALLOWS.test(s)) return "leave out the ^"; // it may have run on past its end
+  const w = unanchored(s);
+  const more = COUNTED.test(w) && !s.endsWith("$") && !/\.[*+]$/.test(w);
+  return `write /${w}/${more ? `, or /${w}.*/ where more may follow` : ""}`;
+}
+
 // bracketed is a pattern that holds the ] of the list it is in, its closing
 // / being put after it or left out: the pattern alone, or null.
-const bracketed = (t) => (t.k === "p" && /^([^\s[]*[^\s[\\])\](\s|$)/.exec(t.s)?.[1]) || null;
+function bracketed(t) {
+  const m = t.k === "p" && /^([^\s[]*[^\s[\\])\](\s|$)/.exec(t.s);
+  return m ? unanchored(m[1]) : null;
+}
 
 // headHint is for a statement that starts with no name.
 function headHint(p) {
@@ -620,7 +647,7 @@ function patternHint(p, s) {
     why = "a value stands only in a rule; for a str that starts with it write ";
     s = `\\${s}.*`;
   } else s = s.replaceAll("\\/", "/").replaceAll("/", "\\/");
-  s = `str /${s}/`;
+  s = `str /${unanchored(s)}/`;
   const over = p.t[p.i - 2];
   if (isTok(over, "[")) return why + whole(p, `${item(p)}:${s}`, (closing(p, p.i, "]") || p.i) + 1);
   return why + (isTok(over, ":") && p.i > 2 ? p.t[p.i - 3].s + ":" : "") + s;
@@ -1595,7 +1622,7 @@ class View {
     const c = bc.c;
     if (c.pat) {
       if (typeof item !== "string" || !c.pat.test(item)) {
-        const whole = typeof item === "string" && new RegExp(c.src, "su").test(item) ? `; a pattern is for the whole value${/^\^.*[^$]$|^\^$/s.test(c.src) ? `: for one that starts so, the schema has /${c.src}.*/` : ", its start and end too"}` : "";
+        const whole = typeof item === "string" && new RegExp(c.src, "su").test(item) ? "; a pattern is for the whole value, its start and end too" : "";
         throw err(`${quote(text(item))} does not match /${c.src}/${whole}`);
       }
     } else if (c.count) {

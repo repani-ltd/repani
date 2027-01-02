@@ -267,9 +267,6 @@ func (v view) constrain(bc bcons, base string, item any, sc *scope, live bool) e
 			whole := ""
 			if ok && regexp.MustCompile("(?s:"+src+")").MatchString(str) {
 				whole = "; a pattern is for the whole value, its start and end too"
-				if strings.HasPrefix(src, "^") && !strings.HasSuffix(src, "$") {
-					whole = "; a pattern is for the whole value: for one that starts so, the schema has /" + strings.ReplaceAll(src, `\x{`, `\u{`) + ".*/"
-				}
 			}
 			return fmt.Errorf("%s does not match /%s/%s", quote(text(item)), strings.ReplaceAll(src, `\x{`, `\u{`), whole)
 		}

@@ -383,7 +383,12 @@ func lexer(src string, patterns bool, open opened) []tok {
 				if c == '/' {
 					what = "pattern"
 				}
-				open(i, fmt.Sprintf("the %s %s has no closing %c", what, w, c), "write "+w+string(c))
+				as := w
+				if c == '/' {
+					as, _ = unanchored(w[1:])
+					as = "/" + as
+				}
+				open(i, fmt.Sprintf("the %s %s has no closing %c", what, w, c), "write "+as+string(c))
 			}
 			if c == '"' {
 				out = append(out, tok{k: 's', s: src[i : j+1]})
@@ -1092,6 +1097,9 @@ func (p *parser) pattern(s string) *regexp.Regexp {
 	}
 	if regexp.MustCompile(`\\[1-9]`).MatchString(s) {
 		p.fail(fmt.Sprintf("pattern /%s/ has a backreference", s), "")
+	}
+	if strings.HasPrefix(s, "^") {
+		p.note(p.peek().i, "the pattern /"+s+"/ starts with ^, and a pattern matches the whole value", wholeHint(s))
 	}
 	// A character by its code point, \u{2028} as JavaScript reads it, is
 	// Go's \x{2028}; a pattern holds no \x{ of its own (above).

@@ -84,7 +84,7 @@ var hintCases = []struct{ src, want string }{
 	{"a x:int x:str at a\n", "test.rec:1: a: x twice; each field has a name of its own"},
 	{"a id:str k:str in team\n  at a/{id}\n", "test.rec:1: a.k: in team, which is no record type; a value to choose is quoted: write in (\"team\")"},
 	{"  a x:int\n", "test.rec:1: an indented line before any statement; a statement starts at the line's start"},
-	{"a id:str k:str /^a$/\n  at a/{id}\n", ""},
+	{"a id:str k:str /^a$/\n  at a/{id}\n", "test.rec:1: a.k: the pattern /^a$/ starts with ^, and a pattern matches the whole value; write /a/"},
 	{"t c:str n:str at t/{c}\n  - a\n", "test.rec:2: t: row a: 1 value for 2 fields: c n; a str with a space is quoted"},
 	{"// hi\na x:int at a\n", "test.rec:1: want a record type's or a named type's name, at \"\"; a comment starts with # and a space"},
 	{"```\na x:int at a\n```\n", "test.rec:1: want a record type's or a named type's name, at \"`\"; a .rec file holds its statements alone: leave out the ``` lines\ntest.rec:3: want a record type's or a named type's name, at \"`\"; a .rec file holds its statements alone: leave out the ``` lines"},
@@ -152,11 +152,11 @@ var hintCases = []struct{ src, want string }{
 	{"a id:str tags:[str] in (\"v\" \"s\")? b:bool at a/{id}\n", "test.rec:1: a.tags: a rule on a list's items, at \"in\"; it goes inside the brackets: write tags:[tag:str in (\"v\" \"s\")]?"},
 	{"a id:str kinds:[str /\\.]/ >= 1 every:dur at a/{id}\n", "test.rec:1: a.kinds: a list's item has a name too, at \"str\"; write kinds:[kind:str /\\./] len >= 1"},
 	{"a id:str kinds:[k:str /\\.]/ every:dur at a/{id}\n", "test.rec:1: a.kinds.k: the pattern holds the list's ], at \"\\\\.]\"; its closing / goes before the ]: write /\\./]"},
-	{"a id:str kinds:[str /^\\.] len >= 1 every:dur at a/{id}\n", "test.rec:1: a.kinds: a list's item has a name too, at \"str\"; write kinds:[kind:str /^\\./]"},
+	{"a id:str kinds:[str /^\\.] len >= 1 every:dur at a/{id}\n", "test.rec:1: a.kinds: a list's item has a name too, at \"str\"; write kinds:[kind:str /\\..*/]"},
 	{"a id:str path:str \"/.*\" kinds:[str] len > 0 at a/{id}\n", "test.rec:1: a: want a field, at \"\\\"/.*\\\"\"; a pattern stands between slashes, not quotes: write path:str /\\/.*/"},
 	{"a id:str path:str \"/\" kinds:[str \".\"] len > 0 e:dur at a/{id}\n", "test.rec:1: a: want a field, at \"\\\"/\\\"\"; a value stands only in a rule; for a str that starts with it write path:str /\\/.*/"},
 	{"a id:str path:str \"/.+\" kinds:[str \"/.+\"] at a/{id}\n", "test.rec:1: a: want a field, at \"\\\"/.+\\\"\"; a pattern stands between slashes, not quotes: write path:str /\\/.+/"},
-	{"a id:str kinds:[str \"/^a/\"]? every:time dur at a/{id}\n", "test.rec:1: a.kinds: want a field, at \"\\\"/^a/\\\"\"; a pattern stands between slashes, not quotes: write kinds:[kind:str /^a/]?"},
+	{"a id:str kinds:[str \"/^a/\"]? every:time dur at a/{id}\n", "test.rec:1: a.kinds: want a field, at \"\\\"/^a/\\\"\"; a pattern stands between slashes, not quotes: write kinds:[kind:str /a.*/]?"},
 	{"a id:str roles:[role:str] len >= 1 up:role:str? at a/{id}\n", "test.rec:1: a.up: no type role; role is a field's name, not a type: write up:str\ntest.rec:1: a: want a field, at \":\"; a field has one type: write up:str?"},
 	{"a id:str roles:[role:str] len >= 1 up:role? at a/{id}\n", "test.rec:1: a.up: no type role; role is a field's name, not a type: write up:str?"},
 	{"a id:str genres:[genre] >= 1 at a/{id}\n", "test.rec:1: a.genres.genre: no type genre; genre alone is short for genre:genre: write genres:[genre:str] len >= 1, or another type\ntest.rec:1: a.genres: a rule on a list's items, at \">=\"; a list's length is len: write genres:[genre:str] len >= 1"},
@@ -182,6 +182,13 @@ var hintCases = []struct{ src, want string }{
 	// of a union, a field of any one; a record carried inside has no key
 	{"b v:str w:int at b/{k:str}\nc v:{n:int} at c\nd v:{m:int} at d\na was:(b | c | d) one:b at a\n  check N: was.v.n == none and was.v.m == none and was.w == none\n  check Z: was.zz == none\n  check V: was.v.o == none\n  check K: one.k == none\n", "test.rec:6: a: Z: was has no field zz; it has v, w\ntest.rec:7: a: V: was.v has no field o; it has n, m\ntest.rec:8: a: K: one has no field k; it has v, w"},
 	{"a xs:[x:{p:int q:int}] ys:[y:int?] at a\n  check X: sum xs.p == sum ys.y\n  check Y: sum xs.x.p == 1\n", "test.rec:3: a: Y: xs has no field x; it has p, q"},
+	// a pattern that starts with ^ means a start alone, and would match the whole
+	{"a to:str /^s3:/ code:str /^[A-Z]{3}/ n:int at a/{id:str}\n", "test.rec:1: a.to: the pattern /^s3:/ starts with ^, and a pattern matches the whole value; write /s3:.*/\ntest.rec:1: a.code: the pattern /^[A-Z]{3}/ starts with ^, and a pattern matches the whole value; write /[A-Z]{3}/, or /[A-Z]{3}.*/ where more may follow"},
+	{"a b:str /^/ c:str /^$/ d:str /^x|y/ e:str /^\\/.*/ f:str /^c\\$/ at a\n", "test.rec:1: a.b: the pattern /^/ starts with ^, and a pattern matches the whole value; write /.*/\ntest.rec:1: a.c: the pattern /^$/ starts with ^, and a pattern matches the whole value; write /.{0}/\ntest.rec:1: a.d: the pattern /^x|y/ starts with ^, and a pattern matches the whole value; write /(?:x|y).*/\ntest.rec:1: a.e: the pattern /^\\/.*/ starts with ^, and a pattern matches the whole value; write /\\/.*/\ntest.rec:1: a.f: the pattern /^c\\$/ starts with ^, and a pattern matches the whole value; write /c\\$.*/"},
+	{"a k:str /\\^a/ l:str /[^a]/ m:str /a$/ at a\n", ""},
+	{"a p:str /^\\/.* n:int at a/{id:str}\n", "test.rec:1: a.p: the pattern /^\\/.* n:int at a/ starts with ^, and a pattern matches the whole value; leave out the ^\ntest.rec:1: a: want a field, at \"{\"; the pattern /^\\/.* has no closing / and runs on into what follows: write /\\/.*/"},
+	{"a xs:[str /^[a-z]+/] at a\n", "test.rec:1: a.xs: a list's item has a name too, at \"str\"; write xs:[x:str /[a-z]+/]"},
+	{"a xs:[x:str /^\\.]/ at a\n", "test.rec:1: a.xs.x: the pattern holds the list's ], at \"^\\\\.]\"; its closing / goes before the ]: write /\\..*/]"},
 }
 
 func TestHints(t *testing.T) {
@@ -323,8 +330,8 @@ var dataHintCases = []struct{ src, data, want string }{
 		"x.data:1: t: A (n > 1) does not hold: n is 1\nx.data:1: t: B (n < 1) does not hold: n is 1"},
 	{"t id:str c:str in (\"Aa\" \"b\") d:int > 1 at t/{id}\n", "t a\n  c aa\n  d 1\n",
 		"x.data:2: t.c: aa is not in \"Aa\" \"b\"; did you mean \"Aa\"?\nx.data:3: t.d: 1 is not > 1"},
-	{"page path:str t:str /^\\// at page/{path}\n", "home\n  t /x\npage b\n  t /x\n",
-		"x.data:1: no record type home; a record starts with its type: write page home\nx.data:4: page.t: \"/x\" does not match /^\\//; a pattern is for the whole value: for one that starts so, the schema has /^\\/.*/"},
+	{"page path:str t:str /\\// at page/{path}\n", "home\n  t /x\npage b\n  t /x\n",
+		"x.data:1: no record type home; a record starts with its type: write page home\nx.data:4: page.t: \"/x\" does not match /\\//; a pattern is for the whole value, its start and end too"},
 	{"page path:str t:str /b/ at page/{path}\n", "page b\n  t abc\n",
 		"x.data:2: page.t: \"abc\" does not match /b/; a pattern is for the whole value, its start and end too"},
 }

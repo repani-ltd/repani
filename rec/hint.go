@@ -146,7 +146,8 @@ func (p *parser) rule() string {
 	n := 2
 	switch {
 	case t.k == 'p':
-		n = 1
+		s, _ := unanchored(t.s)
+		return "/" + s + "/"
 	case t.s == "len" || t.s == "bytes":
 		n = 3
 	case t.s == "in" && p.ahead(1).k != 'n':
@@ -305,10 +306,49 @@ func (p *parser) swallowed() string {
 	for _, t := range p.t[:p.i] {
 		if t.k == 'p' && swallows.MatchString(t.s) {
 			w := strings.Fields(t.s)[0]
-			return "the pattern /" + w + " has no closing / and runs on into what follows: write /" + w + "/"
+			as, _ := unanchored(w)
+			return "the pattern /" + w + " has no closing / and runs on into what follows: write /" + as + "/"
 		}
 	}
 	return ""
+}
+
+var counted = regexp.MustCompile(`(^|[^\\])[*+?}]$`)
+
+// unanchored is a pattern without the ^ it starts with, as it is to be
+// written: one that said no end goes on to any, .*, unless it ends in a
+// count, which more says so.
+func unanchored(s string) (pat string, more bool) {
+	if !strings.HasPrefix(s, "^") {
+		return s, false
+	}
+	s = strings.TrimLeft(s, "^")
+	end, ended := strings.CutSuffix(s, "$")
+	switch {
+	case s == "$":
+		return ".{0}", false
+	case ended && !strings.HasSuffix(end, `\`):
+		return end, false
+	case strings.HasSuffix(s, ".*") || strings.HasSuffix(s, ".+"):
+		return s, false
+	case strings.Contains(s, "|"):
+		return "(?:" + s + ").*", false
+	case counted.MatchString(s):
+		return s, true
+	}
+	return s + ".*", false
+}
+
+// wholeHint is for a pattern that starts with ^: the pattern to write.
+func wholeHint(s string) string {
+	if swallows.MatchString(s) { // it may have run on past its end
+		return "leave out the ^"
+	}
+	s, more := unanchored(s)
+	if more {
+		return "write /" + s + "/, or /" + s + ".*/ where more may follow"
+	}
+	return "write /" + s + "/"
 }
 
 var inBracket = regexp.MustCompile(`^([^\s[]*[^\s[\\])\](\s|$)`)
@@ -317,7 +357,8 @@ var inBracket = regexp.MustCompile(`^([^\s[]*[^\s[\\])\](\s|$)`)
 // / being put after it or left out: the pattern alone.
 func bracketed(t tok) (string, bool) {
 	if m := inBracket.FindStringSubmatch(t.s); m != nil && t.k == 'p' {
-		return m[1], true
+		s, _ := unanchored(m[1])
+		return s, true
 	}
 	return "", false
 }
@@ -408,6 +449,7 @@ func (p *parser) patternHint(s string) string {
 	} else {
 		s = strings.ReplaceAll(strings.ReplaceAll(s, `\/`, "/"), "/", `\/`)
 	}
+	s, _ = unanchored(s)
 	s = "str /" + s + "/"
 	switch over := p.t[p.i-2]; {
 	case isTok(over, "["):
