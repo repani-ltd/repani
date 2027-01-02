@@ -30,14 +30,15 @@ func (r *Reader) Read(input []byte) error {
 		held.Rows = slices.Clone(held.Rows)
 		board = &held
 	}
-	d := decoder{b: input}
+	d := decoder{b: string(input)}
 	for d.err == nil && d.off < len(d.b) {
 		number := int(d.byte())
 		if number == 0 {
-			h := d.header()
+			h, height := d.header()
 			if board != nil {
-				h.Rows = append(h.Rows[:0], board.Rows[:min(len(board.Rows), len(h.Rows))]...)[:len(h.Rows)]
+				h.Rows = board.Rows[:min(len(board.Rows), height)]
 			}
+			h.Rows = append(h.Rows, make([]Row, height-len(h.Rows))...)
 			board = &h
 			continue
 		}
@@ -56,14 +57,16 @@ func (r *Reader) Read(input []byte) error {
 var errShort = errors.New("the input ends inside a record")
 
 // decoder reads fields, holding the first error and the byte it is at.
+// The texts and targets it gives are parts of b, and not copies.
 type decoder struct {
-	b   []byte
+	b   string
 	off int
 	err error
 }
 
-// header reads a header after its 00, as a board whose rows are blank.
-func (d *decoder) header() Board {
+// header reads a header after its 00, as a board without its rows, and
+// how many it has.
+func (d *decoder) header() (b Board, height int) {
 	n := d.byte()
 	if d.err == nil && n < headerLen {
 		d.off--
@@ -71,15 +74,14 @@ func (d *decoder) header() Board {
 	}
 	h := d.bytes(int(n))
 	if d.err != nil {
-		return Board{}
+		return b, 0
 	}
 	return Board{
-		Rows:     make([]Row, h[0]),
 		Width:    h[1],
 		Language: known(Language(h[2]), Italian),
-		AsOf:     binary.LittleEndian.Uint32(h[3:]),
-		ValidFor: binary.LittleEndian.Uint16(h[7:]),
-	}
+		AsOf:     binary.LittleEndian.Uint32([]byte(h[3:7])),
+		ValidFor: binary.LittleEndian.Uint16([]byte(h[7:9])),
+	}, int(h[0])
 }
 
 // row reads a row after its number.
@@ -119,19 +121,19 @@ func known[T ~uint8](v, last T) T {
 }
 
 func (d *decoder) byte() byte {
-	if b := d.bytes(1); b != nil {
+	if b := d.bytes(1); b != "" {
 		return b[0]
 	}
 	return 0
 }
 
-func (d *decoder) bytes(n int) []byte {
+func (d *decoder) bytes(n int) string {
 	switch {
 	case d.err != nil:
-		return nil
+		return ""
 	case d.off+n > len(d.b):
 		d.off, d.err = len(d.b), errShort
-		return nil
+		return ""
 	}
 	d.off += n
 	return d.b[d.off-n : d.off]
@@ -144,11 +146,14 @@ func (d *decoder) target() string {
 		d.err = errors.New("a link with no target")
 	}
 	t := d.bytes(int(n))
-	if i := slices.IndexFunc(t, func(c byte) bool { return !inTarget(c) }); i >= 0 {
-		d.off += i - len(t)
-		d.err = fmt.Errorf("%02X in a target", t[i])
+	for i := range len(t) {
+		if !inTarget(t[i]) {
+			d.off += i - len(t)
+			d.err = fmt.Errorf("%02X in a target", t[i])
+			break
+		}
 	}
-	return string(t)
+	return t
 }
 
 // text reads n code points, with □ for one a board cannot hold.
@@ -158,9 +163,13 @@ func (d *decoder) text(n int) string {
 	}
 	from, other := d.off, false
 	for range n {
-		c, size := utf8.DecodeRune(d.b[d.off:])
+		if d.off < len(d.b) && ' ' <= d.b[d.off] && d.b[d.off] <= '~' {
+			d.off++
+			continue
+		}
+		c, size := utf8.DecodeRuneInString(d.b[d.off:])
 		if size <= 1 && c == utf8.RuneError {
-			if d.err = errors.New("text that is not UTF-8"); !utf8.FullRune(d.b[d.off:]) {
+			if d.err = errors.New("text that is not UTF-8"); !utf8.FullRuneInString(d.b[d.off:]) {
 				d.off, d.err = len(d.b), errShort
 			}
 			return ""
@@ -168,7 +177,7 @@ func (d *decoder) text(n int) string {
 		other = other || !Has(c)
 		d.off += size
 	}
-	text := string(d.b[from:d.off])
+	text := d.b[from:d.off]
 	if !other {
 		return text
 	}

@@ -5,8 +5,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
-	"unicode/utf8"
 )
 
 // The bytes of a header after its len, and a style's bits.
@@ -41,18 +41,16 @@ func (b *Board) AppendUpdate(dst []byte, old *Board) ([]byte, error) {
 		if err != nil {
 			return dst, fmt.Errorf("raster: row %d: %w", i+1, err)
 		}
-		at := len(out)
+		if old != nil {
+			var was Row // what a row past old's height grows as
+			if i < len(old.Rows) {
+				was = old.Rows[i]
+			}
+			if r.Role == was.Role && slices.Equal(r.Segments, was.Segments) {
+				continue
+			}
+		}
 		out = r.append(out, i+1)
-		if old == nil {
-			continue
-		}
-		var was Row // what a row past old's height grows as
-		if i < len(old.Rows) {
-			was = old.Rows[i]
-		}
-		if bytes.Equal(out[at:], was.append(nil, i+1)) {
-			out = out[:at]
-		}
 	}
 	return out, nil
 }
@@ -85,19 +83,15 @@ func (r Row) append(dst []byte, number int) []byte {
 }
 
 // form returns r in the one form of RASTER.t, The writer, or why it has
-// none. It goes by column: a change of ground or target starts a segment
-// where it is, and a change of foreground or bold at the glyph that
-// shows it, the spaces before it staying with the glyphs before them.
+// none. A change of ground or target starts a segment where it is, and a
+// change of foreground or bold at the glyph that shows it, the spaces
+// before it staying with the glyphs before them.
 func (r Row) form(width int) (Row, error) {
 	if r.Role > Rule {
 		return r, fmt.Errorf("%s is no role", r.Role)
 	}
-	var (
-		segs []Segment
-		ends []int // where the text of each ends in text
-		text []byte
-		seen bool // whether the last segment holds a glyph
-	)
+	segs := make([]Segment, 0, len(r.Segments))
+	seen := false // whether the last of them holds a glyph
 	for _, s := range r.Segments {
 		if s.FG > White || s.BG > White {
 			return r, fmt.Errorf("%s on %s: no such colour", s.FG, s.BG)
@@ -109,28 +103,32 @@ func (r Row) form(width int) (Row, error) {
 			if !Has(c) {
 				return r, fmt.Errorf("%q (%U) is not one of a board's characters", c, c)
 			}
-			i, glyph, joins := len(segs)-1, c != ' ', false
-			if i >= 0 && segs[i].Target == s.Target {
-				restyled := glyph && seen && (segs[i].FG != s.FG || segs[i].Bold != s.Bold)
-				joins = segs[i].BG == s.BG && !restyled
-				if !joins && s.Target != "" {
-					return r, fmt.Errorf("a link to %s in two styles", s.Target)
-				}
-			}
-			if !joins {
-				segs, ends = append(segs, Segment{BG: s.BG, Target: s.Target}), append(ends, 0)
-				i, seen = i+1, false
-			}
-			if glyph && !seen {
-				segs[i].FG, segs[i].Bold, seen = s.FG, s.Bold, true
-			}
-			text = utf8.AppendRune(text, c)
-			ends[i] = len(text)
 		}
-	}
-	whole, from, columns := string(text), 0, 0
-	for i := range segs {
-		segs[i].Text, from = whole[from:ends[i]], ends[i]
+		if s.Text == "" {
+			continue
+		}
+		glyphs := strings.TrimLeft(s.Text, " ") // from the first on
+		if glyphs == "" {
+			s.FG, s.Bold = Default, false
+		}
+		if i := len(segs) - 1; i >= 0 && segs[i].Target == s.Target {
+			last := &segs[i]
+			restyled := glyphs != "" && seen && (last.FG != s.FG || last.Bold != s.Bold)
+			switch {
+			case last.BG == s.BG && !restyled:
+				if !seen {
+					last.FG, last.Bold, seen = s.FG, s.Bold, glyphs != ""
+				}
+				last.Text += s.Text
+				continue
+			case s.Target != "":
+				return r, fmt.Errorf("a link to %s in two styles", s.Target)
+			case last.BG == s.BG:
+				last.Text += s.Text[:len(s.Text)-len(glyphs)]
+				s.Text = glyphs
+			}
+		}
+		segs, seen = append(segs, s), glyphs != ""
 	}
 	if i := len(segs) - 1; i >= 0 && segs[i].Target == "" {
 		last, before := &segs[i], Default
@@ -146,6 +144,7 @@ func (r Row) form(width int) (Row, error) {
 			segs = segs[:i]
 		}
 	}
+	columns := 0
 	for _, s := range segs {
 		columns += s.Len()
 	}

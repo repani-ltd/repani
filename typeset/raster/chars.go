@@ -1,9 +1,5 @@
 package raster
 
-import (
-	"slices"
-)
-
 // chars is RASTER.t's list of characters, as ranges with both their
 // ends, in order. It grows only by appending to the list there.
 var chars = [][2]rune{
@@ -19,20 +15,18 @@ var chars = [][2]rune{
 	{0x25C4, 0x25C4}, {0x25CA, 0x25CB}, {0x25CF, 0x25CF},
 }
 
+// has holds a bit for each code point up to the last of chars.
+var has = func() (bits [0x2600 / 64]uint64) {
+	for _, r := range chars {
+		for c := r[0]; c <= r[1]; c++ {
+			bits[c/64] |= 1 << (c % 64)
+		}
+	}
+	return bits
+}()
+
 // Has reports whether c is one of the characters a board may hold. A
 // writer sends no other, and a Reader has □ in the place of one.
 func Has(c rune) bool {
-	if ' ' <= c && c <= '~' {
-		return true
-	}
-	_, ok := slices.BinarySearchFunc(chars, c, func(r [2]rune, c rune) int {
-		switch {
-		case r[1] < c:
-			return -1
-		case r[0] > c:
-			return 1
-		}
-		return 0
-	})
-	return ok
+	return 0 <= c && c < 64*rune(len(has)) && has[c/64]>>(c%64)&1 != 0
 }
