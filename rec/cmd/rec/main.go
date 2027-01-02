@@ -3,7 +3,7 @@
 //
 //	rec check FILE...   check .rec files as one schema, and .data files,
 //	                    or .row files, against it as one set of records
-//	rec spec            the reference
+//	rec spec            the reference: all it takes to write both files
 //
 // Exit codes: 0 valid, 1 invalid, 2 usage.
 package main
@@ -20,7 +20,7 @@ import (
 
 const usage = `usage: rec check FILE...   check .rec files as one schema, and .data files,
                           or .row files, against it as one set of records
-       rec spec            the reference
+       rec spec            the reference: all it takes to write both files
        rec help            this text
 `
 

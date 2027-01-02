@@ -43,9 +43,13 @@ before changing the grammar or the checks.
   lint refuses) and rec.js match it in headless Chrome, error words
   included. Change both sides together; a Go change the twin does not
   follow fails that test. Skips without Chrome.
-- `doc.go` -- the reference `rec spec` prints (embedded by `spec.go`);
-  keep it in step with REC.t. `spec_test.go` checks its sections and
-  parses its example schemas, so an example the parser refuses fails.
+- `doc.go` -- the reference `rec spec` prints (embedded by `spec.go`):
+  all an agent reads before it writes a `.rec` or a `.data` file, so
+  it sends the reader to no source and no other document. Keep it in
+  step with REC.t. `spec_test.go` runs what it shows -- every example,
+  rule, key and check, and each value of its table against ROW's own
+  reader and the Go type it names -- so one that is untrue fails. Its
+  Go is `example_test.go`'s, word for word: change both together.
   No `*/` in it: a pattern ending `.*/` closes the comment.
 - `cmd/rec` -- `check FILE...` (.rec files as one schema, .data or .row files
   judged live against it and each other, nothing else) and `spec`.
