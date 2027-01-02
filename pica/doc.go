@@ -176,6 +176,15 @@ line opens with one, in the title, the byline and wherever prose, a
 heading or a label is. The text page and a mono PDF keep it as
 typed, and so do table cells and verbatim lines everywhere.
 
+The marks " and ' are the typescript's quotation marks and
+apostrophe. Where a dash is set they are curled, and in a table's
+headers, notes and P columns too. A mark opens before a word and
+closes after one. A single mark that nothing later in the block
+closes is an apostrophe ('90s, 'twas), and one after a digit, with
+no quotation open, is a measure's and stays straight (5'10").
+Between two backticks every mark stays as typed: write there what a
+reader may copy. A mark typed curly is kept.
+
 # Emphasis
 
 _emphasis_ is the language's single inline concept: prose wrapped
@@ -382,9 +391,10 @@ Measurer: the monospace measurer counts one unit per rune, and its
 prose sets ragged, for whole spaces are no way to justify;
 proportional writers supply font-metric measurers (thousandths of an
 em) and spread slack continuously across the gaps. Justified gaps
-may also shrink up to a third of a space, and a line-final hyphen
-hangs 70% of its width into the right margin so the flush edge stays
-optically straight. A line whose gaps would open past three spaces
+may also shrink up to a third of a space, and a hyphen, a full stop
+or a comma that ends a line hangs 70% of its width into the right
+margin so the flush edge stays optically straight. A hyphen on the
+line under another costs twice. A line whose gaps would open past three spaces
 sets short, at natural spacing. A word wider than the measure is
 hyphenated at the last point that fits, and where none fits it is
 cut at the measure, with no hyphen: every line fits, but a single

@@ -78,6 +78,25 @@ func TestHTML(t *testing.T) {
 	}
 }
 
+func TestQuotationMarks(t *testing.T) {
+	// Curled wherever prose is, a header, a note and a P column among it;
+	// data, verbatim lines, addresses and the text page keep the typed.
+	d := mustParse(t, "Ada's\n.by \"A\"\n\nIt's _so_.\n\n.pre\n\"v\"\n.end\n\n.link https://a.org/o'b Bob's\n\n"+
+		".fmt 9L 9P\n^Who's | In\no'k | o'k\n.. n's |\n.end\n")
+	html := d.HTML()
+	for _, want := range []string{
+		"<h1>Ada’s</h1>", "by “A”", "<p>It’s <em>so</em>.</p>", "<pre>&#34;v&#34;</pre>",
+		"o&#39;b\">Bob’s</a>", "Who’s</th>", "<td>o&#39;k</td><td>o’k</td>", "n’s</td>",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %q in\n%s", want, html)
+		}
+	}
+	if text := d.Text(); strings.ContainsAny(text, "“”‘’") {
+		t.Errorf("text page:\n%s", text)
+	}
+}
+
 func TestDashes(t *testing.T) {
 	// A word "--" is a dash in HTML, held to the word before it, in the
 	// title and wherever prose is; a cell, a verbatim line, an option and

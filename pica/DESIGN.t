@@ -1140,6 +1140,12 @@ its data, a form's.
 .item A WORD "--" IS A DASH in HTML and the sans PDF, by §9's argument: the
 typescript's mark stands for what a typesetter sets. The text page and the mono
 PDF keep it, and so do cells and verbatim lines, which are data.
+.item " AND ' ARE CURLED there too (2027-01-02), and in the cells that set as
+prose: headers, notes, P columns. Rune for rune, so no grid moves. Backticks
+hold what a reader may copy, as the documents here already used them.
+.item A HYPHEN UNDER ANOTHER COSTS TWICE, and a full stop or a comma hangs as a
+hyphen does (2027-01-02). Over the documents here, pairs of hyphens fell from 56
+to 25 with no more gaping lines; a higher cost bought the rest with looser ones.
 .item SANS IS THE DEFAULT FACE. 15 of the 17 documents asked for it, and the
 other two are prose as well. .font mono is the text page printed: the same
 lines, ragged, for whole spaces are no way to justify.

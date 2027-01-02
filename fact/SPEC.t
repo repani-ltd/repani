@@ -390,7 +390,7 @@ context.Context). Refs to them would fail resolution. The rule:
 .item Extra-scope mentions use str — by convention qualified as the source
 language writes them ("fmt.Errorf").
 .item A generator MAY instead emit stub facts for external symbols
-(extern:fmt_Errorf.lang_name: str = "fmt.Errorf") and ref them, buying uniform
+(`extern:fmt_Errorf.lang_name: str = "fmt.Errorf"`) and ref them, buying uniform
 integrity at the cost of file size. Either choice MUST be applied consistently
 per fact kind and documented in the generator's vocabulary.
 
