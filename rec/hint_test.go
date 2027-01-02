@@ -84,7 +84,7 @@ var hintCases = []struct{ src, want string }{
 	{"a x:int x:str at a\n", "test.rec:1: a: x twice; each field has a name of its own"},
 	{"a id:str k:str in team\n  at a/{id}\n", "test.rec:1: a.k: in team, which is no record type; a value to choose is quoted: write in (\"team\")"},
 	{"  a x:int\n", "test.rec:1: an indented line before any statement; a statement starts at the line's start"},
-	{"a id:str k:str /^a$/\n  at a/{id}\n", "test.rec:1: a.k: the pattern /^a$/ starts with ^, and a pattern matches the whole value; write /a/"},
+	{"a id:str k:str /^a$/\n  at a/{id}\n", "test.rec:1: a.k: the pattern /^a$/ starts with ^ and ends with $, and a pattern matches the whole value; write /a/"},
 	{"t c:str n:str at t/{c}\n  - a\n", "test.rec:2: t: row a: 1 value for 2 fields: c n; a str with a space is quoted"},
 	{"// hi\na x:int at a\n", "test.rec:1: want a record type's or a named type's name, at \"\"; a comment starts with # and a space"},
 	{"```\na x:int at a\n```\n", "test.rec:1: want a record type's or a named type's name, at \"`\"; a .rec file holds its statements alone: leave out the ``` lines\ntest.rec:3: want a record type's or a named type's name, at \"`\"; a .rec file holds its statements alone: leave out the ``` lines"},
@@ -182,13 +182,21 @@ var hintCases = []struct{ src, want string }{
 	// of a union, a field of any one; a record carried inside has no key
 	{"b v:str w:int at b/{k:str}\nc v:{n:int} at c\nd v:{m:int} at d\na was:(b | c | d) one:b at a\n  check N: was.v.n == none and was.v.m == none and was.w == none\n  check Z: was.zz == none\n  check V: was.v.o == none\n  check K: one.k == none\n", "test.rec:6: a: Z: was has no field zz; it has v, w\ntest.rec:7: a: V: was.v has no field o; it has n, m\ntest.rec:8: a: K: one has no field k; it has v, w"},
 	{"a xs:[x:{p:int q:int}] ys:[y:int?] at a\n  check X: sum xs.p == sum ys.y\n  check Y: sum xs.x.p == 1\n", "test.rec:3: a: Y: xs has no field x; it has p, q"},
-	// a pattern that starts with ^ means a start alone, and would match the whole
+	// a pattern that starts with ^ or ends with $ means a start or an end
+	// alone, and would match the whole
 	{"a to:str /^s3:/ code:str /^[A-Z]{3}/ n:int at a/{id:str}\n", "test.rec:1: a.to: the pattern /^s3:/ starts with ^, and a pattern matches the whole value; write /s3:.*/\ntest.rec:1: a.code: the pattern /^[A-Z]{3}/ starts with ^, and a pattern matches the whole value; write /[A-Z]{3}/, or /[A-Z]{3}.*/ where more may follow"},
-	{"a b:str /^/ c:str /^$/ d:str /^x|y/ e:str /^\\/.*/ f:str /^c\\$/ at a\n", "test.rec:1: a.b: the pattern /^/ starts with ^, and a pattern matches the whole value; write /.*/\ntest.rec:1: a.c: the pattern /^$/ starts with ^, and a pattern matches the whole value; write /.{0}/\ntest.rec:1: a.d: the pattern /^x|y/ starts with ^, and a pattern matches the whole value; write /(?:x|y).*/\ntest.rec:1: a.e: the pattern /^\\/.*/ starts with ^, and a pattern matches the whole value; write /\\/.*/\ntest.rec:1: a.f: the pattern /^c\\$/ starts with ^, and a pattern matches the whole value; write /c\\$.*/"},
-	{"a k:str /\\^a/ l:str /[^a]/ m:str /a$/ at a\n", ""},
+	{"a b:str /^/ c:str /^$/ d:str /^x|y/ e:str /^\\/.*/ f:str /^c\\$/ at a\n", "test.rec:1: a.b: the pattern /^/ starts with ^, and a pattern matches the whole value; write /.*/\ntest.rec:1: a.c: the pattern /^$/ starts with ^ and ends with $, and a pattern matches the whole value; write /.{0}/\ntest.rec:1: a.d: the pattern /^x|y/ starts with ^, and a pattern matches the whole value; write /(?:x|y).*/\ntest.rec:1: a.e: the pattern /^\\/.*/ starts with ^, and a pattern matches the whole value; write /\\/.*/\ntest.rec:1: a.f: the pattern /^c\\$/ starts with ^, and a pattern matches the whole value; write /c\\$.*/"},
+	{"a k:str /\\^a/ l:str /[^a]/ m:str /a\\$/ n:str /[$]/ at a\n", ""},
 	{"a p:str /^\\/.* n:int at a/{id:str}\n", "test.rec:1: a.p: the pattern /^\\/.* n:int at a/ starts with ^, and a pattern matches the whole value; leave out the ^\ntest.rec:1: a: want a field, at \"{\"; the pattern /^\\/.* has no closing / and runs on into what follows: write /\\/.*/"},
 	{"a xs:[str /^[a-z]+/] at a\n", "test.rec:1: a.xs: a list's item has a name too, at \"str\"; write xs:[x:str /[a-z]+/]"},
 	{"a xs:[x:str /^\\.]/ at a\n", "test.rec:1: a.xs.x: the pattern holds the list's ], at \"^\\\\.]\"; its closing / goes before the ]: write /\\..*/]"},
+	{"a to:str /\\.csv$/ n:int at a/{id:str}\n", "test.rec:1: a.to: the pattern /\\.csv$/ ends with $, and a pattern matches the whole value; write /.*\\.csv/"},
+	{"a b:str /$/ c:str /a|b$/ d:str /.*x$/ e:str /[0-9]+$/ f:str /a\\\\$/ g:str /^a\\$$/ h:str /^^a$/ at a\n", "test.rec:1: a.b: the pattern /$/ ends with $, and a pattern matches the whole value; write /.*/\ntest.rec:1: a.c: the pattern /a|b$/ ends with $, and a pattern matches the whole value; write /.*(?:a|b)/\ntest.rec:1: a.d: the pattern /.*x$/ ends with $, and a pattern matches the whole value; write /.*x/\ntest.rec:1: a.e: the pattern /[0-9]+$/ ends with $, and a pattern matches the whole value; write /[0-9]+/, or /.*[0-9]+/ where more may come before\ntest.rec:1: a.f: the pattern /a\\\\$/ ends with $, and a pattern matches the whole value; write /.*a\\\\/\ntest.rec:1: a.g: the pattern /^a\\$$/ starts with ^ and ends with $, and a pattern matches the whole value; write /a\\$/\ntest.rec:1: a.h: the pattern /^^a$/ starts with ^ and ends with $, and a pattern matches the whole value; write /a/"},
+	{"a p:str /\\.csv$ n:int at a/{id:str}\n", "test.rec:1: a: want a field, at \"{\"; the pattern /\\.csv$ has no closing / and runs on into what follows: write /.*\\.csv/"},
+	{"a p:str /^a b:int at c$/ at a\n", "test.rec:1: a.p: the pattern /^a b:int at c$/ starts with ^ and ends with $, and a pattern matches the whole value; leave out the ^ and the $"},
+	{"a xs:[str /\\.csv$/] ys:[y:str \"x$\"] at a\n", "test.rec:1: a.xs: a list's item has a name too, at \"str\"; write xs:[x:str /.*\\.csv/]"},
+	{"a k:str \".*\\.csv$\" at a\n", "test.rec:1: a: want a field, at \"\\\".*\\\\.csv$\\\"\"; a pattern stands between slashes, not quotes: write k:str /.*\\.csv/"},
+	{"a xs:[x:str /a$]/ at a\n", "test.rec:1: a.xs.x: the pattern holds the list's ], at \"a$]\"; its closing / goes before the ]: write /.*a/]"},
 }
 
 func TestHints(t *testing.T) {

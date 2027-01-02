@@ -67,7 +67,7 @@ function lexer(src, patterns, open) {
       while (j < src.length && src[j] !== c && src[j] !== "\n") { if (src[j] === "\\") j++; j++; }
       if (j >= src.length || src[j] !== c) {
         const w = /^.[^ \t\n)\]]*/.exec(src.slice(i))[0];
-        open(i, `the ${c === "/" ? "pattern" : "string"} ${w} has no closing ${c}`, "write " + (c === "/" ? "/" + unanchored(w.slice(1)) : w) + c);
+        open(i, `the ${c === "/" ? "pattern" : "string"} ${w} has no closing ${c}`, "write " + (c === "/" ? "/" + unanchored(w.slice(1))[0] : w) + c);
       }
       push(c === '"' ? { k: "s", s: src.slice(i, j + 1) } : { k: "p", s: src.slice(i + 1, j) });
       i = j + 1;
@@ -380,7 +380,7 @@ class Parser {
     const q = s.indexOf("(?");
     if (q >= 0 && !s.startsWith("(?:", q)) this.fail(`pattern /${s}/ uses (?, which Go and JavaScript read apart`);
     if (/\\[1-9]/.test(s)) this.fail(`pattern /${s}/ has a backreference`);
-    if (s.startsWith("^")) this.note(this.peek().i, `the pattern /${s}/ starts with ^, and a pattern matches the whole value`, wholeHint(s));
+    if (anchors(s)) this.note(this.peek().i, `the pattern /${s}/ ${anchors(s)}, and a pattern matches the whole value`, wholeHint(s));
     try { return new RegExp("^(?:" + s + ")$", "su"); } catch (e) { this.fail(`pattern /${s}/: ${e.message}`); }
   }
 }
@@ -468,7 +468,7 @@ function ruleAhead(p) {
 function rule(p) {
   const t = p.peek(), v = p.ahead(1);
   let n = 2;
-  if (t.k === "p") return `/${unanchored(t.s)}/`;
+  if (t.k === "p") return `/${unanchored(t.s)[0]}/`;
   else if (t.s === "len" || t.s === "bytes") n = 3;
   else if (t.s === "in" && (v.k !== "n" || !p.known.has(v.s))) return "in " + choice(p, p.i + 1);
   return p.text(p.i, Math.min(p.i + n, p.t.length - 1));
@@ -558,37 +558,48 @@ function swallowed(p) {
   for (const t of p.t.slice(0, p.i)) {
     if (t.k !== "p" || !SWALLOWS.test(t.s)) continue;
     const [w] = words(t.s);
-    return `the pattern /${w} has no closing / and runs on into what follows: write /${unanchored(w)}/`;
+    return `the pattern /${w} has no closing / and runs on into what follows: write /${unanchored(w)[0]}/`;
   }
   return "";
 }
 
-// unanchored is a pattern without the ^ it starts with, as it is to be
-// written: one that said no end goes on to any, unless it ends in a count.
 const COUNTED = /(^|[^\\])[*+?}]$/;
+const ENDED = /(^|[^\\])(\\\\)*\$$/; // by a $ that no \ makes a dollar
+
+// anchors is what a pattern says of its start and its end, "" if nothing.
+const anchors = (s) => [s.startsWith("^") && "starts with ^", ENDED.test(s) && "ends with $"].filter(Boolean).join(" and ");
+
+// unanchored is a pattern without its ^ and $, as it is to be written, then
+// the loose one: an end that had neither is open, unless the pattern ends in
+// a count, which may mean the whole.
 function unanchored(s) {
-  if (!s.startsWith("^")) return s;
+  const from = s.startsWith("^"), to = ENDED.test(s);
+  if (!from && !to) return [s, ""];
   s = s.replace(/^\^+/, "");
-  if (s === "$") return ".{0}";
-  if (s.endsWith("$") && !s.endsWith("\\$")) return s.slice(0, -1);
-  if (s.endsWith(".*") || s.endsWith(".+")) return s;
-  if (s.includes("|")) return `(?:${s}).*`;
-  return COUNTED.test(s) ? s : s + ".*";
+  if (to) s = s.slice(0, -1);
+  if (from && to) return [s || ".{0}", ""];
+  if (!s) return [".*", ""];
+  if (from ? /\.[*+]$/.test(s) : /^\.[*+]/.test(s)) return [s, ""];
+  const group = s.includes("|") ? `(?:${s})` : s;
+  const loose = from ? group + ".*" : ".*" + group;
+  return COUNTED.test(s) && group === s ? [s, loose] : [loose, ""];
 }
 
-// wholeHint is for a pattern that starts with ^: the pattern to write.
+// wholeHint is for a pattern that starts with ^ or ends with $: the pattern
+// to write.
 function wholeHint(s) {
-  if (SWALLOWS.test(s)) return "leave out the ^"; // it may have run on past its end
-  const w = unanchored(s);
-  const more = COUNTED.test(w) && !s.endsWith("$") && !/\.[*+]$/.test(w);
-  return `write /${w}/${more ? `, or /${w}.*/ where more may follow` : ""}`;
+  if (SWALLOWS.test(s)) { // it may have run on past its end
+    return "leave out " + [s.startsWith("^") && "the ^", ENDED.test(s) && "the $"].filter(Boolean).join(" and ");
+  }
+  const [pat, loose] = unanchored(s);
+  return `write /${pat}/${loose && `, or /${loose}/ where more may ${s[0] === "^" ? "follow" : "come before"}`}`;
 }
 
 // bracketed is a pattern that holds the ] of the list it is in, its closing
 // / being put after it or left out: the pattern alone, or null.
 function bracketed(t) {
   const m = t.k === "p" && /^([^\s[]*[^\s[\\])\](\s|$)/.exec(t.s);
-  return m ? unanchored(m[1]) : null;
+  return m ? unanchored(m[1])[0] : null;
 }
 
 // headHint is for a statement that starts with no name.
@@ -647,7 +658,7 @@ function patternHint(p, s) {
     why = "a value stands only in a rule; for a str that starts with it write ";
     s = `\\${s}.*`;
   } else s = s.replaceAll("\\/", "/").replaceAll("/", "\\/");
-  s = `str /${unanchored(s)}/`;
+  s = `str /${unanchored(s)[0]}/`;
   const over = p.t[p.i - 2];
   if (isTok(over, "[")) return why + whole(p, `${item(p)}:${s}`, (closing(p, p.i, "]") || p.i) + 1);
   return why + (isTok(over, ":") && p.i > 2 ? p.t[p.i - 3].s + ":" : "") + s;

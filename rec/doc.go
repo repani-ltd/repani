@@ -141,8 +141,9 @@ Rules follow a type, and every one must hold; the ? comes last:
 
 A length with two bounds says its word with each: bytes >= 2 bytes <= 80.
 
-A pattern matches the whole value, so none starts with ^: a str that
-starts with s3: and goes on is /s3:.+/.
+A pattern matches the whole value, so none starts with ^ or ends with $:
+a str that starts with s3: and goes on is /s3:.+/, one that ends with
+.csv is /.*\.csv/.
 
 A pattern keeps to what Go and JavaScript read alike: no lookaround,
 backreferences, flags, (? other than (?:, POSIX classes, \p, \b, \s or

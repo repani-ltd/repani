@@ -1098,8 +1098,8 @@ func (p *parser) pattern(s string) *regexp.Regexp {
 	if regexp.MustCompile(`\\[1-9]`).MatchString(s) {
 		p.fail(fmt.Sprintf("pattern /%s/ has a backreference", s), "")
 	}
-	if strings.HasPrefix(s, "^") {
-		p.note(p.peek().i, "the pattern /"+s+"/ starts with ^, and a pattern matches the whole value", wholeHint(s))
+	if a := anchors(s); a != "" {
+		p.note(p.peek().i, "the pattern /"+s+"/ "+a+", and a pattern matches the whole value", wholeHint(s))
 	}
 	// A character by its code point, \u{2028} as JavaScript reads it, is
 	// Go's \x{2028}; a pattern holds no \x{ of its own (above).

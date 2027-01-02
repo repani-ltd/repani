@@ -100,9 +100,9 @@ field at least, and a named type is not made of itself. (TestHints)
 
 A literal is a value of its term's base type, as ROW's text writes it, read by
 row.ParseValue. A pattern is anchored at both ends, and one that starts with ^
-is refused: it is written for a value that starts so, /^s3:/, and would match
-that start alone, where /s3:.*/ is meant (TestHints). "." matches any character,
-and a pattern keeps to what Go and JavaScript (with its u flag) read alike: no
+or ends with $ is refused: /^s3:/ is written for a value that starts so, and
+would match that start alone, where /s3:.*/ is meant; /\.csv$/ likewise, for
+/.*\.csv/ (TestHints). "." matches any character, and a pattern keeps to what Go and JavaScript (with its u flag) read alike: no
 lookaround, backreferences, flags or (? other than (?:, POSIX classes, \p, \b,
 or \s and \S, whose spaces differ; name the spaces, [^ \t\n\r]. A character is
 named by its code point as \u{2028}, which Go is given as its \x{2028}; \x{...}

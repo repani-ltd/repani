@@ -313,42 +313,74 @@ func (p *parser) swallowed() string {
 	return ""
 }
 
-var counted = regexp.MustCompile(`(^|[^\\])[*+?}]$`)
+var (
+	counted = regexp.MustCompile(`(^|[^\\])[*+?}]$`)
+	ended   = regexp.MustCompile(`(^|[^\\])(\\\\)*\$$`) // by a $ that no \ makes a dollar
+)
 
-// unanchored is a pattern without the ^ it starts with, as it is to be
-// written: one that said no end goes on to any, .*, unless it ends in a
-// count, which more says so.
-func unanchored(s string) (pat string, more bool) {
-	if !strings.HasPrefix(s, "^") {
-		return s, false
+// anchors is what a pattern says of its start and its end, "" if nothing.
+func anchors(s string) string {
+	switch from, to := strings.HasPrefix(s, "^"), ended.MatchString(s); {
+	case from && to:
+		return "starts with ^ and ends with $"
+	case from:
+		return "starts with ^"
+	case to:
+		return "ends with $"
 	}
-	s = strings.TrimLeft(s, "^")
-	end, ended := strings.CutSuffix(s, "$")
-	switch {
-	case s == "$":
-		return ".{0}", false
-	case ended && !strings.HasSuffix(end, `\`):
-		return end, false
-	case strings.HasSuffix(s, ".*") || strings.HasSuffix(s, ".+"):
-		return s, false
-	case strings.Contains(s, "|"):
-		return "(?:" + s + ").*", false
-	case counted.MatchString(s):
-		return s, true
-	}
-	return s + ".*", false
+	return ""
 }
 
-// wholeHint is for a pattern that starts with ^: the pattern to write.
+// unanchored is a pattern without its ^ and $, as it is to be written: an
+// end that had neither is open, .*, unless the pattern ends in a count, which
+// may mean the whole: loose is then the open one.
+func unanchored(s string) (pat, loose string) {
+	from, to := strings.HasPrefix(s, "^"), ended.MatchString(s)
+	if !from && !to {
+		return s, ""
+	}
+	if s = strings.TrimLeft(s, "^"); to {
+		s = s[:len(s)-1]
+	}
+	group := s
+	if strings.Contains(s, "|") {
+		group = "(?:" + s + ")"
+	}
+	switch {
+	case from && to && s == "":
+		return ".{0}", ""
+	case from && to:
+		return s, ""
+	case s == "":
+		return ".*", ""
+	case from && (strings.HasSuffix(s, ".*") || strings.HasSuffix(s, ".+")), to && (strings.HasPrefix(s, ".*") || strings.HasPrefix(s, ".+")):
+		return s, ""
+	case from:
+		loose = group + ".*"
+	default:
+		loose = ".*" + group
+	}
+	if counted.MatchString(s) && group == s {
+		return s, loose
+	}
+	return loose, ""
+}
+
+// wholeHint is for a pattern that starts with ^ or ends with $: the pattern
+// to write.
 func wholeHint(s string) string {
 	if swallows.MatchString(s) { // it may have run on past its end
-		return "leave out the ^"
+		return "leave out " + strings.NewReplacer("starts with", "the", "ends with", "the").Replace(anchors(s))
 	}
-	s, more := unanchored(s)
-	if more {
-		return "write /" + s + "/, or /" + s + ".*/ where more may follow"
+	pat, loose := unanchored(s)
+	if loose != "" {
+		more := "follow"
+		if s[0] != '^' {
+			more = "come before"
+		}
+		return "write /" + pat + "/, or /" + loose + "/ where more may " + more
 	}
-	return "write /" + s + "/"
+	return "write /" + pat + "/"
 }
 
 var inBracket = regexp.MustCompile(`^([^\s[]*[^\s[\\])\](\s|$)`)
