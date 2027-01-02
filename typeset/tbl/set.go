@@ -60,7 +60,7 @@ func set(b *raster.Board, role raster.Role, lr LaidRow) error {
 // being spaces on ground. A no-break space, which has done its work in
 // the layout, is a space.
 func segments(line []Placed, ground raster.Color, width int) []raster.Segment {
-	var out []raster.Segment
+	out := make([]raster.Segment, 0, 2*len(line)+1)
 	col := 0
 	to := func(end int) {
 		if end > col {

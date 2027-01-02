@@ -562,13 +562,17 @@ func (t *Table) Layout(measure int) (*Grid, []LaidRow, error) {
 // when they are wider than the box.
 func layBox(b RowBox, text string, grid *Grid, h wrap.Hyphenator) []string {
 	w, align := grid.width(b.Box), b.Align
+	fits := utf8.RuneCountInString(text) <= w
 	if align == 'N' {
 		align = 'R'
-		if b.Single() && utf8.RuneCountInString(text) <= w {
+		if b.Single() && fits {
 			return []string{grid.number(b.First, text)}
 		}
 	}
-	if b.Clip {
+	switch {
+	case fits:
+		return []string{pad(text, w, align)}
+	case b.Clip:
 		return []string{pad(format.Trunc(text, w), w, align)}
 	}
 	lines := wrap.Cell(text, w, h)
