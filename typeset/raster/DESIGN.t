@@ -331,9 +331,13 @@ The header states the board's width, language and time, so that a row need not
 be filled out to the width. Two records:
 
 .pre
-header  00  len  height  width  language(2)  as of(4)  valid for(2)
+header  00  len  height  width  language  as of(4)  valid for(2)
 row     number  role  (length style [tlen target] text)...  00
 .end
+
+The language is one byte, from a list that grows by appending, as raster will
+not serve every language there is (Pavlos). Proposed: 1 English, 2 Greek, 3
+Italian, which eleven of the samples are in, and others when a board needs them.
 
 They take the place of the row record, k, and the row count record. THE HEADER
 HAS NUMBER 0 and the rows 1 to 255, the top row 1, so the number of the last row
@@ -396,10 +400,11 @@ role the renderer's: one may still set a title bold that is not sent so.
 .term what it saves
 Measured on the 23 samples with an encoder and decoder that gave every one back
 the same: 22,959 bytes now, 15,297 with a 12-byte header, and 87 more with the
-blank rows sent, which is 33 per cent less. The rule rows alone are 5,080 of
-today's. Deflated it is 4 per cent less, so what it is for is that there is less
-to the format. Left out: a byte for a run of spaces, which would make it 47 per
-cent and the text no longer plain.
+blank rows sent, which is 33 per cent less. The header is 11 bytes since the
+language is one. The rule rows alone are 5,080 of today's. Deflated it is 4 per
+cent less, so what it is for is that there is less to the format. Left out: a
+byte for a run of spaces, which would make it 47 per cent and the text no longer
+plain.
 .term width (agreed)
 Any the byte holds, 0 to 255, one to a board, stated by the header. 0 has no
 meaning of its own: every row is clipped to nothing. 20 is for half a phone's
@@ -419,9 +424,40 @@ screen to itself. Thea shows several.
 .term a screen of one colour
 It loses the title bar and the alert band. Proposed: any ground but the board's
 own is drawn as inverse.
-.term text that runs right to left
-Arabic and Hebrew pass the text rule, and nothing says in which order their
-letters stand. Either they are left out or the order is stated.
+.term the characters (agreed)
+A list of 597, which every renderer draws and a producer keeps to. It grows by
+appending. In hexadecimal, a range with both its ends:
+
+.pre
+0020-007E 00A0-00AC 00AE-017F 0192 01FC-01FF 0218-021B 02C6-02C7
+02D8-02D9 02DB-02DD 0384-0386 0388-038A 038C 038E-03A1 03A3-03CE
+0401-040C 040E-044F 0451-045C 045E-045F 0490-0491 2013-2014 2018-201E
+2020-2022 2026 2030 2032-2033 2039-203A 203C 203E 20AC 2116 2122
+2190-2195 2206 2212 2215 2219-221A 221E 2229 2248 2260-2261 2264-2265
+2302 2500 2502 250C 2510 2514 2518 251C 2524 252C 2534 253C 2550-256C
+2580 2584 2588 258C 2590-2593 25A0 25B2 25BA 25BC 25C4 25CA-25CB 25CF
+.end
+
+It is what WGL4 and the two fonts below have in common, and the four Romanian
+letters Ș ș Ț ț, which WGL4 lacks. 59 of WGL4's are out, such as ☺ ♀ ♫ ⅛, which
+one of the fonts or both do not draw. Everything in the samples and on thea's
+recorded boards is in it. Small bars and a check mark were considered and left
+out (Pavlos).
+
+The list takes the place of the rules on wide, combining and invisible code
+points, and of the Unicode tables behind them. A reader draws □ for anything
+else, its shape its own, as □ is not in the list. Arabic and Hebrew are out, and
+with them the order of letters that run from right to left. Open: U+00A0, a
+space by another number, which gives one screen two encodings.
+.term the fonts (agreed)
+Defaults, as raster names none. Both are under the SIL Open Font License.
+JETBRAINS MONO, regular and bold, for phones and the web: some 52 KB for the two
+cut to the list. Beside JuliaMono, Source Code Pro and Cousine it is as wide, so
+none sets more on a phone, and it draws the clearest ● ○. TERMINUS, for small
+devices: 8 by 16 pixels, 9,552 bytes a weight for the list, and 16 by 32 for a
+wall. Pica stays on JuliaMono. Since real Greek takes under 10 KB, the tier that
+folded Greek to Latin letters, decided 2026-12-27, is dropped. Its table is
+`greeklish` in `~/repos/_attic/board-2`.
 .term a screen with buttons
 Links would be reached from left to right, then down.
 
@@ -435,18 +471,6 @@ found that would need one.
 A JavaScript renderer (canvas and layer) and a Go one (PDF, PNG), held together
 by a fixture as lz4s's two are. Both draw a row's segments. Until they come a
 row can be looked at on a terminal (Row.ANSI).
-
-.term glyphs
-Which code points every renderer draws. Proposed, not ratified: WGL4, in a
-registry beside RASTER.t that only grows by appending. Decided 2026-12-27: start
-with a simpler tier, whose renderer folds Greek to Latin letters, one for one so
-that the column grid holds. Its table is `greeklish` in `~/repos/_attic/board-2`
-and its reasons are in the DESIGN.t there. It is a renderer's fallback, never
-the format's: a raster carries Greek.
-
-.term a page's language
-No page says what language it is in; a screen reader would ask. Where it would
-be said, the page or its container, is open.
 
 .term PUBLISH for raster pages
 PUBLISH (repani-lab/publish) names raster pages, carries a geometry line and
