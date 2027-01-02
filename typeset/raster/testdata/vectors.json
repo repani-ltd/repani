@@ -1,0 +1,801 @@
+{"write": [
+  {"name": "the example",
+   "board": {"width": 24, "language": 1, "as_of": 1798891200, "valid_for": 60, "rows": [
+     {"role": 1, "segments": [{"text": "Departures", "fg": 7, "ground": 4}]},
+     {"role": 5, "segments": []},
+     {"role": 0, "segments": [{"text": "22:50 "}, {"text": "Athens", "target": "903"}, {"text": "  Late", "fg": 3, "bold": true}]}
+   ]},
+   "hex": "0009031801c0e6386b3c0001010a2744657061727475726573000205000300060032323a353020068003393033417468656e73064320204c61746500"},
+  {"name": "no rows",
+   "note": "height 0: the header alone, which blanks the screen",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": []},
+   "hex": "0009001400000000000000"},
+  {"name": "largest header fields",
+   "board": {"width": 255, "language": 3, "as_of": 4294967295, "valid_for": 65535, "rows": []},
+   "hex": "000900ff03ffffffffffff"},
+  {"name": "blank rows are sent",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": []},
+     {"role": 0, "segments": [{"text": "a"}]},
+     {"role": 0, "segments": []}
+   ]},
+   "hex": "0009031400000000000000010000020001006100030000"},
+  {"name": "every role",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "a"}]},
+     {"role": 1, "segments": [{"text": "a"}]},
+     {"role": 2, "segments": [{"text": "a"}]},
+     {"role": 3, "segments": [{"text": "a"}]},
+     {"role": 4, "segments": [{"text": "a"}]},
+     {"role": 5, "segments": []}
+   ]},
+   "hex": "0009061400000000000000010001006100020101006100030201006100040301006100050401006100060500"},
+  {"name": "255 rows",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [{"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}]},
+   "hex": "0009ff14000000000000000100000200000300000400000500000600000700000800000900000a00000b00000c00000d00000e00000f00001000001100001200001300001400001500001600001700001800001900001a00001b00001c00001d00001e00001f00002000002100002200002300002400002500002600002700002800002900002a00002b00002c00002d00002e00002f00003000003100003200003300003400003500003600003700003800003900003a00003b00003c00003d00003e00003f00004000004100004200004300004400004500004600004700004800004900004a00004b00004c00004d00004e00004f00005000005100005200005300005400005500005600005700005800005900005a00005b00005c00005d00005e00005f00006000006100006200006300006400006500006600006700006800006900006a00006b00006c00006d00006e00006f00007000007100007200007300007400007500007600007700007800007900007a00007b00007c00007d00007e00007f00008000008100008200008300008400008500008600008700008800008900008a00008b00008c00008d00008e00008f00009000009100009200009300009400009500009600009700009800009900009a00009b00009c00009d00009e00009f0000a00000a10000a20000a30000a40000a50000a60000a70000a80000a90000aa0000ab0000ac0000ad0000ae0000af0000b00000b10000b20000b30000b40000b50000b60000b70000b80000b90000ba0000bb0000bc0000bd0000be0000bf0000c00000c10000c20000c30000c40000c50000c60000c70000c80000c90000ca0000cb0000cc0000cd0000ce0000cf0000d00000d10000d20000d30000d40000d50000d60000d70000d80000d90000da0000db0000dc0000dd0000de0000df0000e00000e10000e20000e30000e40000e50000e60000e70000e80000e90000ea0000eb0000ec0000ed0000ee0000ef0000f00000f10000f20000f30000f40000f50000f60000f70000f80000f90000fa0000fb0000fc0000fd0000fe0000ff0000"},
+  {"name": "256 rows",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [{"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}, {"role": 0, "segments": []}]},
+   "error": true},
+  {"name": "a row as long as the width",
+   "board": {"width": 5, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "abcde"}]}
+   ]},
+   "hex": "000901050000000000000001000500616263646500"},
+  {"name": "a row longer than the width",
+   "board": {"width": 5, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "abcdef"}]}
+   ]},
+   "error": true},
+  {"name": "trailing spaces past the width",
+   "note": "they are trimmed first, so the row fits",
+   "board": {"width": 5, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "abcde   "}]}
+   ]},
+   "hex": "000901050000000000000001000500616263646500"},
+  {"name": "a coloured space past the width",
+   "board": {"width": 5, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "abcde"}, {"text": " ", "ground": 4}]}
+   ]},
+   "error": true},
+  {"name": "width 0",
+   "board": {"width": 0, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": []}
+   ]},
+   "hex": "0009010000000000000000010000"},
+  {"name": "a segment of 255",
+   "board": {"width": 255, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+   ]},
+   "hex": "000901ff000000000000000100ff0061616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616100"},
+  {"name": "bytes for each length of UTF-8",
+   "note": "length counts code points, not bytes",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "aé€"}]}
+   ]},
+   "hex": "00090114000000000000000100030061c3a9e282ac00"},
+  {"name": "Greek and Cyrillic",
+   "board": {"width": 20, "language": 2, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "Λεμεσός, Москва"}]}
+   ]},
+   "hex": "000901140200000000000001000f00ce9bceb5cebcceb5cf83cf8ccf822c20d09cd0bed181d0bad0b2d0b000"},
+  {"name": "first and last of the list",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": " ~¡Ё●"}]}
+   ]},
+   "hex": "000901140000000000000001000500207ec2a1d081e2978f00"},
+  {"name": "every style bit",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "a", "fg": 7, "ground": 7, "bold": true, "target": "x"}]}
+   ]},
+   "hex": "0009011400000000000000010001ff01786100"},
+  {"name": "all colours",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "a", "ground": 7}, {"text": "a", "fg": 1, "ground": 6}, {"text": "a", "fg": 2, "ground": 5}, {"text": "a", "fg": 3, "ground": 4}, {"text": "a", "fg": 4, "ground": 3}, {"text": "a", "fg": 5, "ground": 2}, {"text": "a", "fg": 6, "ground": 1}, {"text": "a", "fg": 7}]}
+   ]},
+   "hex": "00090114000000000000000100013861013161012a61012361011c61011561010e6101076100"},
+  {"name": "segments alike are joined",
+   "note": "rule 2",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "fg": 1}, {"text": "cd", "fg": 1}]}
+   ]},
+   "hex": "0009011400000000000000010004016162636400"},
+  {"name": "an empty segment is dropped",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "fg": 1}, {"text": ""}, {"text": "cd", "fg": 1}]}
+   ]},
+   "hex": "0009011400000000000000010004016162636400"},
+  {"name": "bold alone divides",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab"}, {"text": "cd", "bold": true}]}
+   ]},
+   "hex": "00090114000000000000000100020061620240636400"},
+  {"name": "spaces have no foreground",
+   "note": "the spaces take no colour, so all is one segment",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "fg": 1}, {"text": "  ", "fg": 2}, {"text": "cd", "fg": 1}]}
+   ]},
+   "hex": "00090114000000000000000100060161622020636400"},
+  {"name": "spaces belong to the glyphs before them",
+   "note": "rule 2: the second starts with a glyph",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "fg": 1}, {"text": "  cd", "fg": 2}]}
+   ]},
+   "hex": "000901140000000000000001000401616220200202636400"},
+  {"name": "leading spaces belong to the first glyph",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "  ", "fg": 3}, {"text": "ab", "fg": 1}]}
+   ]},
+   "hex": "0009011400000000000000010004012020616200"},
+  {"name": "a bold space is not bold",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab"}, {"text": " ", "bold": true}, {"text": "cd"}]}
+   ]},
+   "hex": "000901140000000000000001000500616220636400"},
+  {"name": "a coloured gap between grounds",
+   "note": "rule 1: foreground 0 and not bold",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "ground": 1}, {"text": "  ", "fg": 5, "ground": 2, "bold": true}, {"text": "cd", "ground": 1}]}
+   ]},
+   "hex": "0009011400000000000000010002086162021020200208636400"},
+  {"name": "spaces across two grounds",
+   "note": "a space stays on its own ground",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "ground": 1}, {"text": " ", "ground": 1}, {"text": " ", "ground": 2}, {"text": "cd", "ground": 2}]}
+   ]},
+   "hex": "000901140000000000000001000308616220031020636400"},
+  {"name": "trailing spaces are trimmed",
+   "note": "rule 4",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab   "}]}
+   ]},
+   "hex": "000901140000000000000001000200616200"},
+  {"name": "a row of spaces",
+   "note": "a blank row",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "     "}]}
+   ]},
+   "hex": "0009011400000000000000010000"},
+  {"name": "trailing spaces on the same ground",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab ", "fg": 7, "ground": 4}, {"text": "   ", "ground": 4}]}
+   ]},
+   "hex": "000901140000000000000001000227616200"},
+  {"name": "an empty bar",
+   "note": "one space on its ground: a reader fills the rest",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "                    ", "ground": 4}]}
+   ]},
+   "hex": "0009011400000000000000010001202000"},
+  {"name": "a bar that ends",
+   "note": "one space returns the rest to ground 0",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "fg": 7, "ground": 4}, {"text": "   "}]}
+   ]},
+   "hex": "000901140000000000000001000227616201002000"},
+  {"name": "a link keeps its trailing spaces",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab  ", "target": "x"}]}
+   ]},
+   "hex": "00090114000000000000000100048001786162202000"},
+  {"name": "spaces after a link",
+   "note": "dropped: the rest of a row has no link",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "target": "x"}, {"text": "   "}]}
+   ]},
+   "hex": "0009011400000000000000010002800178616200"},
+  {"name": "a space before a link",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab "}, {"text": "cd", "target": "x"}]}
+   ]},
+   "hex": "00090114000000000000000100030061622002800178636400"},
+  {"name": "spaces after a link, then text",
+   "note": "rule 2 is not for links: the spaces start the second segment",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "target": "x"}, {"text": "  cd", "fg": 2}]}
+   ]},
+   "hex": "0009011400000000000000010002800178616204022020636400"},
+  {"name": "a space between two links",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "a", "target": "x"}, {"text": " ", "fg": 3}, {"text": "b", "target": "y"}]}
+   ]},
+   "hex": "000901140000000000000001000180017861010020018001796200"},
+  {"name": "a link of spaces",
+   "note": "rule 1",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "  ", "fg": 3, "bold": true, "target": "x"}]}
+   ]},
+   "hex": "0009011400000000000000010002800178202000"},
+  {"name": "links that meet on one target",
+   "note": "rule 3: one link",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "fg": 1, "target": "x"}, {"text": "cd", "fg": 1, "target": "x"}]}
+   ]},
+   "hex": "00090114000000000000000100048101786162636400"},
+  {"name": "links that meet on two targets",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "target": "x"}, {"text": "cd", "target": "y"}]}
+   ]},
+   "hex": "0009011400000000000000010002800178616202800179636400"},
+  {"name": "a space in a link of one target",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "fg": 1, "target": "x"}, {"text": " ", "target": "x"}, {"text": "cd", "fg": 1, "target": "x"}]}
+   ]},
+   "hex": "0009011400000000000000010005810178616220636400"},
+  {"name": "one target in two foregrounds",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "fg": 1, "target": "x"}, {"text": "cd", "fg": 2, "target": "x"}]}
+   ]},
+   "error": true},
+  {"name": "one target in two grounds",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "ground": 1, "target": "x"}, {"text": "cd", "ground": 2, "target": "x"}]}
+   ]},
+   "error": true},
+  {"name": "one target, part bold",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "target": "x"}, {"text": "cd", "bold": true, "target": "x"}]}
+   ]},
+   "error": true},
+  {"name": "one target twice, apart",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "fg": 1, "target": "x"}, {"text": " "}, {"text": "cd", "fg": 2, "target": "x"}]}
+   ]},
+   "hex": "0009011400000000000000010002810178616201002002820178636400"},
+  {"name": "a target of 255",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "a", "target": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+   ]},
+   "hex": "000901140000000000000001000180ff7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878786100"},
+  {"name": "a target of 256",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "a", "target": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+   ]},
+   "error": true},
+  {"name": "a target with a space",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "a", "target": "x y"}]}
+   ]},
+   "error": true},
+  {"name": "a target not in ASCII",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "a", "target": "é"}]}
+   ]},
+   "error": true},
+  {"name": "the ends of a target",
+   "note": "21 and 7E",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "a", "target": "!~"}]}
+   ]},
+   "hex": "00090114000000000000000100018002217e6100"},
+  {"name": "a no-break space",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "a b"}]}
+   ]},
+   "error": true},
+  {"name": "a control character",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "a\tb"}]}
+   ]},
+   "error": true},
+  {"name": "a combining accent",
+   "note": "not in the list, where é is",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "é"}]}
+   ]},
+   "error": true},
+  {"name": "an emoji",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "😀"}]}
+   ]},
+   "error": true},
+  {"name": "the small square",
+   "note": "shown by readers, not in the list",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "□"}]}
+   ]},
+   "error": true},
+  {"name": "a rule with a segment",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 5, "segments": [{"text": "─"}]}
+   ]},
+   "error": true},
+  {"name": "a role not in the table",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 6, "segments": [{"text": "a"}]}
+   ]},
+   "error": true},
+  {"name": "a rule with spaces",
+   "note": "in the one form it has no segments",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 5, "segments": [{"text": "   "}]}
+   ]},
+   "hex": "0009011400000000000000010500"},
+  {"name": "a rule with a coloured space",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 5, "segments": [{"text": " ", "ground": 4}]}
+   ]},
+   "error": true},
+  {"name": "a link of two glyph colours through a space",
+   "note": "a space has no style of its own",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "fg": 1, "target": "x"}, {"text": "  ", "fg": 2, "target": "x"}, {"text": "cd", "fg": 1, "target": "x"}]}
+   ]},
+   "hex": "000901140000000000000001000681017861622020636400"},
+  {"name": "a link with a space on another ground",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "ab", "target": "x"}, {"text": " ", "ground": 4, "target": "x"}]}
+   ]},
+   "error": true},
+  {"name": "a full link, then a coloured space",
+   "board": {"width": 5, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "abcde", "target": "x"}, {"text": "  ", "ground": 4}]}
+   ]},
+   "error": true},
+  {"name": "a width of 256",
+   "board": {"width": 256, "language": 0, "as_of": 0, "valid_for": 0, "rows": []},
+   "error": true},
+  {"name": "an as_of of 2^32",
+   "board": {"width": 20, "language": 0, "as_of": 4294967296, "valid_for": 0, "rows": []},
+   "error": true},
+  {"name": "a valid_for of 65536",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 65536, "rows": []},
+   "error": true},
+  {"name": "a colour of 8",
+   "board": {"width": 20, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "segments": [{"text": "a", "fg": 8}]}
+   ]},
+   "error": true}
+],
+"read": [
+  {"name": "the example",
+   "inputs": ["0009031801c0e6386b3c0001010a2744657061727475726573000205000300060032323a353020068003393033417468656e73064320204c61746500"],
+   "shown": {"height": 3, "width": 24, "language": 1, "as_of": 1798891200, "valid_for": 60, "rows": [
+     {"role": 1, "text": "Departures              ", "fg": "777777777700000000000000", "ground": "444444444444444444444444", "bold": "........................", "links": []},
+     {"role": 5},
+     {"role": 0, "text": "22:50 Athens  Late      ", "fg": "000000000000333333000000", "ground": "000000000000000000000000", "bold": "............bbbbbb......", "links": [[6, 12, "903"]]}
+   ]}},
+  {"name": "no input",
+   "note": "null: no board",
+   "inputs": [],
+   "shown": null},
+  {"name": "an empty input",
+   "note": "valid, and does nothing",
+   "inputs": [""],
+   "shown": null},
+  {"name": "a row before any header",
+   "note": "skipped, not kept for later",
+   "inputs": ["010001006100", "0009010200000000000000"],
+   "shown": {"height": 1, "width": 2, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "  ", "fg": "00", "ground": "00", "bold": "..", "links": []}
+   ]}},
+  {"name": "a row before the header in one input",
+   "inputs": ["0100010061000009010200000000000000010001006200"],
+   "shown": {"height": 1, "width": 2, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "b ", "fg": "00", "ground": "00", "bold": "..", "links": []}
+   ]}},
+  {"name": "a header alone",
+   "note": "its rows are blank",
+   "inputs": ["0009020300000000000000"],
+   "shown": {"height": 2, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "   ", "fg": "000", "ground": "000", "bold": "...", "links": []},
+     {"role": 0, "text": "   ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "height 0 blanks",
+   "inputs": ["0009030400000000000000010003006f6e65000200030074776f000300030073697800", "0009000400000000000000"],
+   "shown": {"height": 0, "width": 4, "language": 0, "as_of": 0, "valid_for": 0, "rows": []}},
+  {"name": "a row replaces a row",
+   "inputs": ["0009030400000000000000010003006f6e65000200030074776f000300030073697800", "020201013200"],
+   "shown": {"height": 3, "width": 4, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "one ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 2, "text": "2   ", "fg": "1000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "six ", "fg": "0000", "ground": "0000", "bold": "....", "links": []}
+   ]}},
+  {"name": "a blank row replaces a row",
+   "inputs": ["0009030400000000000000010003006f6e65000200030074776f000300030073697800", "020000"],
+   "shown": {"height": 3, "width": 4, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "one ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "    ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "six ", "fg": "0000", "ground": "0000", "bold": "....", "links": []}
+   ]}},
+  {"name": "a row twice in one input",
+   "note": "the later stays",
+   "inputs": ["0009010200000000000000010001006100010001006200"],
+   "shown": {"height": 1, "width": 2, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "b ", "fg": "00", "ground": "00", "bold": "..", "links": []}
+   ]}},
+  {"name": "rows out of order",
+   "inputs": ["0009020200000000000000020001006200010001006100"],
+   "shown": {"height": 2, "width": 2, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a ", "fg": "00", "ground": "00", "bold": "..", "links": []},
+     {"role": 0, "text": "b ", "fg": "00", "ground": "00", "bold": "..", "links": []}
+   ]}},
+  {"name": "a row past the height",
+   "note": "skipped: it raises nothing and is not kept",
+   "inputs": ["0009010200000000000000020001006100", "0009020200000000000000"],
+   "shown": {"height": 2, "width": 2, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "  ", "fg": "00", "ground": "00", "bold": "..", "links": []},
+     {"role": 0, "text": "  ", "fg": "00", "ground": "00", "bold": "..", "links": []}
+   ]}},
+  {"name": "row 255",
+   "inputs": ["0009ff0100000000000000ff0001006100"],
+   "shown": {"height": 255, "width": 1, "language": 0, "as_of": 0, "valid_for": 0, "rows": [{"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}, {"role": 0, "text": "a", "fg": "0", "ground": "0", "bold": ".", "links": []}]}},
+  {"name": "a lower height",
+   "inputs": ["0009030400000000000000010003006f6e65000200030074776f000300030073697800", "0009010400000000000000"],
+   "shown": {"height": 1, "width": 4, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "one ", "fg": "0000", "ground": "0000", "bold": "....", "links": []}
+   ]}},
+  {"name": "a greater height",
+   "inputs": ["0009030400000000000000010003006f6e65000200030074776f000300030073697800", "0009040400000000000000"],
+   "shown": {"height": 4, "width": 4, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "one ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "two ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "six ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "    ", "fg": "0000", "ground": "0000", "bold": "....", "links": []}
+   ]}},
+  {"name": "lower, then greater",
+   "note": "a removed row comes back blank",
+   "inputs": ["0009030400000000000000010003006f6e65000200030074776f000300030073697800", "0009010400000000000000", "0009030400000000000000"],
+   "shown": {"height": 3, "width": 4, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "one ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "    ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "    ", "fg": "0000", "ground": "0000", "bold": "....", "links": []}
+   ]}},
+  {"name": "lower, then greater, in one input",
+   "note": "records apply one at a time",
+   "inputs": ["0009030400000000000000010003006f6e65000200030074776f000300030073697800", "00090104000000000000000009030400000000000000"],
+   "shown": {"height": 3, "width": 4, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "one ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "    ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "    ", "fg": "0000", "ground": "0000", "bold": "....", "links": []}
+   ]}},
+  {"name": "the same height",
+   "note": "the rows stay",
+   "inputs": ["0009030400000000000000010003006f6e65000200030074776f000300030073697800", "0009030402640000000500"],
+   "shown": {"height": 3, "width": 4, "language": 2, "as_of": 100, "valid_for": 5, "rows": [
+     {"role": 0, "text": "one ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "two ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "six ", "fg": "0000", "ground": "0000", "bold": "....", "links": []}
+   ]}},
+  {"name": "a narrower width",
+   "note": "clipped, with no mark",
+   "inputs": ["0009030400000000000000010003006f6e65000200030074776f000300030073697800", "0009030200000000000000"],
+   "shown": {"height": 3, "width": 2, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "on", "fg": "00", "ground": "00", "bold": "..", "links": []},
+     {"role": 0, "text": "tw", "fg": "00", "ground": "00", "bold": "..", "links": []},
+     {"role": 0, "text": "si", "fg": "00", "ground": "00", "bold": "..", "links": []}
+   ]}},
+  {"name": "narrower, then wider",
+   "note": "a clipped row was kept whole",
+   "inputs": ["0009030400000000000000010003006f6e65000200030074776f000300030073697800", "0009030200000000000000", "0009030500000000000000"],
+   "shown": {"height": 3, "width": 5, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "one  ", "fg": "00000", "ground": "00000", "bold": ".....", "links": []},
+     {"role": 0, "text": "two  ", "fg": "00000", "ground": "00000", "bold": ".....", "links": []},
+     {"role": 0, "text": "six  ", "fg": "00000", "ground": "00000", "bold": ".....", "links": []}
+   ]}},
+  {"name": "width 0",
+   "note": "every row is clipped to nothing",
+   "inputs": ["0009030400000000000000010003006f6e65000200030074776f000300030073697800", "0009030000000000000000"],
+   "shown": {"height": 3, "width": 0, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "", "fg": "", "ground": "", "bold": "", "links": []},
+     {"role": 0, "text": "", "fg": "", "ground": "", "bold": "", "links": []},
+     {"role": 0, "text": "", "fg": "", "ground": "", "bold": "", "links": []}
+   ]}},
+  {"name": "a link clipped",
+   "note": "it keeps its target",
+   "inputs": ["00090109000000000000000100040061626320048001786c696e6b00", "0009010600000000000000"],
+   "shown": {"height": 1, "width": 6, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "abc li", "fg": "000000", "ground": "000000", "bold": "......", "links": [[4, 6, "x"]]}
+   ]}},
+  {"name": "a link clipped away",
+   "inputs": ["00090109000000000000000100040061626320048001786c696e6b00", "0009010400000000000000"],
+   "shown": {"height": 1, "width": 4, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "abc ", "fg": "0000", "ground": "0000", "bold": "....", "links": []}
+   ]}},
+  {"name": "a wide character at the edge",
+   "note": "the width counts columns, not bytes",
+   "inputs": ["00090102000000000000000100030061c3a9e282ac00"],
+   "shown": {"height": 1, "width": 2, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "aé", "fg": "00", "ground": "00", "bold": "..", "links": []}
+   ]}},
+  {"name": "the rest of a row",
+   "note": "on the last ground, in foreground 0",
+   "inputs": ["000901060000000000000001010227616200"],
+   "shown": {"height": 1, "width": 6, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 1, "text": "ab    ", "fg": "770000", "ground": "444444", "bold": "......", "links": []}
+   ]}},
+  {"name": "the rest after bold",
+   "note": "not bold",
+   "inputs": ["000901040000000000000001000241616200"],
+   "shown": {"height": 1, "width": 4, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "ab  ", "fg": "1100", "ground": "0000", "bold": "bb..", "links": []}
+   ]}},
+  {"name": "the rest after a link",
+   "note": "on its ground, with no link",
+   "inputs": ["0009010500000000000000010002d30178616200"],
+   "shown": {"height": 1, "width": 5, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "ab   ", "fg": "33000", "ground": "22222", "bold": "bb...", "links": [[0, 2, "x"]]}
+   ]}},
+  {"name": "an empty bar",
+   "inputs": ["0009010400000000000000010001202000"],
+   "shown": {"height": 1, "width": 4, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "    ", "fg": "0000", "ground": "4444", "bold": "....", "links": []}
+   ]}},
+  {"name": "every style bit",
+   "inputs": ["0009010100000000000000010001ff01786100"],
+   "shown": {"height": 1, "width": 1, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a", "fg": "7", "ground": "7", "bold": "b", "links": [[0, 1, "x"]]}
+   ]}},
+  {"name": "a row in another form",
+   "note": "a reader does not check the form",
+   "inputs": ["000901080000000000000001000101610101620142200200202000"],
+   "shown": {"height": 1, "width": 8, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "ab      ", "fg": "11200000", "ground": "00000000", "bold": "..b.....", "links": []}
+   ]}},
+  {"name": "links that meet on one target",
+   "note": "two links, as they were sent",
+   "inputs": ["0009010400000000000000010002800178616202800178636400"],
+   "shown": {"height": 1, "width": 4, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "abcd", "fg": "0000", "ground": "0000", "bold": "....", "links": [[0, 2, "x"], [2, 4, "x"]]}
+   ]}},
+  {"name": "every role",
+   "note": "6 is not in the table and is read as 0",
+   "inputs": ["0009070200000000000000010001006100020101006100030201006100040301006100050401006100060500070601006100"],
+   "shown": {"height": 7, "width": 2, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a ", "fg": "00", "ground": "00", "bold": "..", "links": []},
+     {"role": 1, "text": "a ", "fg": "00", "ground": "00", "bold": "..", "links": []},
+     {"role": 2, "text": "a ", "fg": "00", "ground": "00", "bold": "..", "links": []},
+     {"role": 3, "text": "a ", "fg": "00", "ground": "00", "bold": "..", "links": []},
+     {"role": 4, "text": "a ", "fg": "00", "ground": "00", "bold": "..", "links": []},
+     {"role": 5},
+     {"role": 0, "text": "a ", "fg": "00", "ground": "00", "bold": "..", "links": []}
+   ]}},
+  {"name": "role 255",
+   "inputs": ["000901020000000000000001ff01006100"],
+   "shown": {"height": 1, "width": 2, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a ", "fg": "00", "ground": "00", "bold": "..", "links": []}
+   ]}},
+  {"name": "a rule with segments",
+   "note": "skipped, and the row after it is found",
+   "inputs": ["0009020300000000000000010503d1017861626300020001006100"],
+   "shown": {"height": 2, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 5},
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a language not in the list",
+   "inputs": ["00090101c8000000000000"],
+   "shown": {"height": 1, "width": 1, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": " ", "fg": "0", "ground": "0", "bold": ".", "links": []}
+   ]}},
+  {"name": "largest header fields",
+   "inputs": ["000900ff03ffffffffffff"],
+   "shown": {"height": 0, "width": 255, "language": 3, "as_of": 4294967295, "valid_for": 65535, "rows": []}},
+  {"name": "a longer header",
+   "note": "the bytes past the ninth are skipped",
+   "inputs": ["000c010200000000000000010203010001006100"],
+   "shown": {"height": 1, "width": 2, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a ", "fg": "00", "ground": "00", "bold": "..", "links": []}
+   ]}},
+  {"name": "the longest header",
+   "inputs": ["00ff010200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010001006100"],
+   "shown": {"height": 1, "width": 2, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a ", "fg": "00", "ground": "00", "bold": "..", "links": []}
+   ]}},
+  {"name": "characters not in the list",
+   "note": "each □ in one column, control characters and U+0000 too",
+   "inputs": ["00090109000000000000000100090061c2a00900cc81e69db1f09f9880e296a16200"],
+   "shown": {"height": 1, "width": 9, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a□□□□□□□b", "fg": "000000000", "ground": "000000000", "bold": ".........", "links": []}
+   ]}},
+  {"name": "a row of 255",
+   "inputs": ["00090103000000000000000100c800616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616137016262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626200"],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "aaa", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "the ends of a target",
+   "note": "21 and 7E",
+   "inputs": ["00090101000000000000000100018002217e6100"],
+   "shown": {"height": 1, "width": 1, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a", "fg": "0", "ground": "0", "bold": ".", "links": [[0, 1, "!~"]]}
+   ]}},
+  {"name": "the last code point",
+   "inputs": ["000901010000000000000001000100f48fbfbf00"],
+   "shown": {"height": 1, "width": 1, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "□", "fg": "0", "ground": "0", "bold": ".", "links": []}
+   ]}},
+  {"name": "malformed as a first input",
+   "note": "still no board",
+   "inputs": ["00090101000000000000"],
+   "refused": [0],
+   "shown": null},
+  {"name": "malformed at the end",
+   "note": "the good row before it is not applied",
+   "inputs": ["0009030400000000000000010003006f6e65000200030074776f000300030073697800", "010003006e65770002"],
+   "refused": [1],
+   "shown": {"height": 3, "width": 4, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "one ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "two ", "fg": "0000", "ground": "0000", "bold": "....", "links": []},
+     {"role": 0, "text": "six ", "fg": "0000", "ground": "0000", "bold": "....", "links": []}
+   ]}},
+  {"name": "good after malformed",
+   "note": "the next input starts afresh",
+   "inputs": ["0009010300000000000000010001006100", "01", "010001006200"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "b  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "only a 00",
+   "inputs": ["0009010300000000000000010001006100", "00"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a header cut short",
+   "inputs": ["0009010300000000000000010001006100", "00090101000000000000"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a header of 8",
+   "inputs": ["0009010300000000000000010001006100", "00080101000000000000"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a header of 0",
+   "inputs": ["0009010300000000000000010001006100", "0000"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a longer header cut short",
+   "inputs": ["0009010300000000000000010001006100", "000b01010000000000000001"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a row without its role",
+   "inputs": ["0009010300000000000000010001006100", "01"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a row without its end",
+   "inputs": ["0009010300000000000000010001006100", "0100"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a row without its end, after text",
+   "inputs": ["0009010300000000000000010001006100", "0100010061"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a segment without its style",
+   "inputs": ["0009010300000000000000010001006100", "010001"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a segment without its text",
+   "inputs": ["0009010300000000000000010001006100", "01000100"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "text shorter than its length",
+   "inputs": ["0009010300000000000000010001006100", "010003006162"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a link without its tlen",
+   "inputs": ["0009010300000000000000010001006100", "01000180"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a target of 0",
+   "inputs": ["0009010300000000000000010001006100", "01000180006100"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a target cut short",
+   "inputs": ["0009010300000000000000010001006100", "01000180036162"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a target with a space",
+   "inputs": ["0009010300000000000000010001006100", "01000180037820796100"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a target with 7F",
+   "inputs": ["0009010300000000000000010001006100", "01000180017f6100"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a target with a byte over 7F",
+   "inputs": ["0009010300000000000000010001006100", "0100018002c3a96100"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a row of 256",
+   "inputs": ["0009010300000000000000010001006100", "0100ff0061616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616101016200"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a rule of 256",
+   "inputs": ["0009010300000000000000010001006100", "0105ff0061616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616101016200"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a row past the height, malformed",
+   "note": "skipped rows are checked too",
+   "inputs": ["0009010300000000000000010001006100", "07000180006100"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a stray continuation byte",
+   "inputs": ["0009010300000000000000010001006100", "010001008000"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a missing continuation byte",
+   "inputs": ["0009010300000000000000010001006100", "01000100c36100"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "an overlong form of 2",
+   "inputs": ["0009010300000000000000010001006100", "01000100c08000"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "an overlong form of 3",
+   "inputs": ["0009010300000000000000010001006100", "01000100e0808000"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "an overlong form of 4",
+   "inputs": ["0009010300000000000000010001006100", "01000100f080808000"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a surrogate",
+   "inputs": ["0009010300000000000000010001006100", "01000100eda08000"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "above 10FFFF",
+   "inputs": ["0009010300000000000000010001006100", "01000100f490808000"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "the byte FF",
+   "inputs": ["0009010300000000000000010001006100", "01000100ff00"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}},
+  {"name": "a code point cut short",
+   "inputs": ["0009010300000000000000010001006100", "01000100e282"],
+   "refused": [1],
+   "shown": {"height": 1, "width": 3, "language": 0, "as_of": 0, "valid_for": 0, "rows": [
+     {"role": 0, "text": "a  ", "fg": "000", "ground": "000", "bold": "...", "links": []}
+   ]}}
+]}

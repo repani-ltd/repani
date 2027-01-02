@@ -265,10 +265,28 @@ up, but for the numbers of public services.
 
 # To settle before the format is frozen
 
-Notes from 2027-01-02, when thea became raster's first real user. Nothing here
-is built, and RASTER.t stands as it is until it is. What is marked AGREED Pavlos
-has asked for or said yes to; the rest is Claude's proposal. The names are the
-new ones, and the rest of this document still has the old.
+Notes from 2027-01-02, when thea became raster's first real user. RASTER.t
+states the new format since the same day, with its tests in
+`testdata/vectors.json`. THE GO CODE HERE AND THE SAMPLES STILL HAVE THE OLD
+ONE, whose text is in git before that. What is marked AGREED Pavlos has asked
+for or said yes to; the rest is Claude's proposal. The names are the new ones,
+and the rest of this document still has the old.
+
+.term what RASTER.t settles that was not discussed (Claude's, for Pavlos to confirm)
+Numbers are little-endian, as in ROW and krypta. A malformed input is refused
+whole, as a row has no length by which to find the next. A reader does not check
+the one form a writer sends: a small device then needs no code for it, where the
+old decoder refused any other. A row past the height is skipped. A row is at
+most 255 columns in any case, which bounds what a reader holds. A target is any
+ASCII from 21 to 7E, where it was checked against RFC 3986, since raster does
+not interpret it. Every box line and block joins its neighbours, where seventeen
+were named, as the list now has the double lines.
+.term what a colour says
+Advice to who makes a board, and not the format's. RED is stop: closed,
+cancelled, danger. YELLOW is take care: late, changed, a warning. GREEN is fine:
+open, on time, now. CYAN is a label. A thing with a colour of its own, a flag or
+a bin, may be in it. The words always say what the colour does, for a screen or
+an eye without it.
 
 .term the names (agreed)
 One word for each thing, and no word for two:
@@ -425,11 +443,11 @@ screen to itself. Thea shows several.
 It loses the title bar and the alert band. Proposed: any ground but the board's
 own is drawn as inverse.
 .term the characters (agreed)
-A list of 597, which every renderer draws and a producer keeps to. It grows by
+A list of 596, which every renderer draws and a producer keeps to. It grows by
 appending. In hexadecimal, a range with both its ends:
 
 .pre
-0020-007E 00A0-00AC 00AE-017F 0192 01FC-01FF 0218-021B 02C6-02C7
+0020-007E 00A1-00AC 00AE-017F 0192 01FC-01FF 0218-021B 02C6-02C7
 02D8-02D9 02DB-02DD 0384-0386 0388-038A 038C 038E-03A1 03A3-03CE
 0401-040C 040E-044F 0451-045C 045E-045F 0490-0491 2013-2014 2018-201E
 2020-2022 2026 2030 2032-2033 2039-203A 203C 203E 20AC 2116 2122
@@ -447,14 +465,15 @@ out (Pavlos).
 The list takes the place of the rules on wide, combining and invisible code
 points, and of the Unicode tables behind them. A reader draws □ for anything
 else, its shape its own, as □ is not in the list. Arabic and Hebrew are out, and
-with them the order of letters that run from right to left. Open: U+00A0, a
-space by another number, which gives one screen two encodings.
+with them the order of letters that run from right to left. U+00A0 is out, a
+space by another number, which gave one screen two encodings; where our programs
+take text in, it becomes a space.
 .term the fonts (agreed)
 Defaults, as raster names none. Both are under the SIL Open Font License.
 JETBRAINS MONO, regular and bold, for phones and the web: some 52 KB for the two
 cut to the list. Beside JuliaMono, Source Code Pro and Cousine it is as wide, so
 none sets more on a phone, and it draws the clearest ● ○. TERMINUS, for small
-devices: 8 by 16 pixels, 9,552 bytes a weight for the list, and 16 by 32 for a
+devices: 8 by 16 pixels, 9,536 bytes a weight for the list, and 16 by 32 for a
 wall. Pica stays on JuliaMono. Since real Greek takes under 10 KB, the tier that
 folded Greek to Latin letters, decided 2026-12-27, is dropped. Its table is
 `greeklish` in `~/repos/_attic/board-2`.
