@@ -52,7 +52,7 @@ func lay(doc *pica.Doc, mark bool) (*pdf.Doc, error) {
 
 func pages(doc *pica.Doc, mark bool) (*pdf.Doc, error) {
 	if doc.Trailer.Font == "sans" {
-		doc = doc.Dashed()
+		doc = doc.Typeset()
 	}
 	switch doc.Trailer.Layout {
 	case "report":

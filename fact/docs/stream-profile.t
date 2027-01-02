@@ -104,8 +104,8 @@ silent rewrite.
 
 Derived streams renumber. A filtered or ingested stream cannot stay dense in the
 source's numbering. It MUST be dense in its own sequence and SHOULD carry
-provenance as a fact: ev:e000000000012.src: str = "main:e000000000047". Density
-is per-stream, always.
+provenance as a fact: `ev:e000000000012.src: str = "main:e000000000047"`.
+Density is per-stream, always.
 
 # 4. Id form
 
@@ -151,8 +151,8 @@ history in the append-only layer.
 # 6. Sealed variant: hash-chained streams
 
 For audit-grade journals (decision ledgers, financial trails) the profile
-defines an OPTIONAL variant: each event carries ev:eN.prev: str = "<sha256 of
-event N-1's canonical lines>".
+defines an OPTIONAL variant: each event carries `ev:eN.prev: str = "<sha256 of
+event N-1's canonical lines>"`.
 
 .item This deliberately introduces generated inter-line dependence and therefore
 makes the stream tool-mediated. That is fundamental, not a format weakness:

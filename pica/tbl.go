@@ -31,7 +31,18 @@ var (
 // laid out at a width when a writer asks. A block whose body holds
 // several full formats is several Tables, the later ones Tight.
 type Table struct {
-	tt tbl.Table // the rows, each with its format
+	tt      tbl.Table // the rows, each with its format
+	typeset bool      // of a Typeset document
+}
+
+// text is what a row's own box holds, its quotation marks curled where
+// a typeset document sets it as prose.
+func (t *Table) text(row tbl.Row, b tbl.RowBox) string {
+	s := row.Cells[b.Cell].Text
+	if t.typeset && (b.Align == 'P' || row.Role == tbl.Header || row.Role == tbl.Note) {
+		return curled(s)
+	}
+	return s
 }
 
 // Narrow is the width the spec narrows the table to, or 0.
@@ -214,7 +225,7 @@ func (t *Table) layout(width int, m, mHead Measurer, runeUnits, noteUnits int) (
 	}
 	for i, row := range t.tt.Rows() {
 		boxes, lines := laid[i].Boxes, laid[i].Lines
-		text := func(b tbl.RowBox) string { return row.Cells[b.Cell].Text }
+		text := func(b tbl.RowBox) string { return t.text(row, b) }
 		// measured wraps the row's own boxes that keep admits under
 		// mm at their measures, reserving them blank in the lines; a
 		// box that runs down rows stays on the mono grid, its lines
@@ -364,7 +375,7 @@ func (t *Table) Cells() []CellRow {
 		for _, b := range t.tt.Boxes(i) {
 			c := Cell{RowBox: b}
 			if !b.Cont {
-				c.Text = row.Cells[b.Cell].Text
+				c.Text = t.text(row, b)
 			}
 			r.Cells = append(r.Cells, c)
 		}

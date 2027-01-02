@@ -84,16 +84,16 @@ type Doc struct {
 	Trailer Trailer
 	Blocks  []Block
 
-	dashed bool
+	typeset bool
 }
 
 // Byline renders the .by/.date header line: "by BY -- DATE" with
 // whichever parts are present, "" when neither is set. Every writer
 // uses it, so the header stays identical across surfaces, but for the
-// dash of a Dashed document.
+// dash of a Typeset document.
 func (d *Doc) Byline() string {
 	between := " -- "
-	if d.dashed {
+	if d.typeset {
 		between = dash
 	}
 	switch {
@@ -111,23 +111,30 @@ func (d *Doc) Byline() string {
 // opens with one.
 const dash = "\u00a0— "
 
-// Dashed is d with the dashes of its prose set (dash): for a writer in
-// which a hyphen is narrower than a dash, HTML and the sans PDF. The text
-// page and a mono PDF keep what was typed, and so do table cells and
-// verbatim lines everywhere, which are data.
-func (d *Doc) Dashed() *Doc {
-	set := func(s *string) { *s = strings.ReplaceAll(*s, " -- ", dash) }
+// Typeset is d with the typewriter's marks of its prose set as a printer
+// sets them, its dashes (dash) and its quotation marks (curled): for
+// HTML and the sans PDF. The text page and a mono PDF keep what was
+// typed, and so do verbatim lines everywhere. Table cells are data and
+// keep it too, but in what sets as prose -- a header, a note, a P column
+// -- the quotation marks are curled, which moves nothing on the grid.
+func (d *Doc) Typeset() *Doc {
+	set := func(s *string) { *s = curled(strings.ReplaceAll(*s, " -- ", dash)) }
 	out := *d
-	out.dashed = true
+	out.typeset = true
 	set(&out.Title)
 	set(&out.By)
 	set(&out.Rights)
 	out.Blocks = slices.Clone(d.Blocks)
 	for i := range out.Blocks {
 		b := &out.Blocks[i]
-		set(&b.Text)
+		if b.Kind != LinkBlk {
+			set(&b.Text)
+		}
 		set(&b.Label)
 		set(&b.Attrib)
+		if b.Table != nil {
+			b.Table = &Table{tt: b.Table.tt, typeset: true}
+		}
 	}
 	return &out
 }

@@ -26,7 +26,7 @@ import (
 // note rows. Layout commands have no HTML meaning and are consumed;
 // a fixed table width becomes max-width in ch.
 func (d *Doc) HTML() string {
-	d = d.Dashed()
+	d = d.Typeset()
 	var w strings.Builder
 	w.WriteString("<article>\n")
 	w.WriteString("<h1>" + esc(d.Title) + "</h1>\n")

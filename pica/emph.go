@@ -26,7 +26,7 @@ func isEmphOpen(prev, next rune) bool {
 		return false
 	}
 	return prev == 0 || unicode.IsSpace(prev) ||
-		prev == '"' || prev == '\'' ||
+		strings.ContainsRune("\"'”’", prev) ||
 		unicode.In(prev, unicode.Ps, unicode.Pi, unicode.Pd)
 }
 

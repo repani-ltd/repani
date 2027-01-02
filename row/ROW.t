@@ -245,10 +245,11 @@ input takes the nearest, which is reading the value, not altering it.
 A line is its label (in a text of several rows), its path (none for a labelled
 row's own line), a colon, its type name, and, unless the type is none or row, an
 equals sign and its value. Canonical lines have single spaces and end in a
-newline alone: "k": row, "k" 1.0: str = "x", or 1.0: str = "x". Input accepts
-any run of spaces or tabs around the label, the colon and the equals sign, and
-after the value, and a carriage return at the end of a line, as Windows writes
-it. Blank lines are ignored and never written. There are no comments.
+newline alone: `"k": row`, `"k" 1.0: str = "x"`, or `1.0: str = "x"`. Input
+accepts any run of spaces or tabs around the label, the colon and the equals
+sign, and after the value, and a carriage return at the end of a line, as
+Windows writes it. Blank lines are ignored and never written. There are no
+comments.
 
 ## 6.5 Values
 
