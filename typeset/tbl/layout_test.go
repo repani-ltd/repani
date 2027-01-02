@@ -59,11 +59,11 @@ func build(t *testing.T, src string, measure int) []LaidRow {
 func text(rows []LaidRow, measure int) string {
 	var b strings.Builder
 	for _, r := range rows {
-		switch r.Kind {
-		case Blank:
-			b.WriteString(strings.Repeat(" ", measure) + "|\n")
-		case Rule:
+		switch {
+		case r.Role == Rule:
 			b.WriteString(strings.Repeat("-", measure) + "|\n")
+		case len(r.Lines) == 0:
+			b.WriteString(strings.Repeat(" ", measure) + "|\n")
 		}
 		for _, line := range r.Lines {
 			cells := []rune(strings.Repeat(" ", measure))
@@ -206,7 +206,7 @@ Rope     £1,250.5|
 	var fs2 Formats
 	wide, _, _ := fs2.Apply("30L 30L", 4, 6)
 	var tw Table
-	tw.Add(wide, Row{Kind: Blank})
+	tw.Add(wide, Row{})
 	if _, _, err := tw.Layout(40); !errors.As(err, &e) || !errors.Is(err, ErrFit) || e.Line != 4 || e.Col != 6 {
 		t.Errorf("position of the fit error: %v", err)
 	}
@@ -476,5 +476,25 @@ func TestTableErrors(t *testing.T) {
 	}
 	if _, _, err := (&Table{entries: []entry{{fm: fm, row: Row{}}}}).Layout(9); !errors.Is(err, ErrFit) {
 		t.Errorf("layout in 9: %v", err)
+	}
+}
+
+// A row without cells is blank or a rule, and a rule has none.
+func TestAddRoles(t *testing.T) {
+	fm, _, err := new(Formats).Apply("5L", 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := []Cell{{Text: "a"}}
+	for _, c := range []struct {
+		row Row
+		ok  bool
+	}{
+		{Row{}, true}, {Row{Role: Rule}, true}, {Row{Role: Header, Cells: a}, true},
+		{Row{Role: Rule, Cells: a}, false}, {Row{Role: Header}, false}, {Row{Role: Total}, false}, {Row{Role: Note}, false},
+	} {
+		if err := new(Table).Add(fm, c.row); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c.row, err)
+		}
 	}
 }

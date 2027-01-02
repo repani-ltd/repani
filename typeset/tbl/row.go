@@ -8,16 +8,8 @@ import (
 	"repani.com/typeset/wrap"
 )
 
-// Kind is what a row line is.
-type Kind uint8
-
-const (
-	Data  Kind = iota // cells
-	Blank             // an empty line
-	Rule              // ---
-)
-
-// Role is what a data row is, from its prefix.
+// Role is what a row is. A DATA ROW is one with cells. A row without
+// any is a Rule, or with no role a blank row, so the zero Row is blank.
 type Role uint8
 
 const (
@@ -25,6 +17,7 @@ const (
 	Header             // ^
 	Total              // =
 	Note               // ..
+	Rule               // ---
 )
 
 // Cell is one cell of a data row: its content, its colours from a :
@@ -42,7 +35,6 @@ type Cell struct {
 
 // Row is a parsed row line, and the source line it was read from.
 type Row struct {
-	Kind  Kind
 	Role  Role
 	Cells []Cell
 	Line  int
@@ -69,12 +61,12 @@ func parseRow(line string, col int) (Row, error) {
 	t, lead := trim(line)
 	switch t {
 	case "":
-		return Row{Kind: Blank}, nil
+		return Row{}, nil
 	case "---":
-		return Row{Kind: Rule}, nil
+		return Row{Role: Rule}, nil
 	}
 	col += lead
-	r := Row{Kind: Data}
+	var r Row
 	switch {
 	case strings.HasPrefix(t, ".."):
 		r.Role, t, col = Note, t[2:], col+2

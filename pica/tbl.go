@@ -54,7 +54,7 @@ func (t *Table) Narrow() int { return t.tt.Format(0).Narrow }
 // ^ with no box to continue). Colours pass: the form layout and HTML
 // set them.
 func (t *Table) add(fm tbl.Format, r tbl.Row) error {
-	if r.Kind != tbl.Data {
+	if len(r.Cells) == 0 {
 		return &tbl.Error{Line: r.Line, Col: 1, Err: ErrTableRow}
 	}
 	if r.Role == tbl.Header && t.tt.Len() > 0 {

@@ -63,7 +63,7 @@ func FuzzParseRow(f *testing.F) {
 			checkErr(t, "ParseRow", line, err)
 			return
 		}
-		if r.Kind != Data {
+		if len(r.Cells) == 0 {
 			return
 		}
 		n := utf8.RuneCountInString(line)
@@ -114,7 +114,7 @@ func FuzzContinue(f *testing.F) {
 			line string
 		}{{fm, first}, {fm2, second}} {
 			r, err := ParseRow(x.line, i+1, 1)
-			if err != nil || r.Kind != Data {
+			if err != nil || len(r.Cells) == 0 {
 				return
 			}
 			if err := tb.Add(x.fm, r); err != nil {
@@ -188,7 +188,7 @@ func FuzzLayout(f *testing.F) {
 			t.Fatalf("Layout after a fitting format: %v", err)
 		}
 		for _, lr := range rows {
-			if lr.Kind == Data && len(lr.Lines) == 0 {
+			if len(lr.Lines) == 0 {
 				t.Fatalf("%q: a data row with no lines", line)
 			}
 			for _, ln := range lr.Lines {

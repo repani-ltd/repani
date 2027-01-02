@@ -60,8 +60,8 @@ type RowBox struct {
 // Add appends a row under its resolved format. It refuses a data row
 // with more cells than its format has groups and a note row with no
 // data row before it; and, a host's mistake, a format of another grid
-// (every format of one table resolves from one full format) and a
-// data row with no cells, which ParseRow never makes.
+// (every format of one table resolves from one full format), a rule
+// with cells, and a header, total or note row without any.
 func (t *Table) Add(fm Format, r Row) error {
 	if len(t.entries) == 0 {
 		t.prev = -1
@@ -69,10 +69,13 @@ func (t *Table) Add(fm Format, r Row) error {
 	if len(t.entries) > 0 && !sameGrid(t.entries[0].fm, fm) {
 		return errors.New("tbl: a row under a format of another grid; start a new Table at each full format")
 	}
-	if r.Kind == Data && len(r.Cells) == 0 {
-		return errors.New("tbl: a data row with no cells")
+	switch data := len(r.Cells) > 0; {
+	case data && r.Role == Rule:
+		return errors.New("tbl: a rule with cells")
+	case !data && r.Role != Rule && r.Role != None:
+		return errors.New("tbl: a header, total or note row with no cells")
 	}
-	if r.Kind == Data {
+	if len(r.Cells) > 0 {
 		if g := len(groups(fm)); len(r.Cells) > g {
 			return errAt(r.Line, r.Cells[g].Col, ErrCells, "%d cells where the format has %d", len(r.Cells), g)
 		}
@@ -83,7 +86,7 @@ func (t *Table) Add(fm Format, r Row) error {
 	e := entry{fm: fm, row: r}
 	// A ^ continues the box of the data row above, a note's included;
 	// a blank or rule row ends every box running down.
-	if r.Kind == Data {
+	if len(r.Cells) > 0 {
 		var above []RowBox
 		if t.prev >= 0 {
 			above = t.entries[t.prev].boxes
@@ -152,7 +155,7 @@ func (t *Table) Boxes(i int) []RowBox { return t.entries[i].boxes }
 
 func (t *Table) hasData() bool {
 	for _, e := range t.entries {
-		if e.row.Kind == Data {
+		if len(e.row.Cells) > 0 {
 			return true
 		}
 	}
@@ -171,13 +174,12 @@ func sameGrid(a, b Format) bool {
 	return true
 }
 
-// LaidRow is one row laid out: its kind and role, its resolved row
+// LaidRow is one row laid out: its role, its resolved row
 // colours -- for the gaps between boxes and the width the format
 // leaves -- and, for a data row, its lines, each holding every box of
 // the row in column order, and its boxes (Table.Boxes), parallel to
 // every line. Blank and rule rows have no lines and no boxes.
 type LaidRow struct {
-	Kind   Kind
 	Role   Role
 	FG, BG raster.Color
 	Lines  [][]Placed
@@ -512,14 +514,14 @@ func (t *Table) Layout(measure int) (*Grid, []LaidRow, error) {
 	}
 	for k, e := range t.entries {
 		row := e.fm.Row
-		lr := LaidRow{Kind: e.row.Kind, Role: e.row.Role, FG: row.FG, BG: row.BG, Boxes: e.boxes}
+		lr := LaidRow{Role: e.row.Role, FG: row.FG, BG: row.BG, Boxes: e.boxes}
 		if !row.HasFG {
 			lr.FG = raster.Default
 		}
 		if !row.HasBG {
 			lr.BG = raster.Default
 		}
-		if e.row.Kind == Data {
+		if len(e.row.Cells) > 0 {
 			lr.Lines = make([][]Placed, h[k])
 			for l := range lr.Lines {
 				line := make([]Placed, len(e.boxes))

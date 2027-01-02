@@ -72,7 +72,7 @@ func TestSetDepartures(t *testing.T) {
 	red, green, yellow := raster.Red, raster.Green, raster.Yellow
 	b := raster.Board{Width: 40, Language: raster.English}
 	for _, table := range [][]any{
-		{raster.Title, "w/b 22L 17R", cells("LARNACA DEPARTURES", "Sun 15 Nov 22:41"), Row{Kind: Blank}},
+		{raster.Title, "w/b 22L 17R", cells("LARNACA DEPARTURES", "Sun 15 Nov 22:41"), Row{}},
 		{
 			"5L 14L 7L *L", "c", header("TIME", "DESTINATION", "FLIGHT", "STATUS"), "",
 			status("22:50", "Athens", "A3 903", coloured(red, "Gate closed")),
@@ -87,7 +87,7 @@ func TestSetDepartures(t *testing.T) {
 			status("01:05", "Manchester", "LS 1772", plain("Check-in 3")),
 			status("06:00", "Heraklion", "A3 7101", plain("Opens 04:00")),
 			status("06:15", "Thessaloniki", "CY 302", plain("Opens 04:15")),
-			Row{Kind: Rule},
+			Row{Role: Rule},
 		},
 		{"*L", Row{Cells: []Cell{coloured(yellow, "Security queue about 15 min.")}}},
 		{raster.Footer, "19L *R", Row{Cells: []Cell{{Text: "Arrivals", Target: "arrivals"}, {Text: "Paphos departures", Target: "paphos"}}}},
@@ -151,7 +151,7 @@ func TestSetRoles(t *testing.T) {
 		{"headings", []any{"*L 8R", header("NICOSIA"), header("NAME", "PHONE"), header("NAME", ""), "L S", header("PAPHOS")}, []raster.Role{h, l, l, h}},
 		{"wrapped", []any{"10L", header("storms blow inland"), total}, []raster.Role{h, h, h, n}},
 		{"wrapped header", []any{"6L *L", header("Isolated", "storms")}, []raster.Role{l, l}},
-		{"a footer", []any{raster.Footer, "*L 8R", header("A", "B"), cells("a", "b"), Row{Kind: Blank}, Row{Kind: Rule}, cells("c")}, []raster.Role{l, f, n, raster.Rule, f}},
+		{"a footer", []any{raster.Footer, "*L 8R", header("A", "B"), cells("a", "b"), Row{}, Row{Role: Rule}, cells("c")}, []raster.Role{l, f, n, raster.Rule, f}},
 		{"continued", []any{"6L *L 8R", header("Athens", "Gate closed and boarding complete", "22:50"), "L ^ R", cells("Pafos", "23:05")}, []raster.Role{l, n}},
 	} {
 		b := raster.Board{Width: 40}

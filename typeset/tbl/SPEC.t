@@ -129,6 +129,9 @@ and bg (each set or unset).
 
 # Row lines
 
+A row is its ROLE and its cells. One with cells is a data row; without any it is
+a rule, or with no role a blank row.
+
 A host hands tbl every line of a table that is not one of its directives.
 Leading and trailing spaces of the line are ignored for classification.
 
@@ -194,9 +197,9 @@ set, else the format's row code if set, else the box's first column if set, else
 each with the resolved format it is under -- and the MEASURE (a raster's 40,
 pica's document width). A gap of 1 parts the columns, but see fitting. It
 returns the GRID the rows are laid on -- each column's span and each N column's
-decimal metrics, for a host that draws numbers itself -- and, per row, its kind,
-role, resolved row colours, lines of placed cells and its boxes. `Format.Boxes`
-gives the first and last column of each cell of a row of n cells.
+decimal metrics, for a host that draws numbers itself -- and, per row, its role,
+resolved row colours, lines of placed cells and its boxes. `Format.Boxes` gives
+the first and last column of each cell of a row of n cells.
 
 A table's STRUCTURE needs no measure: `Add` resolves it as each row comes, and
 `Table.Boxes` gives a row's boxes in column order, the same ones `Layout` hands

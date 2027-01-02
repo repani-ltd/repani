@@ -38,9 +38,7 @@ func Set(b *raster.Board, role raster.Role, t *Table) error {
 // set sets a laid-out row: a data row's lines, or a rule or a blank row.
 func set(b *raster.Board, role raster.Role, lr LaidRow) error {
 	switch {
-	case lr.Kind == Blank:
-		return b.Add(raster.Row{})
-	case lr.Kind == Rule:
+	case lr.Role == Rule:
 		return b.Add(raster.Row{Role: raster.Rule})
 	case lr.Role == Note:
 		return errors.New("a note row, which a board has no role for")
@@ -48,6 +46,9 @@ func set(b *raster.Board, role raster.Role, lr LaidRow) error {
 		role = raster.Heading // one cell across the row labels no column
 	case lr.Role == Header:
 		role = raster.Labels
+	}
+	if len(lr.Lines) == 0 {
+		return b.Add(raster.Row{}) // blank
 	}
 	for _, line := range lr.Lines {
 		if err := b.Add(raster.Row{Role: role, Segments: segments(line, lr.BG, int(b.Width))}); err != nil {

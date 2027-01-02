@@ -40,22 +40,22 @@ func TestCellColumns(t *testing.T) {
 
 func TestRowKinds(t *testing.T) {
 	for line, want := range map[string]Row{
-		"":               {Kind: Blank},
-		"   \t ":         {Kind: Blank},
-		"---":            {Kind: Rule},
-		"  ---  ":        {Kind: Rule},
-		"----":           {Kind: Data, Cells: []Cell{{Text: "----"}}},
-		"a":              {Kind: Data, Cells: []Cell{{Text: "a"}}},
-		"|":              {Kind: Data, Cells: []Cell{{}, {}}},
-		"a | |":          {Kind: Data, Cells: []Cell{{Text: "a"}, {}, {}}},
-		"a |":            {Kind: Data, Cells: []Cell{{Text: "a"}, {}}},
-		" a  b |c ":      {Kind: Data, Cells: []Cell{{Text: "a b"}, {Text: "c"}}},
-		"Café":          {Kind: Data, Cells: []Cell{{Text: "Café"}}},
-		"^TIME | TO":     {Kind: Data, Role: Header, Cells: []Cell{{Text: "TIME"}, {Text: "TO"}}},
-		"= total | 1.50": {Kind: Data, Role: Total, Cells: []Cell{{Text: "total"}, {Text: "1.50"}}},
-		".. a note":      {Kind: Data, Role: Note, Cells: []Cell{{Text: "a note"}}},
-		"...":            {Kind: Data, Role: Note, Cells: []Cell{{Text: "."}}},
-		"^":              {Kind: Data, Role: Header, Cells: []Cell{{}}},
+		"":               {},
+		"   \t ":         {},
+		"---":            {Role: Rule},
+		"  ---  ":        {Role: Rule},
+		"----":           {Cells: []Cell{{Text: "----"}}},
+		"a":              {Cells: []Cell{{Text: "a"}}},
+		"|":              {Cells: []Cell{{}, {}}},
+		"a | |":          {Cells: []Cell{{Text: "a"}, {}, {}}},
+		"a |":            {Cells: []Cell{{Text: "a"}, {}}},
+		" a  b |c ":      {Cells: []Cell{{Text: "a b"}, {Text: "c"}}},
+		"Café":          {Cells: []Cell{{Text: "Café"}}},
+		"^TIME | TO":     {Role: Header, Cells: []Cell{{Text: "TIME"}, {Text: "TO"}}},
+		"= total | 1.50": {Role: Total, Cells: []Cell{{Text: "total"}, {Text: "1.50"}}},
+		".. a note":      {Role: Note, Cells: []Cell{{Text: "a note"}}},
+		"...":            {Role: Note, Cells: []Cell{{Text: "."}}},
+		"^":              {Role: Header, Cells: []Cell{{}}},
 	} {
 		if got := parse(t, line); !reflect.DeepEqual(got, want) {
 			t.Errorf("ParseRow(%q) = %+v, want %+v", line, got, want)
