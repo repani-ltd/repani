@@ -263,6 +263,172 @@ writes one of them otherwise fails TestSamples, and a reader in another language
 can be held to the same files. Their words, names and telephone numbers are made
 up, but for the numbers of public services.
 
+# To settle before the format is frozen
+
+Notes from 2027-01-02, when thea became raster's first real user. Nothing here
+is built, and RASTER.t stands as it is until it is. What is marked AGREED Pavlos
+has asked for or said yes to; the rest is Claude's proposal. The names are the
+new ones, and the rest of this document still has the old.
+
+.term the names (agreed)
+One word for each thing, and no word for two:
+
+.fmt 12L 20L *L
+^name | until now | what it is
+raster | raster | the format
+board | page, raster | what is shown
+header | row count record | record 0, what holds of the whole board
+row | row | a numbered line of the board
+segment | segment | a piece of a row in one style
+as of | | when the data is from
+valid for | | how long it holds
+.end
+
+.term the roles (agreed)
+Six, numbered anew, as nothing is frozen and no board is stored but the samples,
+which are to be encoded again:
+
+.fmt 4R 10L *L
+^no. | role | the row
+0 | text | an ordinary row, until now none
+1 | title | opens the board
+2 | heading | opens a section, which the next heading or the footer ends
+3 | labels | names the columns of a table, until now header
+4 | footer | closes the board: its source, links to others
+5 | rule | a line across, its look the renderer's
+.end
+
+The registry still grows by appending, and a role a renderer does not know is
+still read as 0.
+.term why labels
+Header was the name of the first record and of this row both. Labels says what
+the row holds.
+.term why a title and a footer
+They are the board's pair. The title had role none, so no renderer could tell it
+from a row. Colour does not say it: the samples' titles are in six pairs of
+colours, and three samples have another coloured bar lower down. Nor is it a
+heading, which is one cell: 21 of the 23 have two, the second set right. A board
+without a title has no such row.
+.term total goes
+It is too much a report's (Pavlos), and no sample has one. A table's own foot, a
+total under a wider name, waits until something needs it: it can be appended
+after the freeze, as an older renderer shows it as text. Its name would be
+SUMMARY. Pica's totals are tbl's and stay; what Set makes of one is a text row.
+.term why a rule
+Raster has none now. Set writes a row of forty ─, 127 bytes, and a renderer can
+only guess what it means. ─ stays, for boxes and for part of a row. A rule is
+sent empty, and a reader that finds segments in one passes over them and draws
+its line, rather than refuse the board. So a first character that gives the line
+its shape (Pavlos) can be added later, and older renderers still draw a line.
+.term an empty row (agreed)
+A row with no segments is blank, unless it is a rule. A role blank was agreed
+and dropped the same day: what a row holds already says it, and an empty bar on
+a coloured ground is not blank but one space on that ground. A blank row takes 3
+bytes, where it takes 47 now, forty of them spaces. It is there and counts; a
+removed row is past the height.
+.term a new encoding (agreed)
+The header states the board's width, language and time, so that a row need not
+be filled out to the width. Two records:
+
+.pre
+header  00  len  height  width  language(2)  as of(4)  valid for(2)
+row     number  role  (length style [tlen target] text)...  00
+.end
+
+They take the place of the row record, k, and the row count record. THE HEADER
+HAS NUMBER 0 and the rows 1 to 255, the top row 1, so the number of the last row
+is the height. Rows count from one, then, where every index counts from zero
+now; columns still do. A whole board is sent in ascending order, the header
+first.
+.term the header (agreed)
+Its height is the row count, 0 to 255. It never clears a board: rows past the
+height are removed, a greater height adds blank rows, and the rows between stay.
+Height 0 blanks the screen, and is sent only to do that, never as the start of a
+board or an update. A width other than the board's blanks every row, as rows
+laid out for one do not fit the other. len counts the bytes after it, so that
+fields can be added at the end and an older reader passes over them. A board's
+name and how often to ask for it stay with what carries it.
+.term as of and valid for (agreed)
+As of is when the data is from, in seconds, and valid for is how long it holds,
+in minutes, up to 45 days, so that a screen can say a board is old when its
+server is dead. As of is not when the board was drawn: one drawn each minute
+would change each minute, and thea sends on only what changed. 0 is "not stated"
+in the language, as of and valid for, as a small node may know none of them.
+.term a whole board and an update (agreed)
+A whole board is the header and every row, the blank ones too, so it is right on
+a screen that holds anything and nothing is wiped first. An update is the rows
+that changed, with the header before them when the height or as of did. A
+receiver passes over rows until it has had a header, as it does not know the
+width. Proposed: it passes over a row past the height too, since only the header
+sets the height, where a row raises it now.
+.term a row ends where its content does
+A segment's length is its code points. What is left of the row has the last
+segment's ground and no link, so a bar reaches the edge. Spaces that this would
+give anyway are not sent, which keeps one encoding to a screen.
+.term a row longer than the width (agreed)
+Where a board is made it is an error: the encoder holds every row to the width
+of its header. Where one is shown it is clipped, with … in the last column, as a
+row can still come from another's program, or from an update laid out for a
+wider board. It is never wrapped, which would push down the rows below, and
+never widens the board. A link that is cut keeps its whole target. The … is
+there because a silent cut misleads: 25101189 cut to 251011 still looks like a
+number. Weighed: refusing the board, when one bad row would blank a wall; and
+passing over the row, when the old one would stay and look current.
+.term the style byte (agreed)
+Eight colours, bold and links, for good: no other style can come after them,
+where the colour bytes now have room. The order of the bits is proposed:
+
+.fmt 8L *L
+^bits | what
+0 to 2 | foreground
+3 to 5 | ground
+6 | bold
+7 | link: tlen and target follow
+.end
+
+.term bold (agreed)
+Thea needs it. It is emphasis that outlives a renderer without colour: e-ink, a
+panel of one colour, an eye that does not tell red from green. Proposed: bold
+shows on a glyph and not on a space, as a foreground does, so it keeps to the
+foreground's rules: a segment with no glyph is not bold, and where bold alone
+changes the later segment starts on the glyph that shows it. A link stays one
+segment, so it is bold whole or not at all. A bold letter is as wide as any, and
+a renderer with no bold face draws the plain one. Bold is the producer's and a
+role the renderer's: one may still set a title bold that is not sent so.
+.term what it saves
+Measured on the 23 samples with an encoder and decoder that gave every one back
+the same: 22,959 bytes now, 15,297 with a 12-byte header, and 87 more with the
+blank rows sent, which is 33 per cent less. The rule rows alone are 5,080 of
+today's. Deflated it is 4 per cent less, so what it is for is that there is less
+to the format. Left out: a byte for a run of spaces, which would make it 47 per
+cent and the text no longer plain.
+.term width (agreed)
+Any from 15 to 92, one to a board, stated by the header; the two ends are not
+final. 20 is for half a phone's screen, or a wall read from afar. Weighed: a
+short list of widths, 20 and 40 first; two bits of the role byte, Pavlos's, or
+the last segment's end, both before there was a header; the record `FE W`
+(variable width, below); rows of 20 on a board of 40 as large text, set aside
+since a title needs its forty columns and a role can make a row taller.
+.term a taller row
+The line height is one for the whole board. To let a title or a heading be
+larger by its role: text rows share one height, and a renderer may make a row
+taller for its role. Its letters are no wider, or the text would not fit.
+.term several boards on one screen
+The line height grows into the empty part of a screen, as if one board had the
+screen to itself. Thea shows several.
+.term a screen of one colour
+It loses the title bar and the alert band. Proposed: any ground but the board's
+own is drawn as inverse.
+.term text that runs right to left
+Arabic and Hebrew pass the text rule, and nothing says in which order their
+letters stand. Either they are left out or the order is stated.
+.term a screen with buttons
+Links would be reached from left to right, then down.
+
+Weighed and dropped: keeping 15 row numbers for kinds of record to come. What is
+new of a row goes in its role and of a board in the header, and nothing else was
+found that would need one.
+
 # What is open
 
 .term reference renderers
@@ -291,13 +457,14 @@ lose their link role, which the row now carries; search and autocomplete may
 keep them. A page file is a whole page, correct against any page a client holds.
 
 .term bold
-Not now: no sample uses it. Its case is emphasis that survives a renderer
-without colour -- e-ink, a monochrome panel, a reader blind to colour. Worked
-out on 2026-10-04 for when one asks: bit 3 of fg, so 8 to 15 are the eight
-colours in bold; bold on a space is as invisible as colour, so segments and the
-canonical form hold unchanged. Its cost is a bold face in every font a renderer
-ships. A renderer that does not know bold draws the colour without it (A COLOUR
-A RENDERER DOES NOT KNOW), so it can join after renderers ship.
+Agreed since, for thea, in the style byte (above). Until then not now: no sample
+uses it. Its case is emphasis that survives a renderer without colour -- e-ink,
+a monochrome panel, a reader blind to colour. Worked out on 2026-10-04 for when
+one asks: bit 3 of fg, so 8 to 15 are the eight colours in bold; bold on a space
+is as invisible as colour, so segments and the canonical form hold unchanged.
+Its cost is a bold face in every font a renderer ships. A renderer that does not
+know bold draws the colour without it (A COLOUR A RENDERER DOES NOT KNOW), so it
+can join after renderers ship.
 
 .term variable width
 Fixed at forty until real use asks for more; a general row format may want any
