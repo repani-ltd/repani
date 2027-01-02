@@ -315,7 +315,9 @@ var dataHintCases = []struct{ src, data, want string }{
 	{"t id:str c:str in (\"Aa\" \"b\") d:int > 1 at t/{id}\n", "t a\n  c aa\n  d 1\n",
 		"x.data:2: t.c: aa is not in \"Aa\" \"b\"; did you mean \"Aa\"?\nx.data:3: t.d: 1 is not > 1"},
 	{"page path:str t:str /^\\// at page/{path}\n", "home\n  t /x\npage b\n  t /x\n",
-		"x.data:1: no record type home; a record starts with its type: write page home\nx.data:4: page.t: \"/x\" does not match /^\\//; a pattern is for the whole value, its start and end too"},
+		"x.data:1: no record type home; a record starts with its type: write page home\nx.data:4: page.t: \"/x\" does not match /^\\//; a pattern is for the whole value: for one that starts so, the schema has /^\\/.*/"},
+	{"page path:str t:str /b/ at page/{path}\n", "page b\n  t abc\n",
+		"x.data:2: page.t: \"abc\" does not match /b/; a pattern is for the whole value, its start and end too"},
 }
 
 func TestDataHints(t *testing.T) {

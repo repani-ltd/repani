@@ -1522,7 +1522,7 @@ class View {
     const c = bc.c;
     if (c.pat) {
       if (typeof item !== "string" || !c.pat.test(item)) {
-        const whole = typeof item === "string" && new RegExp(c.src, "su").test(item) ? "; a pattern is for the whole value, its start and end too" : "";
+        const whole = typeof item === "string" && new RegExp(c.src, "su").test(item) ? `; a pattern is for the whole value${/^\^.*[^$]$|^\^$/s.test(c.src) ? `: for one that starts so, the schema has /${c.src}.*/` : ", its start and end too"}` : "";
         throw err(`${quote(text(item))} does not match /${c.src}/${whole}`);
       }
     } else if (c.count) {
