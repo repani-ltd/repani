@@ -1,5 +1,8 @@
 # repani (module repani.com)
 
+@RULES.md holds the rules common to every Repani repo; this file holds
+what is this repo's own.
+
 One Go module. Top-level directories are either products with
 their own CLAUDE.md (`pica/`, `fact/`, `row/`, `rec/`, `dec/`, `kiosk/`, `chrometest/`) or primitive
 packages (`krypta/`, `durable/`, `golay/`) or the typesetting family
@@ -30,8 +33,6 @@ are the contract.
   root, so never add a nested go.mod. Experiments and scratch work
   live outside this repo (`~/repos/research`, `~/repos/tmp`), never
   in it; retired work goes to `~/repos/_attic` with history.
-- READMEs and CLAUDE.md stay Markdown (consumed by GitHub / Claude
-  Code); all other documentation is pica `.t`.
 - `TASKS.t` at the repo root is the task ledger: parked work and
   candidates with their triggers, one `.term` per task, removed
   when done (the resulting decision goes to the project's
@@ -41,12 +42,6 @@ are the contract.
 - Install the post-commit hook once per clone with
   `cp fact/docs/post-commit .git/hooks/`; it rebuilds `~/bin/fact`
   and `~/bin/pica` after commits touching Go source.
-- Tools explain themselves: a CLI whose format people or agents
-  write by hand ships `TOOL spec` (the reference, embedded in the
-  binary) and `TOOL check|validate` (errors on a file); any other
-  CLI ships `help` and `version`. The full rule: "Tools explain
-  themselves" in `~/repos/CLAUDE.md`.
-- Build and test the whole module: `go build ./... && go test ./...`.
 - Versions are annotated git tags `vMAJOR.MINOR.PATCH` on `main`,
   one series for the whole module; v0.x while the API moves (MINOR
   = API change, PATCH = fix/docs), v1.0.0 = frozen surface, and a

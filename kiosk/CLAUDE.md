@@ -43,7 +43,7 @@ lifecycle in a daemon — a daemon builds routes and calls Serve.
 
 ## Style
 
-Follows `~/repos/CLAUDE.md` for the module rules, plus these (inherited from almanac):
+Follows `RULES.md` at the repo's root, plus these (inherited from almanac):
 ASCII in comments, `any` not `interface{}`, architectural prose in
 `doc.go` and one-line file comments, no speculative abstraction,
 tests beside the code with a regression test for every fixed bug.

@@ -145,14 +145,13 @@ enough to do on the argument alone. One computation, three consumers, so build
 them together. The majority field set per kind is the lint's input, a report's
 output, and a table's header:
 .item fact shape FILE -- per kind, the instance count and each field with its
-type. An oracle in the sense ~/repos/CLAUDE.md already requires of a CLI:
-computed from the file on demand, nothing stored, nothing to keep fresh, which
-is the test go doc -u -short passed and the retired projection failed. It
-answers the one question grep cannot answer in one pass, because it is an
-aggregate over the set rather than a match on a line; nyx corpus is this report
-hand-rolled, and this session hand-rolled it twice more as ad-hoc regexes that
-silently miss any field they did not anticipate. Print it line-oriented so it
-pipes.
+type. An oracle in the sense RULES.md already requires of a CLI: computed from
+the file on demand, nothing stored, nothing to keep fresh, which is the test go
+doc -u -short passed and the retired projection failed. It answers the one
+question grep cannot answer in one pass, because it is an aggregate over the set
+rather than a match on a line; nyx corpus is this report hand-rolled, and this
+session hand-rolled it twice more as ad-hoc regexes that silently miss any field
+they did not anticipate. Print it line-oriented so it pipes.
 .item fact rows FILE KIND -- the field set as a TSV header, one row per
 instance, for the k>=2 conjunctive query that is the format's one standing cost
 (grep per conjunct plus a join). awk, cut, sort -k and join are present
