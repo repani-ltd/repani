@@ -40,22 +40,28 @@
 // the helpers and the render step), so a template bug is a loud
 // error with a line number, never invalid output.
 //
-// Data is FACT (a *.fact file or -fact), JSON (default otherwise),
-// or, with -txtar, a txtar archive pairing facts with prose:
+// Data is records (a *.data file, read by the .rec file beside it:
+// page.rec for page.data; repani.com/rec), FACT (a *.fact file or
+// -fact), JSON (default otherwise), or, with -txtar, a txtar archive
+// pairing data with prose:
 //
-//	data.fact     a FACT document (typed key: type = value lines);
-//	              keys bind to template fields -- dotted keys nest,
-//	              kind:id instances become rows, list(ref(kind))
-//	              binds an ordered row slice for range. Required
-//	              (may be empty).
+//	*.rec *.data  the records and their schema, all the files one of
+//	              each. A record binds by its type: .now.temp for a
+//	              type with one record, its key having no hole; any
+//	              other type is the list of its records, in the
+//	              files' order, for range and table.
+//	data.fact     in their place, a FACT document (typed key: type =
+//	              value lines); keys bind to template fields --
+//	              dotted keys nest, kind:id instances become rows,
+//	              list(ref(kind)) binds an ordered row slice for
+//	              range. One or the other is required (may be empty).
 //	*.txt         any other .txt member is plain content, injected
 //	              verbatim as a string field named after the file
 //	              ("body.txt" -> .body). Trailing whitespace
-//	              trimmed. Facts are data; prose is content.
+//	              trimmed. Records are data; prose is content.
 //
-// A .txt member whose name collides with a data.fact key is rejected
-// at load time (the FACT duplicate rule, extended to the archive).
-// Non-.txt members other than data.fact are ignored.
+// A .txt member whose name collides with a record type or a data.fact
+// key is rejected at load time. Any other member is ignored.
 package main
 
 import (
@@ -72,6 +78,7 @@ import (
 
 	"repani.com/pica"
 	"repani.com/pica/desk"
+	"repani.com/rec"
 )
 
 // The process seams, swappable by tests that drive the subcommands
@@ -128,17 +135,19 @@ Usage:
   pica check [file|-]
   pica fmt [-w] [-l] [file...|-]
 
-render executes a Go template over JSON, FACT (-fact, implied by a
-.fact filename), or txtar (-txtar) data and emits a pica source
+render executes a Go template over JSON, records (a .data filename,
+read by the .rec file beside it), FACT (-fact, implied by a .fact
+filename), or txtar (-txtar) data and emits a pica source
 document, parsed before it is written so an invalid render is an
 error, never output; text and pdf render a source document (default
 stdin) to a fixed-width text page or a PDF in the layout its trailer
 names -- flow (N columns), report (one column, page footer) or form
 (ruled boxes); html renders one document to a semantic <article>
 fragment, or, with -txtar, assembles a whole page from an archive:
-NAME.t is the document (or NAME.t.tmpl, a text/template over
-data.fact that emits it -- pica render inline), page.tmpl the
-html/template, data.fact typed values, *.html and *.svg raw trusted
+NAME.t is the document (or NAME.t.tmpl, a text/template over the
+data that emits it -- pica render inline), page.tmpl the
+html/template, *.rec and *.data records and their schema (or
+data.fact typed values), *.html and *.svg raw trusted
 fragments (see the html subcommand's source for the data the
 template sees). spec prints the language reference embedded in this
 binary; check parses a document, lays out its PDF and reports the
@@ -293,7 +302,7 @@ func textCmd(args []string) int {
 
 func renderCmd(args []string) int {
 	fs := newFlags("render")
-	useTxtar := fs.Bool("txtar", false, "parse data as a txtar archive (data.fact + *.txt content members)")
+	useTxtar := fs.Bool("txtar", false, "parse data as a txtar archive (*.rec and *.data, or data.fact, + *.txt content members)")
 	useFact := fs.Bool("fact", false, "parse data as FACT (implied by a .fact data filename)")
 	out := fs.String("o", "", "output file (default stdout)")
 	pos, err := parseMixed(fs, args)
@@ -323,6 +332,12 @@ func renderCmd(args []string) int {
 		data, err = parseTxtar(dataBytes)
 	case *useFact || strings.HasSuffix(pos[1], ".fact"):
 		data, err = bindFacts(dataBytes)
+	case strings.HasSuffix(pos[1], ".data"):
+		name := schemaOf(pos[1])
+		var schema []byte
+		if schema, err = os.ReadFile(name); err == nil {
+			data, err = bindRec([]rec.File{{Name: name, Text: string(schema)}}, []rec.File{{Name: pos[1], Text: string(dataBytes)}})
+		}
 	default:
 		err = json.Unmarshal(dataBytes, &data)
 	}
@@ -361,45 +376,36 @@ func bindFacts(src []byte) (map[string]any, error) {
 }
 
 // parseTxtar parses a txtar archive into a template data map. See
-// the package comment for the member conventions: data.fact carries
-// the facts, every other .txt member is content injected as a string
-// field named after the file.
+// the package comment for the member conventions: the records, or
+// data.fact, are the data, and every .txt member is content injected as
+// a string field named after the file.
 func parseTxtar(data []byte) (map[string]any, error) {
 	files := parseArchive(string(data))
 	if len(files) == 0 {
 		return nil, errors.New("txtar parse: empty archive")
 	}
 
-	var factSrc []byte
-	factPresent := false
 	content := map[string]string{}
 	for _, f := range files {
-		switch {
-		case f.name == "data.fact":
-			factPresent = true
-			factSrc = []byte(f.data)
-		case strings.HasSuffix(f.name, ".txt"):
-			key := strings.TrimSuffix(f.name, ".txt")
+		if key, ok := strings.CutSuffix(f.name, ".txt"); ok {
 			if _, dup := content[key]; dup {
 				return nil, fmt.Errorf("txtar: duplicate member %q", f.name)
 			}
 			content[key] = strings.TrimRight(f.data, " \t\r\n")
 		}
 	}
-	if !factPresent {
-		return nil, errors.New("txtar: missing required file data.fact")
-	}
-
-	out, err := bindFacts(factSrc)
+	out, err := archiveData(files)
 	if err != nil {
-		return nil, fmt.Errorf("txtar: %w", err)
+		return nil, err
+	}
+	if out == nil {
+		return nil, errors.New("txtar: no data: want .rec and .data members, or data.fact")
 	}
 
-	// Content members own their keys; data.fact may not also set
-	// them (the FACT duplicate rule, extended to the archive).
+	// Content members own their keys; the data may not also set them.
 	for key, text := range content {
 		if _, exists := out[key]; exists {
-			return nil, fmt.Errorf("txtar: data.fact has %q key but %s.txt is also present", key, key)
+			return nil, fmt.Errorf("txtar: the data has %q but %s.txt is also present", key, key)
 		}
 		out[key] = text
 	}

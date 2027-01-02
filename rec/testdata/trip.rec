@@ -1,0 +1,40 @@
+# A trip's shared expenses, the schema the tests read by: it uses every
+# part of the language. Read with names.rec, its ids and names, and
+# iso.rec, the currencies.
+
+currency = str in iso
+declared = currency in (settle.code cur.code)
+person   = id
+entry    = str /[0-9A-HJKMNP-TV-Z]{26}/
+label    = visible /[^ A-Z]+/ bytes <= 60
+text     = str /.*[^ \t\n\r].*/
+money(c) = dec > 0 scale iso[c].digits
+settled  = {cur:declared amount:money(cur)}
+
+# The currency all is settled in, the others used, and their rates.
+settle  code:currency symbol:str?                                at settle                        once
+cur     code:currency symbol:str?                                at cur/{code}
+rate    from:declared rate:dec>0 to:declared                     at rate/{foreign:declared}
+        check RateSame: from != to
+        check RateSettle: from == settle[].code or to == settle[].code
+        check Foreign: foreign == from or foreign == to
+guest   name                                                     at guest/{id:person}
+        check NameTaken: unique name
+
+# An expense, a payment and a note; a correction of one, or none to drop it.
+x       date cur:declared amount:money(cur) settle:settled? place:text? tag:label? payer:person
+        sharers:[id:person (w:int>=1 | fixed:money(cur))] len>=1 desc:text
+                                                                 at e/{id:entry}                  once
+        check OnceEach: distinct sharers.id
+        check FixedOver: sum sharers.fixed <= amount
+        check FixedRest: any sharers.w or sum sharers.fixed == amount
+        check OverrideHome: settle == none or settle.cur != cur
+        check SettledHome: settle == none or settle.cur == settle[].code
+p       date cur:declared amount:money(cur) settle:settled? payer:person payee:person
+                                                                 at e/{id:entry} | pay/{id:entry} once
+        check PaySame: payer != payee
+        check OverrideHome: settle == none or settle.cur != cur
+        check SettledHome: settle == none or settle.cur == settle[].code
+n       date place:text? tag:label? desc:text                    at e/{id:entry}                  once
+r       (id:entry rep:(x | p | n) | none)                        at r/{edited:entry}              once
+tag     tag:label?                                               at t/{entry}

@@ -10,7 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"repani.com/dec"
 	"repani.com/pica"
+	"repani.com/pica/desk"
+	"repani.com/row"
 )
 
 func TestParseTxtar_FactsAndContent(t *testing.T) {
@@ -69,7 +72,7 @@ func TestParseTxtar_EmptyDataFact(t *testing.T) {
 func TestParseTxtar_MissingDataFact(t *testing.T) {
 	_, err := parseTxtar([]byte("-- body.txt --\nx\n"))
 	if err == nil || !strings.Contains(err.Error(), "data.fact") {
-		t.Fatalf("want missing-data.fact error, got %v", err)
+		t.Fatalf("want no-data error, got %v", err)
 	}
 }
 
@@ -143,6 +146,66 @@ func TestBindFacts_Plain(t *testing.T) {
 	}
 	if got["a"].(map[string]any)["b"] != int64(1) || got["flag"] != true {
 		t.Errorf("bindFacts wrong: %+v", got)
+	}
+}
+
+// records is an archive of records: a type of one record, one of many
+// with rows of its schema's, and one with none.
+const records = `-- s.rec --
+now   seen:utc temp:f64 price:dec wind:dur? tags:[t:str]  at now
+day   date hi:int                                         at day/{date}
+spot  name:str temp:f64                                   at spot/{name}
+  - Marina 28
+  - Kourion 27.5
+gone  x:int                                               at gone
+none_yet  x:int                                           at none_yet/{k:str}
+-- a.data --
+now
+  seen 2026-07-10T05:30:00Z
+  temp 26.4
+  price 1250000.50
+  wind none
+  tags news cyprus
+day 2026-07-11
+  hi 30
+-- b.data --
+day 2026-07-10
+  hi 31
+spot Marina
+  temp 29
+-- body.txt --
+prose
+`
+
+func TestParseTxtar_Records(t *testing.T) {
+	m, err := parseTxtar([]byte(records))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]any{
+		"now": map[string]any{"seen": "2026-07-10T05:30:00.000Z", "temp": 26.4, "price": dec.Of(row.Decimal{Mantissa: 125000050, Scale: 2}),
+			"wind": nil, "tags": []any{"news", "cyprus"}},
+		"day":      []any{map[string]any{"date": "2026-07-11", "hi": int64(30)}, map[string]any{"date": "2026-07-10", "hi": int64(31)}},
+		"spot":     []any{map[string]any{"name": "Kourion", "temp": 27.5}, map[string]any{"name": "Marina", "temp": 29.0}},
+		"none_yet": []any{},
+		"body":     "prose",
+	}; !reflect.DeepEqual(m, want) {
+		t.Errorf("got %#v\nwant %#v", m, want)
+	}
+	src, err := desk.Render("t", "{{amount .now.price 1}} {{.now.price}} {{shortTime .now.seen}}\n\n{{range .day}}{{shortDate .date}} {{end}}\n", m, desk.Refuse)
+	if err != nil || string(src) != "1,250,000.5 1250000.50 05:30\n\nSat 11 Fri 10 \n" {
+		t.Errorf("rendered %q, %v", src, err)
+	}
+	for what, c := range map[string]struct{ archive, want string }{
+		"both forms":    {records + "-- data.fact --\n", "data.fact beside"},
+		"no schema":     {"-- a.data --\nnow\n", "need their schema"},
+		"a fault":       {strings.Replace(records, "hi 31", "hi hot", 1), "b.data:2: hi:"},
+		"a schema's":    {strings.Replace(records, "hi:int", "hi:nope", 1), "s.rec:2:"},
+		"a name shared": {records + "-- now.txt --\nx\n", `"now"`},
+	} {
+		if _, err := parseTxtar([]byte(c.archive)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", what, err, c.want)
+		}
 	}
 }
 
@@ -305,13 +368,17 @@ func writeFiles(t *testing.T, files map[string]string) string {
 
 func TestRenderCmd(t *testing.T) {
 	dir := writeFiles(t, map[string]string{
-		"t.tmpl":    "{{.title}}",
-		"bad.tmpl":  "{{.title}}\n\n.bogus\n",
-		"d.json":    `{"title":"from json"}`,
-		"d.fact":    "title: str = \"from fact\"\n",
-		"-x":        `{"title":"dash file"}`,
-		"arc.fact":  "-- data.fact --\ntitle: str = \"from txtar\"\n",
-		"loose.txt": "title: str = \"from fact by flag\"\n",
+		"t.tmpl":     "{{.title}}",
+		"bad.tmpl":   "{{.title}}\n\n.bogus\n",
+		"d.json":     `{"title":"from json"}`,
+		"d.fact":     "title: str = \"from fact\"\n",
+		"r.rec":      "page title:str at page\n",
+		"r.data":     "page\n  title \"from records\"\n",
+		"r.tmpl":     "{{.page.title}}",
+		"alone.data": "page\n  title x\n",
+		"-x":         `{"title":"dash file"}`,
+		"arc.fact":   "-- data.fact --\ntitle: str = \"from txtar\"\n",
+		"loose.txt":  "title: str = \"from fact by flag\"\n",
 	})
 	in := func(name string) string { return filepath.Join(dir, name) }
 	run := func(args ...string) (int, string, string) {
@@ -340,6 +407,13 @@ func TestRenderCmd(t *testing.T) {
 	}
 	if rc, out, _ := run(in("t.tmpl"), "-fact", in("loose.txt")); rc != 0 || out != "from fact by flag\n" {
 		t.Errorf("-fact flag: rc=%d out=%q", rc, out)
+	}
+	// A .data file is read by the .rec file beside it.
+	if rc, out, errOut := run(in("r.tmpl"), in("r.data")); rc != 0 || out != "from records\n" {
+		t.Errorf("data suffix: rc=%d out=%q stderr=%q", rc, out, errOut)
+	}
+	if rc, _, errOut := run(in("r.tmpl"), in("alone.data")); rc != 1 || !strings.Contains(errOut, "alone.rec") {
+		t.Errorf("no schema beside: rc=%d stderr=%q", rc, errOut)
 	}
 	// -txtar wins over the .fact suffix.
 	if rc, out, _ := run("-txtar", in("t.tmpl"), in("arc.fact")); rc != 0 || out != "from txtar\n" {

@@ -85,3 +85,36 @@ func TestHTMLPageTemplatedDoc(t *testing.T) {
 		t.Errorf("want both-present error, got %v", err)
 	}
 }
+
+// A page's records stand where data.fact did.
+func TestHTMLPageRecords(t *testing.T) {
+	archive := `-- s.rec --
+company name:str at company
+p path:str summary:str at p/{path}
+-- s.data --
+company
+  name "Repani <Ltd>"
+p x/b
+  summary second
+p x/a
+  summary first
+-- index.t.tmpl --
+{{.company.name}}
+
+{{table "6L *L" "path | what" .p "path" "summary"}}
+-- page.tmpl --
+<title>{{.Facts.company.name}}</title>{{.Article}}
+`
+	out, err := htmlPage(archive, "index")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"<title>Repani &lt;Ltd&gt;</title>", "<tr><td>x/b</td><td>second</td></tr>\n<tr><td>x/a</td>"} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if _, err := htmlPage(strings.Replace(archive, "{{.company.name}}", "{{.company.nope}}", 1), "index"); err == nil {
+		t.Error("want an error for a field the records do not have")
+	}
+}

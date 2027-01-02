@@ -8,8 +8,8 @@
 // which parses the result before returning it, so a template bug is
 // an error with a line number, never an invalid document on air.
 //
-// Data arrives already bound (fact.Bind, encoding/json, or plain
-// Go values); loading and scheduling belong to the caller.
+// Data arrives already bound (from records, fact.Bind, encoding/json,
+// or plain Go values); loading and scheduling belong to the caller.
 package desk
 
 import (
@@ -19,6 +19,7 @@ import (
 	"strings"
 	"text/template"
 
+	"repani.com/dec"
 	"repani.com/pica"
 	"repani.com/typeset/format"
 )
@@ -26,7 +27,8 @@ import (
 // Funcs returns the template function set: the house formatting
 // (round, decimal, amount, trunc, pad, shortTime, shortDate, dur),
 // join, and table. The numeric helpers accept any numeric value,
-// since JSON binds numbers as float64 and FACT as int. A float64
+// since JSON binds numbers as float64, FACT as int and records
+// as any of int64, float64 and dec.Big. A float64
 // written with none of them prints as Go prints it, 1250000 as
 // 1.25e+06.
 func Funcs() template.FuncMap {
@@ -79,6 +81,8 @@ func toFloat(v any) (float64, error) {
 		return float64(n), nil
 	case uint64:
 		return float64(n), nil
+	case dec.Big:
+		return strconv.ParseFloat(n.String(), 64)
 	default:
 		return 0, fmt.Errorf("expected a number, got %T", v)
 	}
@@ -135,7 +139,7 @@ func Render(name, src string, data any, missing Missing) ([]byte, error) {
 // Rows extracts the named fields from a slice of objects as one
 // string per cell, formatted with %v but for a float, which sets in
 // plain digits and never with an exponent: the row shape the
-// data-driven helpers share (JSON objects and FACT instances both bind
+// data-driven helpers share (JSON objects, records and FACT instances bind
 // to maps).
 // A missing field or a non-object row is an error, never a silently
 // blank cell.

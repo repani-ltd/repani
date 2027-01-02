@@ -69,7 +69,7 @@ DESIGN.t §10):
 
 `cmd/pica` is the toolchain: one generation stage, then a writer.
 
-    pica render page.tmpl data.json        # Go template -> source doc
+    pica render page.tmpl page.data        # Go template -> source doc
     pica render ... | pica text            # source -> text page
     pica render ... | pica pdf -o p.pdf    # source -> PDF, in its .layout
     pica spec                              # the language reference
@@ -81,7 +81,9 @@ in the binary (it is `doc.go`'s package comment, so it cannot
 drift from the parser), and validation errors are loud and carry
 line numbers.
 
-`render` executes Go text/templates (via `desk`) with the house
+`render` executes Go text/templates (via `desk`) over records
+(`page.data`, read by the `page.rec` beside it; `rec spec`), FACT or
+JSON, with the house
 value formatters (round, decimal, amount, trunc, pad, join,
 shortTime, shortDate, dur) and one structure helper, `table`, which
 emits a `.fmt` table block from a rows slice plus field names

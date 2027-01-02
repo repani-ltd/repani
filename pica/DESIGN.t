@@ -683,8 +683,8 @@ The stylebook, §13's first member after tab, was split by that question and
 retired. The value functions are repani.com/typeset/format, plain Go that knows
 no language; the template vocabulary over them, the table helper and Render are
 pica's desk. A writer that wants no templates imports format and nothing of
-pica. Loading data stays with the CLI (§10): the loaders depend on fact, a
-product, which no primitive may import.
+pica. Loading data stays with the CLI (§10): the loaders depend on rec and fact,
+products, which no primitive may import.
 
 # 15. One mono face, every glyph (decided 2026-09-05)
 
@@ -1162,6 +1162,15 @@ Weighed and left: landscape paper and the writer's own words in a document's
 language (both in TASKS.t, with their triggers); a label row ("^") below a
 table's first; a wider gutter where numbers meet text; counted headings and
 cross-references, for typed ones can be found with grep.
+
+# 29. Data is records (decided 2027-01-02)
+
+rec's .data files take FACT's place: a schema stands apart from the data, so a
+wrong name, type or reference is told at its line. The CLI takes them wherever
+it took data.fact, and data.fact still, until the pages made from it have moved;
+one input holds one or the other. A record type binds under its name: the record
+itself when its key has no hole, else the list of its records in the order
+written, which is what list(ref(kind)) had to be spelled out for.
 
 .width 48
 .cols 2

@@ -1,0 +1,15 @@
+# Test currencies: twelve of ISO 4217's.
+
+iso  code:str /[A-Z]{3}/ digits:int >= 0 name:str    at iso/{code} rows
+  - AUD 2 "Australian dollar"
+  - CAD 2 "Canadian dollar"
+  - CHF 2 "Swiss franc"
+  - CNY 2 "Chinese yuan"
+  - EUR 2 Euro
+  - GBP 2 "Pound sterling"
+  - HKD 2 "Hong Kong dollar"
+  - JPY 0 "Japanese yen"
+  - KRW 0 "South Korean won"
+  - KWD 3 "Kuwaiti dinar"
+  - THB 2 "Thai baht"
+  - USD 2 "US dollar"

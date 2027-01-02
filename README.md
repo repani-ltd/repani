@@ -10,6 +10,12 @@ directory is one project; its import path is `repani.com/<dir>/...`.
 - `row/`   -- ROW typed rows: positional typed values as bytes, in
              Go and JavaScript, and the `row` CLI
              (`go install repani.com/row/cmd/row@latest`)
+- `rec/`   -- REC, records: a stream's or a file's record types as text,
+             rows and `.data` files read and checked by them, in Go and
+             JavaScript (`REC.t`), and the `rec` CLI
+             (`go install repani.com/rec/cmd/rec@latest`)
+- `dec/`   -- exact decimal arithmetic over ROW's decimals, in Go and
+             JavaScript
 - `krypta/` -- every cryptographic construction used under
              repani.com, in Go and JavaScript: hashes and derived
              keys, authenticated encryption, on Ascon (NIST SP

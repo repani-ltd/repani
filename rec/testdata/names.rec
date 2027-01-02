@@ -1,0 +1,11 @@
+# The forms of what a trip's records name: ids and names, types only, read
+# beside trip.rec.
+
+id = str /[0-9A-HJKMNP-TV-Z]{8}/
+
+# A word that holds no character that shows nothing or moves what follows
+# it: no control, no space but the ASCII one, no zero-width or bidi mark,
+# no line separator, no blank filler, variation selector or tag.
+visible = str /[^\x00-\x1f\x7f-\x9f\xa0\xad\u{34f}\u{61c}\u{115f}\u{1160}\u{1680}\u{180e}\u{2000}-\u{200f}\u{2028}-\u{202f}\u{205f}-\u{206f}\u{2800}\u{3000}\u{3164}\u{fe00}-\u{fe0f}\u{feff}\u{ffa0}\u{fff9}-\u{fffb}\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]*/
+
+name = visible /[^ A-Z0-9_-][^ A-Z]*/ bytes <= 60

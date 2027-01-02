@@ -1,7 +1,7 @@
 # repani (module repani.com)
 
 One Go module. Top-level directories are either products with
-their own CLAUDE.md (`pica/`, `fact/`, `row/`, `kiosk/`, `chrometest/`) or primitive
+their own CLAUDE.md (`pica/`, `fact/`, `row/`, `rec/`, `dec/`, `kiosk/`, `chrometest/`) or primitive
 packages (`krypta/`, `durable/`, `golay/`) or the typesetting family
 (`typeset/`: one directory, one package per member --
 `typeset/format`, `typeset/wrap` with its optional hyphenation
@@ -37,7 +37,7 @@ are the contract.
   when done (the resulting decision goes to the project's
   DESIGN.t). Add tasks there, not to memory or chat.
 - CLIs live in `<project>/cmd/<tool>`: `pica/cmd/pica`,
-  `fact/cmd/fact`.
+  `fact/cmd/fact`, `row/cmd/row`, `rec/cmd/rec`.
 - Install the post-commit hook once per clone with
   `cp fact/docs/post-commit .git/hooks/`; it rebuilds `~/bin/fact`
   and `~/bin/pica` after commits touching Go source.

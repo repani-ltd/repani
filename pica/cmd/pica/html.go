@@ -4,19 +4,21 @@
 //
 //	NAME.t      the document selected by -page NAME; rendered by the
 //	            writer and handed to the template as .Article
-//	NAME.t.tmpl the same, but first expanded over data.fact by
+//	NAME.t.tmpl the same, but first expanded over the data by
 //	            desk.Render, as pica render expands a template, but a
 //	            missing key an error (desk.Refuse), so prose states
 //	            each fact once and never a fact it does not have; a
 //	            page has one of NAME.t and NAME.t.tmpl, never both
 //	page.tmpl   the Go html/template executed for the page
-//	data.fact   typed values under their keys (optional)
+//	*.rec       the page's records and their schema, or data.fact in
+//	*.data      their place; either binds as pica render binds it,
+//	            and the page sees it as .Facts (optional)
 //	*.html      raw trusted fragments under their stem (.mark for
 //	*.svg       mark.svg): the shell's own pieces, not documents
 //
 // The template also sees .Title, .Byline, .Rights and .Layout from
 // the document, and .Page (the selected name). html/template
-// escapes every fact value in context; the article and the raw
+// escapes every value of the data in context; the article and the raw
 // members are the only trusted HTML, and pica rendered or was
 // handed them. The archive is the page's single source: the same
 // file a visitor can fetch reproduces the page.
@@ -68,7 +70,7 @@ func htmlCmd(args []string) int {
 }
 
 // pageData is what page.tmpl executes against: the document's
-// rendering and metadata, the selected page name, the facts, and
+// rendering and metadata, the selected page name, the data, and
 // the raw members.
 type pageData struct {
 	Page    string
@@ -89,7 +91,6 @@ func htmlPage(archive, page string) ([]byte, error) {
 	}
 	var docSrc, tmplSrc string
 	haveDoc, haveTmpl, docIsTmpl := false, false, false
-	var factSrc []byte
 	raw := map[string]template.HTML{}
 	for _, f := range files {
 		switch {
@@ -101,8 +102,6 @@ func htmlPage(archive, page string) ([]byte, error) {
 			docIsTmpl = f.name == page+".t.tmpl"
 		case f.name == "page.tmpl":
 			tmplSrc, haveTmpl = f.data, true
-		case f.name == "data.fact":
-			factSrc = []byte(f.data)
 		case strings.HasSuffix(f.name, ".html") || strings.HasSuffix(f.name, ".svg"):
 			stem := f.name[:strings.LastIndexByte(f.name, '.')]
 			if _, dup := raw[stem]; dup {
@@ -117,13 +116,12 @@ func htmlPage(archive, page string) ([]byte, error) {
 	if !haveTmpl {
 		return nil, errors.New("txtar: no member page.tmpl")
 	}
-	facts := map[string]any{}
-	var err error
-	if factSrc != nil {
-		facts, err = bindFacts(factSrc)
-		if err != nil {
-			return nil, err
-		}
+	facts, err := archiveData(files)
+	if err != nil {
+		return nil, err
+	}
+	if facts == nil {
+		facts = map[string]any{}
 	}
 	if docIsTmpl {
 		// The page's copy is expanded as pica render expands any

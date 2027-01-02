@@ -7,13 +7,12 @@ Render:
     pica render -txtar page.tmpl content.txtar | pica text
     pica render -txtar page.tmpl content.txtar | pica pdf -o page.pdf
 
-The txtar archive supplies data.yaml (structured fields), body.txt
-(the synopsis prose, injected as .body) and sources.txt (injected
-as .sources).
+The txtar archive supplies bulletin.data, records read by
+bulletin.rec, and body.txt (the synopsis prose, injected as .body).
 */ -}}
 LIMASSOL WEATHER BULLETIN
 
-{{shortDate .issued}} {{shortTime .issued}} issue {{.issue}}
+{{shortDate .bulletin.issued}} {{shortTime .bulletin.issued}} issue {{.bulletin.issue}}
 
 # Synopsis
 
@@ -30,30 +29,30 @@ Sunshine  {{dur .current.sunshine}} since dawn
 .end
 
 .pre
-{{.metar}}
+{{.bulletin.metar}}
 .end
 
 # 5-day Forecast
 
 .fmt 6L *L 4R 4R 5R
 ^Day | Conditions | Hi | Lo | Rain
-{{range .daily}}{{shortDate .date}} | {{.summary}} | {{round .hi}} | {{round .lo}} | {{round .rain}}%
+{{range .day}}{{shortDate .date}} | {{.summary}} | {{round .hi}} | {{round .lo}} | {{round .rain}}%
 {{end}}.end
 
 # Sea
 
 .fmt 28 9L 6R *R
 ^Water | Temp | Waves
-{{range .sea}}{{.spot}} | {{decimal .temp 1}} C | {{.wave}}
+{{range .spot}}{{.name}} | {{decimal .temp 1}} C | {{.wave}}
 {{end}}.end
 
 # Outlook
 
-{{.outlook}}
+{{.bulletin.outlook}}
 
 ---
 
-{{range .sources}}.link {{.}}
+{{range .bulletin.sources}}.link {{.}}
 {{end}}.link https://limasoul.com limasoul
 
 .width 40
