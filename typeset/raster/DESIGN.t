@@ -344,10 +344,10 @@ first.
 Its height is the row count, 0 to 255. It never clears a board: rows past the
 height are removed, a greater height adds blank rows, and the rows between stay.
 Height 0 blanks the screen, and is sent only to do that, never as the start of a
-board or an update. A width other than the board's blanks every row, as rows
-laid out for one do not fit the other. len counts the bytes after it, so that
-fields can be added at the end and an older reader passes over them. A board's
-name and how often to ask for it stay with what carries it.
+board or an update. Only the height adds or removes rows: at a new width they
+stay, clipped if they are longer, until others come. len counts the bytes after
+it, so that fields can be added at the end and an older reader passes over them.
+A board's name and how often to ask for it stay with what carries it.
 .term as of and valid for (agreed)
 As of is when the data is from, in seconds, and valid for is how long it holds,
 in minutes, up to 45 days, so that a screen can say a board is old when its
@@ -367,13 +367,11 @@ segment's ground and no link, so a bar reaches the edge. Spaces that this would
 give anyway are not sent, which keeps one encoding to a screen.
 .term a row longer than the width (agreed)
 Where a board is made it is an error: the encoder holds every row to the width
-of its header. Where one is shown it is clipped, with … in the last column, as a
-row can still come from another's program, or from an update laid out for a
-wider board. It is never wrapped, which would push down the rows below, and
-never widens the board. A link that is cut keeps its whole target. The … is
-there because a silent cut misleads: 25101189 cut to 251011 still looks like a
-number. Weighed: refusing the board, when one bad row would blank a wall; and
-passing over the row, when the old one would stay and look current.
+of its header. Where one is shown it is clipped at the width and nothing more:
+no wrapping and no mark. Raster does nothing clever (Pavlos), and this comes
+only of a producer that sends a new width without the rows laid out for it.
+Weighed: … in the last column, to show the cut; refusing the board; passing over
+the row.
 .term the style byte (agreed)
 Eight colours, bold and links, for good: no other style can come after them,
 where the colour bytes now have room. The order of the bits is proposed:
@@ -403,12 +401,14 @@ today's. Deflated it is 4 per cent less, so what it is for is that there is less
 to the format. Left out: a byte for a run of spaces, which would make it 47 per
 cent and the text no longer plain.
 .term width (agreed)
-Any from 15 to 92, one to a board, stated by the header; the two ends are not
-final. 20 is for half a phone's screen, or a wall read from afar. Weighed: a
-short list of widths, 20 and 40 first; two bits of the role byte, Pavlos's, or
-the last segment's end, both before there was a header; the record `FE W`
-(variable width, below); rows of 20 on a board of 40 as large text, set aside
-since a title needs its forty columns and a role can make a row taller.
+Any the byte holds, 0 to 255, one to a board, stated by the header. 0 has no
+meaning of its own: every row is clipped to nothing. 20 is for half a phone's
+screen, or a wall read from afar. Weighed: 15 to 92, two ends to remember where
+the byte has its own; a short list of widths, 20 and 40 first; two bits of the
+role byte, Pavlos's, or the last segment's end, both before there was a header;
+the record `FE W` (variable width, below); rows of 20 on a board of 40 as large
+text, set aside since a title needs its forty columns and a role can make a row
+taller.
 .term a taller row
 The line height is one for the whole board. To let a title or a heading be
 larger by its role: text rows share one height, and a renderer may make a row
