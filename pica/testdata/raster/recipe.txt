@@ -1,0 +1,57 @@
+48 rows of 40
+title   |Φακές με πορτοκάλι — lentil soup        |
+        0-32 white on blue
+title   |with orange                             |
+        0-11 white on blue
+text    |by the test kitchen — 2 Jan 2027        |
+text    |                                        |
+text    |Serves four, in fifty minutes. It’s     |
+text    |better the next day, so make it the     |
+text    |evening before and do not add the orange|
+        19-26 default on default bold
+text    |until you warm it up.                   |
+text    |                                        |
+heading |Ingredients                             |
+        0-11 cyan on default bold
+text    |                                        |
+text    |• 300 g small brown lentils             |
+text    |• 1 large onion, finely chopped         |
+text    |• 2 carrots, in coins                   |
+text    |• 3 tbsp olive oil, and more at         |
+text    |  the table                             |
+text    |• 1 unwaxed orange: its zest in strips, |
+text    |  its juice kept apart                  |
+text    |• 2 φύλλα δάφνης                        |
+text    |                                        |
+heading |Method                                  |
+        0-6 cyan on default bold
+text    |                                        |
+text    |1. Rinse the lentils. Cover them        |
+text    |   with cold water, bring it to         |
+text    |   the boil and drain.                  |
+text    |2. Soften the onion and carrots in the  |
+text    |   oil for eight minutes, lid on.       |
+text    |3. Add the lentils, the bay, the zest   |
+text    |   and 1.2 litres of water. Simmer for  |
+text    |   half an hour; salt only at the end,  |
+        17-37 default on default bold
+text    |   or the skins stay hard.              |
+text    |4. Take out the bay. Stir in            |
+text    |   the juice and serve.                 |
+text    |                                        |
+heading |Σημείωση                                |
+        0-8 cyan on default
+text    |                                        |
+text    |Οι φακές δεν χρειάζονται μούλιασμα από  |
+text    |το προηγούμενο βράδυ.                   |
+text    |                                        |
+text    |  A soup that waits for you is worth    |
+text    |  two that you wait for.                |
+text    |                — Nobody’s grandmother  |
+text    |                                        |
+rule    ||
+text    |                                        |
+text    |More soups                              |
+        0-10 default on default https://example.org/recipes/fakes?lang=el
+text    |                                        |
+footer  |Made up for a test · repani.com         |

@@ -691,7 +691,7 @@ products, which no primitive may import.
 A writer that set pica documents as raster pages, pica/cell, was built that week
 and retired on 2026-10-04 with the first raster it wrote to
 (`~/repos/_attic/pica-cell`); one for the raster that replaced it,
-typeset/raster, waits for a consumer. What it left is the face.
+typeset/raster, came on 2027-01-02 (§30). What it left is the face.
 
 A glyph that a face lacks comes from another, whose advance differs by a hair,
 and every such glyph moves the rest of its row. Eight open monospace families
@@ -1177,6 +1177,38 @@ it took data.fact, and data.fact still, until the pages made from it have moved;
 one input holds one or the other. A record type binds under its name: the record
 itself when its key has no hole, else the list of its records in the order
 written, which is what list(ref(kind)) had to be spelled out for.
+
+# 30. A document on a raster (built 2027-01-02)
+
+Driver: a web site read on phones wants recipes, lists of places and the like as
+raster boards. So the writer §15 tells of exists again, as Doc.Raster
+(raster.go), anew for the new format. Pavlos asked for the writer, with the
+language as it is and the width the document's own. The choices below are
+Claude's, for Pavlos to look at; raster itself is at a candidate state, and they
+may move with it.
+
+.item IT IS IN THE ROOT, beside Text and HTML. The root imported typeset/raster
+already, through tbl, and the writer needs the line breaks and the table no
+other package sees.
+.item IT SETS WHAT THE MARKS MEAN, as HTML does, since a board is no markup:
+dashes and quotation marks are set, a heading has no "#" and emphasis no
+underscores. Its lines are the text page's in all else.
+.item TWO HEADINGS, ONE ROLE. Raster has one role for a heading, so a section's
+is cyan and bold and a subsection's cyan.
+.item A TABLE'S LABELS ARE CYAN WITH NO RULE UNDER THEM, for their role says
+what they are. A total is bold under a rule, which is the board's and runs its
+whole width; where a box runs down through it there is none. A note is a row of
+text.
+.item NOT TBL.SET, which refuses a note. Its layout is used and its rules for a
+header are kept, so a table looks the same made either way.
+.item THE TITLE is as typed, not in capitals: a Greek word in capitals drops its
+accents, which is an author's to do. The byline stands under the bar.
+.item A LONG VERBATIM LINE turns over at "→", as raster's list has no "⏎".
+.item WHAT A BOARD CANNOT HOLD IS AN ERROR that says where: a character, a URL
+over 255 bytes, a 256th row. There is none for the width, as Parse takes none
+over 200.
+.item LANGUAGE AND TIMES are left unstated, for the program that has the
+document to fill in.
 
 .width 48
 .cols 2

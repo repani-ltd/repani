@@ -3,9 +3,11 @@ Package pica parses a minimal, troff-inspired source language
 into a typed document and renders it through width-disciplined
 writers: a plain-text writer (Doc.Text) for fixed-width monospace
 pages, an HTML writer (Doc.HTML) for one semantic <article>
-fragment the browser lays out, and -- via the block model --
-richer writers such as the pica PDFs, their prose proportional by
-default and monospace with .font mono.
+fragment the browser lays out, a raster writer (Doc.Raster) for a
+board of coloured text on a screen (repani.com/typeset/raster),
+and -- via the block model -- richer writers such as the pica
+PDFs, their prose proportional by default and monospace with .font
+mono.
 
 The language inherits troff's principles, not its vocabulary:
 fill mode is the default (the writer owns wrapping, justification,
@@ -135,7 +137,8 @@ be LF or CRLF; the CR is never content, not even inside .pre.
 
 Parse also fits every table to the document width, so a table
 whose columns cannot fit is a parse error (with its line): a
-document Parse accepts, every writer renders.
+document Parse accepts, every writer renders, but for what its
+medium cannot hold (a character, a row past a raster's last).
 
 Every command is part of the typesetting language: Parse types each
 into a Doc block, and each writer decides that block's rendering in
@@ -170,11 +173,22 @@ turns over gains half-line gaps between items, where the text page
 stays tight). Structural commands (.fmt, .pre, .end) and the layout
 trailer never appear in any output.
 
-A word "--" is the typescript's dash. HTML and the sans PDF set it
-as the em dash it stands for, held to the word before it so that no
-line opens with one, in the title, the byline and wherever prose, a
-heading or a label is. The text page and a mono PDF keep it as
-typed, and so do table cells and verbatim lines everywhere.
+A raster board is .width columns wide and a row for each line, its
+lines broken as the text page's. The title is a bar, white on blue;
+headings and a table's labels are cyan, a section's heading bold; a
+.term label and a total row are bold; a .link is a link, showing T or
+the URL; a long verbatim line turns over at "→". A board holds 255 rows
+at the most, a URL of 255 bytes once every character outside ASCII is
+percent-encoded, and only the characters RASTER.t lists: Latin, Greek
+and Cyrillic letters, the common marks, arrows, box lines and blocks,
+no emoji. A document with more is an error of this writer, naming the
+line, and not of pica check.
+
+A word "--" is the typescript's dash. HTML, a raster and the sans PDF
+set it as the em dash it stands for, held to the word before it so
+that no line opens with one, in the title, the byline and wherever
+prose, a heading or a label is. The text page and a mono PDF keep it
+as typed, and so do table cells and verbatim lines everywhere.
 
 The marks " and ' are the typescript's quotation marks and
 apostrophe. Where a dash is set they are curled, and in a table's
@@ -215,14 +229,14 @@ make an escape unnecessary:
 Each writer renders the one meaning in its own voice. The text
 page keeps the underscores verbatim -- the convention self-renders
 in plain text, so the wire carries them too. The HTML writer emits
-<em>. The sans PDF sets the span in the italic face, measured with
-the italic metrics so justification stays exact; emphasis there is
-whole-token, so punctuation attached to an emphasized word sets
-with it (the compositor's rule). The mono PDF blanks the two
-marker glyphs and strokes one continuous rule from the opening
-cell to the closing cell -- the typescript underline, occupying
-exactly the cells the text page gives to the underscores, so
-emphasis never moves a cell.
+<em>. A raster, which has no italic, sets the span bold. The sans
+PDF sets it in the italic face, measured with the italic metrics so
+justification stays exact; emphasis there is whole-token, so
+punctuation attached to an emphasized word sets with it (the
+compositor's rule). The mono PDF blanks the two marker glyphs and
+strokes one continuous rule from the opening cell to the closing cell
+-- the typescript underline, occupying exactly the cells the text page
+gives to the underscores, so emphasis never moves a cell.
 
 # Layout trailer
 
@@ -327,9 +341,10 @@ a letter for the fill -- on a cell as a leading ":code" mark
 every row under a format as its first token ("/b 10L 5R"); a
 cell's mark wins over the row code, the row code over the column.
 The form layout and HTML set them in a print palette, dark inks
-and pale fills; the text page and the flowing PDF layouts ignore
-them, so a colour must only repeat what the cell's text already
-says (a red REQUIRED, a yellow input).
+and pale fills, and a raster in its own eight colours; the text
+page and the flowing PDF layouts ignore them, so a colour must only
+repeat what the cell's text already says (a red REQUIRED, a yellow
+input).
 
 A ^ column takes no cell: the row's cells fill its other columns,
 and each run of ^ columns continues a box of the data row above,

@@ -1,0 +1,38 @@
+27 rows of 60
+title   |Boat hire: what a day costs                                 |
+        0-27 white on blue
+text    |by The Invented Boat Company — Season 2027                  |
+text    |                                                            |
+labels  |Boat             Morning      Afternoon                 €   |
+        0-57 cyan on default
+text    |                 08:00-12:00  13:00-18:00  with fuel        |
+text    |Dinghy, 4 m      yes          yes                      80.00|
+text    |Launch           yes          no                      145.50|
+        30-54 red on default
+text    |                 skipper                                    |
+text    |                 comes with                                 |
+text    |                 it, and may                                |
+text    |                 not be left                                |
+text    |                 ashore                                     |
+rule    ||
+text    |Both boats                                            225.50|
+        0-60 default on default bold
+text    |                                                            |
+text    |Deposit          REQUIRED             paid                  |
+        0-17 default on yellow
+        17-38 red on yellow
+        38-42 white on blue
+text    |                 back the same        by card only          |
+        0-50 default on yellow
+text    |                 evening                                    |
+        0-24 default on yellow
+text    |                                                            |
+heading |Before you set out                                          |
+        0-18 cyan on default bold
+text    |                                                            |
+text    | 9. Read the forecast twice, once on the quay.              |
+text    |10. Tell somebody ashore which bay you mean to reach, and   |
+text    |    when you will be back from it.                          |
+text    |                                                            |
+text    |bilge pump   4x 1.5 V, type D, in the locker under the seat |
+text    |VHF          channel 16                                     |

@@ -1,0 +1,57 @@
+40 rows of 40
+title   |Σουβλάκι στην πόλη                      |
+        0-18 white on blue
+text    |Checked 2 Jan 2027                      |
+text    |                                        |
+text    |Six places that grill over              |
+text    |charcoal. Prices are for a pitta        |
+text    |with everything in it.                  |
+text    |                                        |
+heading |Open late                               |
+        0-9 cyan on default bold
+text    |                                        |
+labels  |Place        Street                 €   |
+        0-37 cyan on default
+text    |Το Κάρβουνο  Λεωφόρος Ανέμων 12     4.50|
+text    |Two Skewers  Mill Lane 3, behind    5.20|
+text    |             the old cinema             |
+text    |Ο Μάστρος    Οδός Φάρου 41          4.00|
+text    |             cash only                  |
+rule    ||
+text    |Average                             4.57|
+        0-40 default on default bold
+text    |                                        |
+text    |Call Το Κάρβουνο                        |
+        0-16 default on default tel:+35722000111
+text    |Call Two Skewers                        |
+        0-16 default on default tel:+35722000112
+text    |                                        |
+heading |Lunch only                              |
+        0-10 cyan on default bold
+text    |                                        |
+labels  |Place        Days                  Until|
+        0-40 cyan on default
+text    |Η Γωνιά      Mon to Sat            15:00|
+        35-40 green on default
+text    |Smoke & Salt Tue to Fri            14:30|
+        35-40 green on default
+text    |Παλιός Μύλος closed until           shut|
+        36-40 red on default
+text    |             spring                     |
+text    |                                        |
+heading |How we chose                            |
+        0-12 cyan on default
+text    |                                        |
+text    |Meat  pork shoulder or chicken          |
+        0-6 default on default bold
+text    |  thigh, cut the same day               |
+text    |Bread  baked within a street or two     |
+        0-7 default on default bold
+text    |What we left out  anything              |
+        0-18 default on default bold
+text    |  with a drive-through                  |
+text    |                                        |
+text    |https://example.org/χάρτης?πόλη=1       |
+        0-33 default on default https://example.org/%CF%87%CE%AC%CF%81%CF%84%CE%B7%CF%82?%CF%80%CF%8C%CE%BB%CE%B7=1
+text    |                                        |
+footer  |Every place here is invented            |

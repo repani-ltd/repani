@@ -1,0 +1,28 @@
+22 rows of 80
+title   |The reading room at Ανάβρυτα: opening hours, rules and the year’s new books     |
+        0-75 white on blue
+text    |                                                                                |
+text    |This page names no width, so it has pica’s own, eighty. The room                |
+text    |is run by volunteers — three of them, in turn — and “silence” is                |
+text    |asked for but seldom had. Παρακαλούμε επιστρέφετε τα βιβλία στην                |
+text    |ώρα τους, γιατί κάποιος άλλος τα περιμένει.                                     |
+text    |                                                                                |
+heading |New this year                                                                   |
+        0-13 cyan on default
+text    |                                                                                |
+labels  |Title              What it is                                             Copies|
+        0-80 cyan on default
+text    |The Salt Road      a history of one village and its donkeys, told by           2|
+text    |                   the donkeys’ owners in their own words                       |
+text    |Μικρά κύματα       poems                                                       1|
+text    |How to Mend a Net  a manual, with drawings                                    12|
+rule    ||
+text    |                                                                              15|
+        0-80 default on default bold
+text    |                                                                                |
+text    |  A borrowed book is a promise, and a late one is a promise kept badly; we      |
+text    |  would rather have it late than not at all.                                    |
+text    |                                                      — the notice on the door  |
+text    |                                                                                |
+text    |https://example.org/books                                                       |
+        0-25 default on default https://example.org/books

@@ -51,7 +51,8 @@ The module splits by audience (the ledger for the split is
 DESIGN.t §10):
 
 - `pica` (root) -- the language: `Parse`, the text page, the HTML
-  fragment. It imports the typeset primitives and no font, so wire
+  fragment, and a board for a screen (`Doc.Raster`,
+  `repani.com/typeset/raster`). It imports the typeset primitives and no font, so wire
   clients parse without any.
 - `press` -- the compositor behind `press.PDF`, which sets the
   document in its trailer's `.layout`: flow (the document rendered

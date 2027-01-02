@@ -3,9 +3,10 @@
 Text typesetting library: the language, paragraphs and tables (the root
 package; it imports only the primitives `typeset/tbl`, the table
 language and its grid, and `typeset/wrap` with `typeset/wrap/hyphen`,
-the line breaker and its hyphenation, DESIGN.t sections 16 to 18, and
-`golang.org/x/text/unicode/norm`, which Parse reads a source
-through), with PDF primitives (`pdf/`, `pdf/ttf/`), the compositor
+the line breaker and its hyphenation, DESIGN.t sections 16 to 18,
+`typeset/raster`, the board `Doc.Raster` sets a document on, section
+30, and `golang.org/x/text/unicode/norm`, which Parse reads a source
+through; its writers are `text.go`, `html.go` and `raster.go`), with PDF primitives (`pdf/`, `pdf/ttf/`), the compositor
 and its layouts (`press/`: `press.PDF`, which sets a document in its
 trailer's `.layout` -- flow and report on the paged driver, form on
 its own, `press/form.go`, DESIGN.t sections 24 to 26 -- and

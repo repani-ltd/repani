@@ -1,0 +1,31 @@
+22 rows of 20
+title   |Λεωφορείο 14 to the |
+        0-19 white on blue
+title   |lighthouse          |
+        0-10 white on blue
+text    |by A. Driver        |
+text    |                    |
+text    |Every half hour,    |
+text    |except on the       |
+        0-7 default on default bold
+text    |longest day.        |
+text    |                    |
+labels  |Stop          Leaves|
+        0-20 cyan on default
+text    |Market         08:10|
+text    |Νοσοκομείο     08:25|
+text    |Lighthouse     08:40|
+text    |Road                |
+text    |                    |
+text    |Fare  2 €           |
+        0-6 default on default bold
+text    |Timetable enquiries |
+        0-19 default on default bold
+text    |  ask the driver    |
+text    |                    |
+text    |A--B--C--D--E--F--G→|
+text    |  --H               |
+text    |Where the lighthouse|
+        0-20 default on default geo:34.5,33.1
+text    |stands              |
+        0-6 default on default geo:34.5,33.1
