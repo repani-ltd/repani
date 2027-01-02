@@ -479,6 +479,42 @@ func TestTableErrors(t *testing.T) {
 	}
 }
 
+// A cell that a program builds is laid out as the same text in a row line
+// is: a letter and its accent typed apart are one, and a run of spaces is
+// one space. The program's own cells stay as they are, and are its own to
+// change once the row is added.
+func TestAddText(t *testing.T) {
+	const cafe = "Cafe\u0301"
+	for _, c := range []struct{ spec, text, want string }{
+		{"6R", cafe, "  Café"},
+		{"6C", cafe, " Café "},
+		{"4L!", cafe, "Café"},
+		{"4L", cafe, "Café"},
+		{"L", cafe, "Café"},
+		{"8L!", " a  b\n\tc ", "a b c   "},
+		{"8L", " a  b\n\tc ", "a b c   "},
+		{"8N", "1\t250", "   1 250"},
+	} {
+		fm, _, err := new(Formats).Apply(c.spec, 1, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var tb Table
+		cells := []Cell{{Text: c.text}}
+		if err := tb.Add(fm, Row{Cells: cells}); err != nil {
+			t.Errorf("%s %q: %v", c.spec, c.text, err)
+			continue
+		}
+		if cells[0].Text != c.text {
+			t.Errorf("%s %q: Add made the program's cell %q", c.spec, c.text, cells[0].Text)
+		}
+		cells[0].Text = "another"
+		if _, rows, err := tb.Layout(8); err != nil || len(rows[0].Lines) != 1 || rows[0].Lines[0][0].Text != c.want {
+			t.Errorf("%s %q: %+v, %v, want %q", c.spec, c.text, rows, err, c.want)
+		}
+	}
+}
+
 // A row without cells is blank or a rule, and a rule has none.
 func TestAddRoles(t *testing.T) {
 	fm, _, err := new(Formats).Apply("5L", 1, 1)

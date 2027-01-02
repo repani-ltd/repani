@@ -57,11 +57,13 @@ type RowBox struct {
 	Target    string
 }
 
-// Add appends a row under its resolved format. It refuses a data row
-// with more cells than its format has groups and a note row with no
-// data row before it; and, a host's mistake, a format of another grid
-// (every format of one table resolves from one full format), a rule
-// with cells, and a header, total or note row without any.
+// Add appends a row under its resolved format, with a copy of its cells
+// whose text is as ParseRow reads it, for a program that built them. It
+// refuses text a grid cannot show, a data row with more cells than its
+// format has groups and a note row with no data row before it; and, a
+// host's mistake, a format of another grid (every format of one table
+// resolves from one full format), a rule with cells, and a header, total
+// or note row without any.
 func (t *Table) Add(fm Format, r Row) error {
 	if len(t.entries) == 0 {
 		t.prev = -1
@@ -82,6 +84,14 @@ func (t *Table) Add(fm Format, r Row) error {
 		if r.Role == Note && !t.hasData() {
 			return errAt(r.Line, r.Cells[0].Col, ErrNote, "a note annotates the row above it")
 		}
+	}
+	r.Cells = slices.Clone(r.Cells)
+	for i, c := range r.Cells {
+		text, err := content(c.Text)
+		if err != nil {
+			return errAt(r.Line, c.Col, ErrText, "%v", err)
+		}
+		r.Cells[i].Text = text
 	}
 	e := entry{fm: fm, row: r}
 	// A ^ continues the box of the data row above, a note's included;

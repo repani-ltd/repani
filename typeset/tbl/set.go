@@ -3,9 +3,7 @@ package tbl
 import (
 	"errors"
 	"strings"
-	"unicode/utf8"
 
-	"golang.org/x/text/unicode/norm"
 	"repani.com/typeset/raster"
 )
 
@@ -59,9 +57,8 @@ func set(b *raster.Board, role raster.Role, lr LaidRow) error {
 }
 
 // segments is a line of boxes as a row's segments, what no box covers
-// being spaces on ground. The text is in NFC, which the board's
-// characters are, and a no-break space, which has done its work in the
-// layout, is a space.
+// being spaces on ground. A no-break space, which has done its work in
+// the layout, is a space.
 func segments(line []Placed, ground raster.Color, width int) []raster.Segment {
 	var out []raster.Segment
 	col := 0
@@ -73,8 +70,7 @@ func segments(line []Placed, ground raster.Color, width int) []raster.Segment {
 	for _, p := range line {
 		to(p.Start)
 		s := p.Segment
-		s.Text = strings.ReplaceAll(norm.NFC.String(s.Text), "\u00a0", " ")
-		s.Text += strings.Repeat(" ", max(0, p.End-p.Start-utf8.RuneCountInString(s.Text)))
+		s.Text = strings.ReplaceAll(s.Text, "\u00a0", " ")
 		out, col = append(out, s), p.End
 	}
 	to(width)

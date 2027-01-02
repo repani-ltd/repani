@@ -158,6 +158,7 @@ func FuzzLayout(f *testing.F) {
 	f.Add("w/b 20 *L 5R", "narrow", 40)
 	f.Add("8N 4L", "12.25", 13)
 	f.Add("L N P!", "typeset/tbl/SPEC.t | (1.500,25) | words that wrap", 24)
+	f.Add("6L", "", 10)
 	f.Fuzz(func(t *testing.T, spec, line string, measure int) {
 		if measure < 1 || measure > 200 {
 			return
@@ -188,8 +189,8 @@ func FuzzLayout(f *testing.F) {
 			t.Fatalf("Layout after a fitting format: %v", err)
 		}
 		for _, lr := range rows {
-			if len(lr.Lines) == 0 {
-				t.Fatalf("%q: a data row with no lines", line)
+			if (len(lr.Lines) == 0) != (len(r.Cells) == 0) {
+				t.Fatalf("%q: %d lines for %d cells", line, len(lr.Lines), len(r.Cells))
 			}
 			for _, ln := range lr.Lines {
 				if len(ln) != len(r.Cells) {

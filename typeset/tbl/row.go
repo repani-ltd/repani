@@ -132,16 +132,37 @@ func parseCell(s string, col int) (Cell, error) {
 		s, skip = trim(s)
 		col += skip
 	}
-	// The content in NFC, its spaces collapsed as the breaker splits
-	// words, so a clipped, a numeric and a wrapped cell show the same
-	// text; and every code point one column, so a box is as wide as
-	// its text.
-	s = strings.Join(wrap.Fields(norm.NFC.String(s)), " ")
-	if err := checkColumns(s); err != nil {
+	text, err := content(s)
+	if err != nil {
 		return Cell{}, errAt(0, col, ErrText, "%v", err)
 	}
-	c.Text = s
+	c.Text = text
 	return c, nil
+}
+
+// content is s as a cell holds it: in NFC, its spaces collapsed as the
+// breaker splits words, so a clipped, a numeric and a wrapped cell show
+// the same text; and every code point one column, so a box is as wide as
+// its text.
+func content(s string) (string, error) {
+	if plain(s) {
+		return s, nil
+	}
+	s = strings.Join(wrap.Fields(norm.NFC.String(s)), " ")
+	return s, checkColumns(s)
+}
+
+// plain reports whether s is ASCII words with one space between them,
+// which content leaves as it is.
+func plain(s string) bool {
+	last := byte(' ')
+	for i := range len(s) {
+		if s[i] < ' ' || s[i] > '~' || s[i] == ' ' && last == ' ' {
+			return false
+		}
+		last = s[i]
+	}
+	return last != ' '
 }
 
 // checkTarget reports whether t, starting at source column col, is a

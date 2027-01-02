@@ -203,6 +203,8 @@ func TestSetRefuses(t *testing.T) {
 		{"256 rows", full(256), ErrBoard, 257},
 		{"too wide", []any{"30L 30L", cells("a", "b")}, ErrFit, 1},
 		{"too many cells", []any{"5L 5L", cells("a", "b", "c")}, ErrCells, 2},
+		{"a wide character", []any{"5L", cells("東京")}, ErrText, 2},
+		{"a character not in raster's list", []any{"5L", cells("Vi\u1ec7t")}, ErrBoard, 2},
 	} {
 		var e *Error
 		b := raster.Board{Width: 40, Rows: make([]raster.Row, 1, 9)}
@@ -218,9 +220,6 @@ func TestSetRefuses(t *testing.T) {
 		}
 	}
 	b := raster.Board{Width: 40}
-	if err := put(&b, "5L", cells("東京")); !errors.Is(err, ErrBoard) {
-		t.Errorf("a character not in the list: %v", err)
-	}
 	if err := put(&b, full(255)...); err != nil || len(b.Rows) != 255 {
 		t.Errorf("255 rows: %v, height %d", err, len(b.Rows))
 	}
