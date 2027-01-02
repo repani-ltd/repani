@@ -3,6 +3,7 @@ package rec
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -259,7 +260,11 @@ func (v view) constrain(bc bcons, base string, item any, sc *scope, live bool) e
 		if !ok || !c.pat.MatchString(str) {
 			// The pattern as written: Go's \x{ is the file's \u{ (pattern).
 			src := strings.TrimSuffix(strings.TrimPrefix(c.pat.String(), "^(?s:"), ")$")
-			return fmt.Errorf("%s does not match /%s/", quote(text(item)), strings.ReplaceAll(src, `\x{`, `\u{`))
+			whole := ""
+			if ok && regexp.MustCompile("(?s:"+src+")").MatchString(str) {
+				whole = "; a pattern is for the whole value, its start and end too"
+			}
+			return fmt.Errorf("%s does not match /%s/%s", quote(text(item)), strings.ReplaceAll(src, `\x{`, `\u{`), whole)
 		}
 	case c.count:
 		var n int64

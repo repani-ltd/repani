@@ -277,6 +277,9 @@ func (d *data) headHint(w []string) string {
 	if n := near(t, d.s.order); n != "" {
 		return "did you mean " + n + "?"
 	}
+	if len(w) == 1 && len(d.s.order) == 1 && headName.FindString(t) == t && d.s.recs[d.s.order[0]].keys[0].hole != "" {
+		return "a record starts with its type: write " + d.s.order[0] + " " + t
+	}
 	return "the record types are " + strings.Join(d.s.order, ", ")
 }
 

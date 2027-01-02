@@ -1076,6 +1076,9 @@ func (p *parser) domain() *cons {
 // u flag) read alike: no lookaround, backreferences, flags, POSIX classes,
 // \p, \b, or \s (whose spaces differ).
 func (p *parser) pattern(s string) *regexp.Regexp {
+	if b, ok := bracketed(p.peek()); ok {
+		p.fail("the pattern holds the list's ]", "its closing / goes before the ]: write /"+b+"/]")
+	}
 	for _, bad := range []string{"(?=", "(?!", "(?<", `\p`, `\P`, `\b`, `\B`, `\s`, `\S`, "[[:", `\x{`} {
 		if strings.Contains(s, bad) {
 			p.fail(fmt.Sprintf("pattern /%s/ uses %s, which Go and JavaScript read apart", s, bad), "")

@@ -191,6 +191,9 @@ func (p *parser) afterHint() string {
 		return "not is written not"
 	case "in":
 		i := p.i + 1
+		if prev.k == 'n' && p.i > 1 && slices.Contains([]string{"all", "any"}, p.t[p.i-2].s) {
+			return "a list of values is a rule on the list's item: write " + prev.s + ":[" + itemOf(prev.s) + ":str in " + p.choice(i) + "]"
+		}
 		if prev.k == 'n' {
 			return "a list of values is a rule on the field: write " + prev.s + ":str in " + p.choice(i)
 		}
@@ -198,6 +201,9 @@ func (p *parser) afterHint() string {
 	case "*", "/", "%":
 		return "a check only adds, subtracts, sums and compares"
 	case "(", ".":
+		if prev.k == 'n' && prev.s == "in" && p.i > 2 && isTok(p.t[p.i-2], ".") {
+			return "a list of values is a rule on the field, or on a list's item: write x:str in " + p.choice(p.i)
+		}
 		if prev.k == 'n' {
 			return "there is no function " + prev.s + "; there are sum any all len distinct unique"
 		}

@@ -204,9 +204,79 @@ read:
 	return "(" + strings.Join(vs, " ") + ")"
 }
 
+// past is the token after the rule that starts at token i.
+func (p *parser) past(i int) int {
+	switch t := p.t[i]; {
+	case t.k == 'p':
+		return i + 1
+	case t.s == "len" || t.s == "bytes":
+		i += 3
+	case t.s == "in" && isTok(p.t[i+1], "("):
+		if j := p.closing(i, ")"); j > 0 {
+			return j + 1
+		}
+	case t.s == "in":
+		for i++; (p.t[i].k == 'n' || p.t[i].k == 'l' || p.t[i].k == 's') && !isTok(p.t[i+1], ":"); i++ {
+		}
+	default:
+		i += 2
+	}
+	return min(i, len(p.t)-1)
+}
+
+// closing is the first token s from token i on, or 0.
+func (p *parser) closing(i int, s string) int {
+	for ; i < len(p.t); i++ {
+		if isTok(p.t[i], s) {
+			return i
+		}
+	}
+	return 0
+}
+
+// whole is the list being read as it should be written: its item, then
+// what follows the brackets from token i on, a bare >= 1 being its length.
+func (p *parser) whole(item string, i int) string {
+	s := "[" + item + "]"
+	if n := strings.LastIndexByte(p.at, '.'); n >= 0 {
+		s = p.at[n+1:] + ":" + s
+	}
+	for ; i+1 < len(p.t); i += 2 {
+		if isTok(p.t[i], "len") {
+			i++
+		}
+		if t := p.t[i]; t.k != 'o' || cmpOK[t.s] == nil || p.t[i+1].k != 'l' {
+			break
+		}
+		s += " len " + p.text(i, i+2)
+	}
+	if isTok(p.t[i], "?") {
+		s += "?"
+	}
+	return s
+}
+
+// fieldText is the type and rules of this record's field n, or "".
+func (p *parser) fieldText(n string) string {
+	for i := 0; i+2 < len(p.t); i++ {
+		if p.t[i].k != 'n' || p.t[i].s != n || !isTok(p.t[i+1], ":") || p.t[i+2].k != 'n' {
+			continue
+		}
+		j := i + 3
+		for p.t[j].k != 0 && !(p.t[j].k == 'n' && (isTok(p.t[j+1], ":") || p.t[j+1].k == 'k')) && !isTok(p.t[j], "]") && !isTok(p.t[j], "}") && !isTok(p.t[j], ":") {
+			j++
+		}
+		if s := strings.TrimSuffix(p.text(i+2, j), "?"); s != n {
+			return s
+		}
+	}
+	return ""
+}
+
 // item is a name for one item of the list being read, tags:[tag:str].
-func (p *parser) item() string {
-	n := p.at[strings.LastIndexByte(p.at, '.')+1:]
+func (p *parser) item() string { return itemOf(p.at[strings.LastIndexByte(p.at, '.')+1:]) }
+
+func itemOf(n string) string {
 	switch {
 	case strings.HasSuffix(n, "ies") && len(n) > 4:
 		return n[:len(n)-3] + "y"
@@ -241,6 +311,19 @@ func (p *parser) swallowed() string {
 	return ""
 }
 
+var inBracket = regexp.MustCompile(`^([^\s[]*[^\s[\\])\](\s|$)`)
+
+// bracketed is a pattern that holds the ] of the list it is in, its closing
+// / being put after it or left out: the pattern alone.
+func bracketed(t tok) (string, bool) {
+	if m := inBracket.FindStringSubmatch(t.s); m != nil && t.k == 'p' {
+		return m[1], true
+	}
+	return "", false
+}
+
+var rowLike = regexp.MustCompile(`^-[ a-z0-9"]`)
+
 // headHint is for a statement that starts with no name.
 func (p *parser) headHint() string {
 	t := p.peek()
@@ -249,8 +332,8 @@ func (p *parser) headHint() string {
 		return "a .rec file holds its statements alone: leave out the ``` lines"
 	case t.k == 'p' && t.s == "" || t.k == 'o' && t.s == "#":
 		return "a comment starts with # and a space"
-	case t.k == 'o' && t.s == "-":
-		return "a row is indented, under its record"
+	case rowLike.MatchString(p.src):
+		return "records go in a .data file; a row here is indented, under its record"
 	case p.hasEquals() || strings.Contains(" "+strings.Join(strings.Fields(p.src), " "), " at "):
 		return misnamed(p.wordAt(t.i))
 	}
@@ -267,6 +350,8 @@ func (p *parser) strayHint() string {
 		return "a rule follows a field's name and type, as " + p.item() + ":str " + p.rule()
 	}
 	switch {
+	case t.k == 's' && patterned.MatchString(t.s) && p.i > 1 && p.t[p.i-1].s == "str":
+		return p.patternHint(t.s[1 : len(t.s)-1])
 	case t.k == 's':
 		return `a value stands only in a rule, as in ("a" "b")`
 	case t.k == 'p':
@@ -296,10 +381,45 @@ func (p *parser) strayHint() string {
 		return "a .rec file holds its statements alone: leave out the ``` lines"
 	case t.s == "#":
 		return "a comment starts with # and a space"
+	case t.s == ":" && p.i > 2 && isTok(p.t[p.i-2], ":") && p.ahead(1).k == 'n':
+		s := p.t[p.i-3].s + ":" + p.ahead(1).s
+		if isTok(p.ahead(2), "?") {
+			s += "?"
+		}
+		return "a field has one type: write " + s
 	case t.s == ")" || t.s == "]" || t.s == "}":
 		return "this " + t.s + " closes nothing"
 	}
 	return "a field is its name, a colon and its type, as note:str"
+}
+
+// patterned is a string that means a pattern, not a value.
+var patterned = regexp.MustCompile(`^"(/.*|.*[*+^$\[\\].*|[^A-Za-z0-9 ])"$`)
+
+// patternHint is for a pattern in quotes after a type.
+func (p *parser) patternHint(s string) string {
+	if len(s) > 2 && s[0] == '/' && s[len(s)-1] == '/' {
+		s = s[1 : len(s)-1]
+	}
+	why := "a pattern stands between slashes, not quotes: write "
+	if len(s) == 1 {
+		why = "a value stands only in a rule; for a str that starts with it write "
+		s = `\` + s + ".*"
+	} else {
+		s = strings.ReplaceAll(strings.ReplaceAll(s, `\/`, "/"), "/", `\/`)
+	}
+	s = "str /" + s + "/"
+	switch over := p.t[p.i-2]; {
+	case isTok(over, "["):
+		i := p.closing(p.i, "]")
+		if i == 0 {
+			i = p.i
+		}
+		return why + p.whole(p.item()+":"+s, i+1)
+	case isTok(over, ":") && p.i > 2:
+		s = p.t[p.i-3].s + ":" + s
+	}
+	return why + s
 }
 
 // typeHint is for what stands where a type should.
@@ -345,6 +465,15 @@ func (p *parser) noTypeHint(w string) string {
 	if o := otherNames[w]; o != "" {
 		return "write " + o
 	}
+	if s := p.fieldText(w); s != "" {
+		if n := strings.LastIndexByte(p.at, '.'); n >= 0 {
+			s = p.at[n+1:] + ":" + s
+		}
+		if isTok(p.ahead(1), "?") {
+			s += "?"
+		}
+		return w + " is a field's name, not a type: write " + s
+	}
 	if n := near(w, p.names()); n != "" {
 		return "did you mean " + n + "?"
 	}
@@ -361,6 +490,23 @@ func (p *parser) names() []string {
 // that says no type, or to which a rule is put. over is what holds it.
 func (p *parser) bare(over string, t tok) {
 	typed := bases[t.s] || p.known[t.s] != ""
+	if p.ruleAhead() && isTok(p.t[p.i-2], "[") {
+		p.at = over
+		r, i := p.rule(), p.past(p.i)
+		if s, ok := bracketed(p.peek()); ok {
+			r = "/" + s + "/"
+		} else if end := p.closing(i, "]"); end > 0 {
+			if end > i {
+				r += " " + p.text(i, end)
+			}
+			i = end + 1
+		}
+		if typed {
+			p.i--
+			p.fail("a list's item has a name too", "write "+p.whole(p.item()+":"+t.s+" "+r, i))
+		}
+		p.fail("want a field", "a rule follows a field's name and type: write "+p.whole(t.s+":str "+r, i))
+	}
 	if p.ruleAhead() {
 		typ := "str"
 		if typed {
@@ -409,18 +555,27 @@ func (p *parser) bare(over string, t tok) {
 		p.i--
 		p.fail("want a field", hint)
 	}
-	n := t.s
-	typ := "str"
-	if o := otherNames[t.s]; o != "" {
+	at := p.at
+	p.at = over
+	n, typ, more := t.s, "str", ", or another type"
+	why := t.s + " alone is short for " + t.s + ":" + t.s + ": write "
+	if s := p.fieldText(t.s); s != "" {
+		typ, more = s, ""
+		if p.list {
+			why, more = t.s+" is a field's name, not a type: write ", " and leave out the field "+t.s
+		}
+	} else if o := otherNames[t.s]; o != "" {
 		typ = o
 		if p.list {
-			at := p.at
-			p.at = over
 			n = p.item()
-			p.at = at
 		}
 	}
-	p.note(t.i, "no type "+t.s, t.s+" alone is short for "+t.s+":"+t.s+": write "+n+":"+typ+", or another type")
+	n += ":" + typ
+	if isTok(p.t[p.i-2], "[") && p.is("]") {
+		n = p.whole(n, p.i+1)
+	}
+	p.at = at
+	p.note(t.i, "no type "+t.s, why+n+more)
 }
 
 // apart is a type and its arguments, x:money (cur), a space between them
@@ -458,6 +613,8 @@ func (p *parser) before(t tok) string {
 	return ""
 }
 
+var digits = regexp.MustCompile(`^\d+$`)
+
 // insideHint is for a rule after a list, the list starting at token i.
 func (p *parser) insideHint(i int) string {
 	in := p.text(i+1, p.i-1)
@@ -470,10 +627,19 @@ func (p *parser) insideHint(i int) string {
 	if n > 1 {
 		return "it goes inside the brackets, after the item it is on"
 	}
+	typ := in[strings.LastIndexByte(in, ':')+1:]
 	if n == 0 {
 		in = p.item() + ":" + in
+		if !bases[typ] && p.known[typ] == "" {
+			if in = typ + ":str"; p.fieldText(typ) != "" {
+				in = typ + ":" + p.fieldText(typ)
+			}
+		}
 	}
-	return "it goes inside the brackets: write [" + in + " " + p.rule() + "]"
+	if typ, _, _ = strings.Cut(typ, " "); typ != "int" && typ != "dec" && typ != "f64" && p.peek().k == 'o' && p.ahead(1).k == 'l' && digits.MatchString(p.ahead(1).s) {
+		return "a list's length is len: write " + p.whole(in, p.i)
+	}
+	return "it goes inside the brackets: write " + p.whole(in+" "+p.rule(), p.past(p.i))
 }
 
 // litHint is for what stands where a comparison's value should.

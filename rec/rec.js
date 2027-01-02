@@ -371,6 +371,8 @@ class Parser {
   }
 
   pattern(s) {
+    const b = bracketed(this.peek());
+    if (b !== null) this.fail("the pattern holds the list's ]", `its closing / goes before the ]: write /${b}/]`);
     for (const bad of ["(?=", "(?!", "(?<", "\\p", "\\P", "\\b", "\\B", "\\s", "\\S", "[[:", "\\x{"]) {
       if (s.includes(bad)) this.fail(`pattern /${s}/ uses ${bad}, which Go and JavaScript read apart`);
     }
@@ -490,9 +492,51 @@ function choice(p, i) {
   return vs.length ? `(${vs.join(" ")})` : '("a" "b")';
 }
 
+// past is the token after the rule that starts at token i.
+function past(p, i) {
+  const t = p.t[i];
+  if (t.k === "p") return i + 1;
+  if (t.s === "in" && isTok(p.t[i + 1], "(")) return (closing(p, i, ")") || i - 1) + 1;
+  if (t.s === "in") {
+    for (i++; "nls".includes(p.t[i].k || "-") && !isTok(p.t[i + 1], ":");) i++;
+    return i;
+  }
+  return Math.min(i + (t.s === "len" || t.s === "bytes" ? 3 : 2), p.t.length - 1);
+}
+
+// closing is the first token s from token i on, or 0.
+const closing = (p, i, s) => Math.max(0, p.t.findIndex((t, j) => j >= i && isTok(t, s)));
+
+// whole is the list being read as it should be written: its item, then
+// what follows the brackets from token i on, a bare >= 1 being its length.
+function whole(p, item, i) {
+  let s = (p.at.includes(".") ? lastPart(p.at) + ":" : "") + `[${item}]`;
+  for (; i + 1 < p.t.length; i += 2) {
+    if (isTok(p.t[i], "len")) i++;
+    if (!isCmp(p.t[i]) || p.t[i + 1].k !== "l") break;
+    s += " len " + p.text(i, i + 2);
+  }
+  return isTok(p.t[i], "?") ? s + "?" : s;
+}
+const isCmp = (t) => t.k === "o" && !!CMP[t.s];
+
+// fieldText is the type and rules of this record's field n, or "".
+function fieldText(p, n) {
+  for (let i = 0; i + 2 < p.t.length; i++) {
+    if (p.t[i].k !== "n" || p.t[i].s !== n || !isTok(p.t[i + 1], ":") || p.t[i + 2].k !== "n") continue;
+    let j = i + 3;
+    const ends = (t, v) => t.k === "" || t.k === "n" && (isTok(v, ":") || v.k === "k") || t.k === "o" && "]}:".includes(t.s);
+    while (!ends(p.t[j], p.t[j + 1])) j++;
+    const s = p.text(i + 2, j).replace(/\?$/, "");
+    if (s !== n) return s;
+  }
+  return "";
+}
+
 // item is a name for one item of the list being read, tags:[tag:str].
-function item(p) {
-  const n = lastPart(p.at);
+const item = (p) => itemOf(lastPart(p.at));
+
+function itemOf(n) {
   if (n.endsWith("ies") && n.length > 4) return n.slice(0, -3) + "y";
   if (n.endsWith("s") && !n.endsWith("ss") && n.length > 2) return n.slice(0, -1);
   return "x";
@@ -516,12 +560,16 @@ function swallowed(p) {
   return "";
 }
 
+// bracketed is a pattern that holds the ] of the list it is in, its closing
+// / being put after it or left out: the pattern alone, or null.
+const bracketed = (t) => (t.k === "p" && /^([^\s[]*[^\s[\\])\](\s|$)/.exec(t.s)?.[1]) || null;
+
 // headHint is for a statement that starts with no name.
 function headHint(p) {
   const t = p.peek();
   if (p.src.startsWith("```")) return "a .rec file holds its statements alone: leave out the ``` lines";
   if (t.k === "p" && t.s === "" || t.k === "o" && t.s === "#") return "a comment starts with # and a space";
-  if (t.k === "o" && t.s === "-") return "a row is indented, under its record";
+  if (/^-[ a-z0-9"]/.test(p.src)) return "records go in a .data file; a row here is indented, under its record";
   if (p.hasEquals() || words(p.src).slice(1, -1).includes("at")) return misnamed(wordAt(p, t.i));
   return "a .rec file holds its statements alone; a comment starts with # and a space";
 }
@@ -533,6 +581,7 @@ function strayHint(p) {
     if (isTok(p.t[p.i - 1], "?") && p.last > 0) return `the ? goes after the rule: write ${p.text(p.last, p.i - 1)} ${rule(p)}?`;
     return `a rule follows a field's name and type, as ${item(p)}:str ${rule(p)}`;
   }
+  if (t.k === "s" && PATTERNED.test(t.s) && p.i > 1 && p.t[p.i - 1].s === "str") return patternHint(p, t.s.slice(1, -1));
   if (t.k === "s") return 'a value stands only in a rule, as in ("a" "b")';
   if (t.k === "p") return "a comment starts with # and a space";
   if (t.k === "l") {
@@ -552,9 +601,29 @@ function strayHint(p) {
     case "'": case "“": case "‘": return 'a str is in double quotes, as "a"';
     case "`": return "a .rec file holds its statements alone: leave out the ``` lines";
     case "#": return "a comment starts with # and a space";
+    case ":":
+      if (p.i < 3 || !isTok(p.t[p.i - 2], ":") || p.ahead(1).k !== "n") break;
+      return `a field has one type: write ${p.t[p.i - 3].s}:${p.ahead(1).s}${isTok(p.ahead(2), "?") ? "?" : ""}`;
     case ")": case "]": case "}": return `this ${t.s} closes nothing`;
   }
   return "a field is its name, a colon and its type, as note:str";
+}
+
+// PATTERNED is a string that means a pattern, not a value.
+const PATTERNED = /^"(\/.*|.*[*+^$[\\].*|[^A-Za-z0-9 ])"$/;
+
+// patternHint is for a pattern in quotes after a type.
+function patternHint(p, s) {
+  if (s.length > 2 && s.startsWith("/") && s.endsWith("/")) s = s.slice(1, -1);
+  let why = "a pattern stands between slashes, not quotes: write ";
+  if (s.length === 1) {
+    why = "a value stands only in a rule; for a str that starts with it write ";
+    s = `\\${s}.*`;
+  } else s = s.replaceAll("\\/", "/").replaceAll("/", "\\/");
+  s = `str /${s}/`;
+  const over = p.t[p.i - 2];
+  if (isTok(over, "[")) return why + whole(p, `${item(p)}:${s}`, (closing(p, p.i, "]") || p.i) + 1);
+  return why + (isTok(over, ":") && p.i > 2 ? p.t[p.i - 3].s + ":" : "") + s;
 }
 
 // typeHint is for what stands where a type should.
@@ -575,7 +644,11 @@ function untyped(p, t) {
   if (["enum", "choice", "oneof", "literal"].includes(t.s)) say("a choice of values is a rule on a type: write str in " + choice(p, p.i + 1));
   if (["list", "array", "set", "strings"].includes(t.s)) say(`a list is written [${item(p)}:str]`);
   if (["optional", "nullable", "maybe"].includes(t.s)) say("an optional field ends in ?, as str?");
-  const o = OTHER_NAMES.get(t.s);
+  const o = OTHER_NAMES.get(t.s), s = fieldText(p, t.s);
+  if (!o && s) {
+    p.note(t.i, "no type " + t.s, `${t.s} is a field's name, not a type: write ${p.at.includes(".") ? lastPart(p.at) + ":" : ""}${s}${isTok(p.ahead(1), "?") ? "?" : ""}`);
+    return;
+  }
   const n = near(t.s, [...TYPES.split(" "), ...[...p.known.keys()].sort()]);
   p.note(t.i, "no type " + t.s, o ? "write " + o : n ? `did you mean ${n}?` : `declare it, as ${t.s} = str, or use one of ${TYPES}`);
 }
@@ -584,6 +657,21 @@ function untyped(p, t) {
 // that says no type, or to which a rule is put. over is what holds it.
 function bare(p, over, t) {
   const typed = BASES.has(t.s) || p.known.has(t.s);
+  if (ruleAhead(p) && isTok(p.t[p.i - 2], "[")) {
+    p.at = over;
+    let r = rule(p), i = past(p, p.i);
+    const b = bracketed(p.peek()), end = closing(p, i, "]");
+    if (b !== null) r = `/${b}/`;
+    else if (end) {
+      if (end > i) r += " " + p.text(i, end);
+      i = end + 1;
+    }
+    if (typed) {
+      p.i--;
+      p.fail("a list's item has a name too", "write " + whole(p, `${item(p)}:${t.s} ${r}`, i));
+    }
+    p.fail("want a field", "a rule follows a field's name and type: write " + whole(p, `${t.s}:str ${r}`, i));
+  }
   if (ruleAhead(p)) {
     p.at = over;
     p.fail("want a field", `a rule follows a field's name and type: write ${typed ? `${item(p)}:${t.s}` : t.s + ":str"} ${rule(p)}`);
@@ -608,8 +696,13 @@ function bare(p, over, t) {
     p.fail("want a field", hint);
   }
   const o = OTHER_NAMES.get(t.s);
-  const name = o && p.list ? item({ at: over }) : t.s;
-  p.note(t.i, "no type " + t.s, `${t.s} alone is short for ${t.s}:${t.s}: write ${name}:${o ?? "str"}, or another type`);
+  const s = fieldText(p, t.s), at = p.at;
+  p.at = over;
+  let f = `${!s && o && p.list ? item(p) : t.s}:${s || (o ?? "str")}`;
+  if (isTok(p.t[p.i - 2], "[") && p.is("]")) f = whole(p, f, p.i + 1);
+  p.at = at;
+  p.note(t.i, "no type " + t.s, s && p.list ? `${t.s} is a field's name, not a type: write ${f} and leave out the field ${t.s}`
+    : `${t.s} alone is short for ${t.s}:${t.s}: write ${f}${s ? "" : ", or another type"}`);
 }
 
 // apart is a type and its arguments, x:money (cur), a space between them
@@ -638,7 +731,14 @@ function before(p, t) {
 function insideHint(p, i) {
   const n = p.t.slice(i + 1, p.i - 1).filter((t) => isTok(t, ":")).length;
   if (n > 1) return "it goes inside the brackets, after the item it is on";
-  return `it goes inside the brackets: write [${n ? "" : item(p) + ":"}${p.text(i + 1, p.i - 1)} ${rule(p)}]`;
+  let it = p.text(i + 1, p.i - 1);
+  const typ = it.slice(it.lastIndexOf(":") + 1);
+  if (!n) it = BASES.has(typ) || p.known.has(typ) ? `${item(p)}:${typ}` : `${typ}:${fieldText(p, typ) || "str"}`;
+  const v = p.ahead(1);
+  if (!["int", "dec", "f64"].includes(typ.split(" ")[0]) && p.peek().k === "o" && v.k === "l" && /^\d+$/.test(v.s)) {
+    return "a list's length is len: write " + whole(p, it, p.i);
+  }
+  return "it goes inside the brackets: write " + whole(p, `${it} ${rule(p)}`, past(p, p.i));
 }
 
 // litHint is for what stands where a comparison's value should.
@@ -1421,7 +1521,10 @@ class View {
   constrain(bc, base, item, sc, live) {
     const c = bc.c;
     if (c.pat) {
-      if (typeof item !== "string" || !c.pat.test(item)) throw err(`${quote(text(item))} does not match /${c.src}/`);
+      if (typeof item !== "string" || !c.pat.test(item)) {
+        const whole = typeof item === "string" && new RegExp(c.src, "su").test(item) ? "; a pattern is for the whole value, its start and end too" : "";
+        throw err(`${quote(text(item))} does not match /${c.src}/${whole}`);
+      }
     } else if (c.count) {
       // a row's items, a str's UTF-8 bytes, a bin's bytes
       const got = typeof item === "string" ? te.encode(item).length : item.length;
@@ -1791,10 +1894,16 @@ function afterHint(p) {
     case "!": return "not is written not";
     case "in": {
       const vs = choice(p, p.i + 1);
+      if (prev.k === "n" && p.i > 1 && ["all", "any"].includes(p.t[p.i - 2].s)) {
+        return `a list of values is a rule on the list's item: write ${prev.s}:[${itemOf(prev.s)}:str in ${vs}]`;
+      }
       return prev.k === "n" ? `a list of values is a rule on the field: write ${prev.s}:str in ${vs}` : `a list of values is a rule on a field, as k:str in ${vs}`;
     }
     case "*": case "/": case "%": return "a check only adds, subtracts, sums and compares";
     case "(": case ".":
+      if (prev.k === "n" && prev.s === "in" && p.i > 2 && isTok(p.t[p.i - 2], ".")) {
+        return "a list of values is a rule on the field, or on a list's item: write x:str in " + choice(p, p.i);
+      }
       if (prev.k === "n") return `there is no function ${prev.s}; there are sum any all len distinct unique`;
   }
   return "a check is one expression: parts are joined by and, or";
